@@ -1,5 +1,6 @@
 import json, re, subprocess, sys, os
-be, fe = os.path.expanduser('~/hrms-backend'), os.path.expanduser('~/hrms-frontend')
+_here = os.path.dirname(os.path.abspath(__file__))
+be = os.path.dirname(_here); fe = os.path.join(os.path.dirname(be), 'hrms-frontend')
 txt = open(f'{be}/docs/HRMS_SRS_v0.2.txt').read()
 # requirement titles: first occurrence of "FR-XXX-NNN   text"
 reqs = {}
