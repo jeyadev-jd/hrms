@@ -1,0 +1,192 @@
+// Documents/letters, announcements/policies, imports, overtime/comp-off, probation, privacy.
+
+enum ImportType {
+  employees
+  leave_balances
+  salary_structures
+}
+
+enum ImportStatus {
+  queued
+  running
+  validated
+  completed
+  failed
+}
+
+enum RequestStatus {
+  pending
+  approved
+  rejected
+  cancelled
+}
+
+enum ProbationOutcome {
+  confirm
+  extend
+  end
+}
+
+enum DataRequestType {
+  export
+  erasure
+}
+
+model LetterTemplate {
+  id        BigInt   @id @default(autoincrement())
+  publicId  String   @unique @default(uuid()) @map("public_id") @db.Uuid
+  code      String   @unique @db.VarChar(40)
+  name      String   @db.VarChar(120)
+  body      String
+  docType   String   @default("letter") @map("doc_type") @db.VarChar(40)
+  isActive  Boolean  @default(true) @map("is_active")
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("letter_templates")
+}
+
+model Announcement {
+  id            BigInt    @id @default(autoincrement())
+  publicId      String    @unique @default(uuid()) @map("public_id") @db.Uuid
+  title         String    @db.VarChar(200)
+  body          String
+  departmentIds BigInt[]  @map("department_ids")
+  publishedBy   BigInt?   @map("published_by")
+  expiresAt     DateTime? @map("expires_at") @db.Date
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([createdAt])
+  @@map("announcements")
+}
+
+model Policy {
+  id          BigInt   @id @default(autoincrement())
+  publicId    String   @unique @default(uuid()) @map("public_id") @db.Uuid
+  code        String   @db.VarChar(40)
+  version     Int
+  title       String   @db.VarChar(200)
+  body        String
+  publishedBy BigInt?  @map("published_by")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  acks PolicyAck[]
+
+  @@unique([code, version])
+  @@map("policies")
+}
+
+model PolicyAck {
+  id         BigInt   @id @default(autoincrement())
+  policyId   BigInt   @map("policy_id")
+  employeeId BigInt   @map("employee_id")
+  ackAt      DateTime @default(now()) @map("ack_at") @db.Timestamptz
+
+  policy   Policy   @relation(fields: [policyId], references: [id], onDelete: Restrict)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@unique([policyId, employeeId])
+  @@map("policy_acks")
+}
+
+model ImportJob {
+  id         BigInt       @id @default(autoincrement())
+  publicId   String       @unique @default(uuid()) @map("public_id") @db.Uuid
+  type       ImportType
+  status     ImportStatus @default(queued)
+  dryRun     Boolean      @default(true) @map("dry_run")
+  fileName   String       @map("file_name") @db.VarChar(200)
+  storageKey String       @map("storage_key")
+  totalRows  Int          @default(0) @map("total_rows")
+  okRows     Int          @default(0) @map("ok_rows")
+  errors     Json         @default("[]")
+  createdBy  BigInt       @map("created_by")
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  finishedAt DateTime?    @map("finished_at") @db.Timestamptz
+
+  @@map("import_jobs")
+}
+
+model OvertimeRequest {
+  id              BigInt        @id @default(autoincrement())
+  publicId        String        @unique @default(uuid()) @map("public_id") @db.Uuid
+  employeeId      BigInt        @map("employee_id")
+  date            DateTime      @db.Date
+  minutes         Int
+  approvedMinutes Int?          @map("approved_minutes")
+  reason          String        @db.VarChar(500)
+  status          RequestStatus @default(pending)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  employee  Employee          @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  approvals ApprovalRequest[]
+
+  @@unique([employeeId, date])
+  @@map("overtime_requests")
+}
+
+model CompOffRequest {
+  id         BigInt        @id @default(autoincrement())
+  publicId   String        @unique @default(uuid()) @map("public_id") @db.Uuid
+  employeeId BigInt        @map("employee_id")
+  workDate   DateTime      @map("work_date") @db.Date
+  days       Decimal       @db.Decimal(3, 1)
+  reason     String        @db.VarChar(500)
+  status     RequestStatus @default(pending)
+  expiresOn  DateTime?     @map("expires_on") @db.Date
+  lapsedAt   DateTime?     @map("lapsed_at") @db.Timestamptz
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  employee  Employee          @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  approvals ApprovalRequest[]
+
+  @@unique([employeeId, workDate])
+  @@map("comp_off_requests")
+}
+
+model ProbationAction {
+  id         BigInt           @id @default(autoincrement())
+  publicId   String           @unique @default(uuid()) @map("public_id") @db.Uuid
+  employeeId BigInt           @map("employee_id")
+  outcome    ProbationOutcome
+  newEndDate DateTime?        @map("new_end_date") @db.Date
+  reason     String           @db.VarChar(1000)
+  status     RequestStatus    @default(pending)
+  createdBy  BigInt           @map("created_by")
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz
+
+  employee  Employee          @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  approvals ApprovalRequest[]
+
+  @@map("probation_actions")
+}
+
+model Consent {
+  id            BigInt   @id @default(autoincrement())
+  employeeId    BigInt   @map("employee_id")
+  purpose       String   @db.VarChar(40)
+  granted       Boolean
+  noticeVersion String   @map("notice_version") @db.VarChar(20)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@index([employeeId, purpose, createdAt])
+  @@map("consents")
+}
+
+model DataRequest {
+  id           BigInt          @id @default(autoincrement())
+  publicId     String          @unique @default(uuid()) @map("public_id") @db.Uuid
+  employeeId   BigInt          @map("employee_id")
+  type         DataRequestType
+  reason       String?         @db.VarChar(1000)
+  status       RequestStatus   @default(pending)
+  decidedBy    BigInt?         @map("decided_by")
+  decisionNote String?         @map("decision_note") @db.VarChar(1000)
+  completedAt  DateTime?       @map("completed_at") @db.Timestamptz
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@map("data_requests")
+}

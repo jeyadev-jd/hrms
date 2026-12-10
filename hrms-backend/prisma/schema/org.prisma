@@ -1,0 +1,81 @@
+model Department {
+  id             BigInt   @id @default(autoincrement())
+  publicId       String   @unique @default(uuid()) @map("public_id") @db.Uuid
+  code           String   @unique @db.VarChar(20)
+  name           String   @db.VarChar(120)
+  parentId       BigInt?  @map("parent_id")
+  headEmployeeId BigInt?  @map("head_employee_id")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  parent    Department?  @relation("DeptTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children  Department[] @relation("DeptTree")
+  head      Employee?    @relation("DeptHead", fields: [headEmployeeId], references: [id], onDelete: Restrict)
+  employees Employee[]   @relation("EmpDept")
+
+  @@map("departments")
+}
+
+model Designation {
+  id        BigInt   @id @default(autoincrement())
+  publicId  String   @unique @default(uuid()) @map("public_id") @db.Uuid
+  code      String   @unique @db.VarChar(20)
+  name      String   @db.VarChar(120)
+  grade     String?  @db.VarChar(20)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  employees Employee[]
+
+  @@map("designations")
+}
+
+model Location {
+  id         BigInt   @id @default(autoincrement())
+  publicId   String   @unique @default(uuid()) @map("public_id") @db.Uuid
+  name       String   @unique @db.VarChar(120)
+  address    String?
+  state      String?  @db.VarChar(60)
+  timeZone   String   @default("Asia/Kolkata") @map("time_zone") @db.VarChar(60)
+  geoLat     Decimal? @map("geo_lat") @db.Decimal(9, 6)
+  geoLng     Decimal? @map("geo_lng") @db.Decimal(9, 6)
+  geoRadiusM Int?     @map("geo_radius_m")
+  geoBlock   Boolean  @default(false) @map("geo_block")
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  employees    Employee[]
+  holidays     Holiday[]
+  weeklyOffs   WeeklyOffRule[]
+  anomalyRules AnomalyRule[]
+
+  @@map("locations")
+}
+
+model Holiday {
+  id         BigInt   @id @default(autoincrement())
+  publicId   String   @unique @default(uuid()) @map("public_id") @db.Uuid
+  locationId BigInt   @map("location_id")
+  date       DateTime @db.Date
+  name       String   @db.VarChar(120)
+  isOptional Boolean  @default(false) @map("is_optional")
+
+  location Location @relation(fields: [locationId], references: [id], onDelete: Restrict)
+
+  @@unique([locationId, date])
+  @@map("holidays")
+}
+
+model WeeklyOffRule {
+  id          BigInt  @id @default(autoincrement())
+  publicId    String  @unique @default(uuid()) @map("public_id") @db.Uuid
+  locationId  BigInt? @map("location_id")
+  shiftId     BigInt? @map("shift_id")
+  weekday     Int     @db.SmallInt // 0=Sun..6=Sat
+  weekOfMonth Int?    @map("week_of_month") @db.SmallInt // null = every week
+
+  location Location? @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  shift    Shift?    @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+
+  @@map("weekly_off_rules")
+}

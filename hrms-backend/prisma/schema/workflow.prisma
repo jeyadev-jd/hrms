@@ -1,0 +1,107 @@
+enum RequestType {
+  leave
+  regularisation
+  profile_change
+  payroll
+  reimbursement
+  overtime
+  comp_off
+  probation
+}
+
+enum ApproverRule {
+  manager
+  dept_head
+  role
+  user
+}
+
+enum ApprovalStatus {
+  pending
+  approved
+  rejected
+  cancelled
+}
+
+enum Decision {
+  approve
+  reject
+}
+
+model ApprovalFlow {
+  id          BigInt      @id @default(autoincrement())
+  requestType RequestType @unique @map("request_type")
+  isActive    Boolean     @default(true) @map("is_active")
+
+  steps    ApprovalStep[]
+  requests ApprovalRequest[]
+
+  @@map("approval_flows")
+}
+
+model ApprovalStep {
+  id             BigInt       @id @default(autoincrement())
+  flowId         BigInt       @map("flow_id")
+  level          Int          @db.SmallInt
+  approverRule   ApproverRule @map("approver_rule")
+  roleId         BigInt?      @map("role_id")
+  userId         BigInt?      @map("user_id")
+  minDays        Decimal?     @map("min_days") @db.Decimal(5, 2) // step applies only if request days >= minDays
+  escalateAfterH Int?         @map("escalate_after_h")
+
+  flow    ApprovalFlow     @relation(fields: [flowId], references: [id], onDelete: Cascade)
+  role    Role?            @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  actions ApprovalAction[]
+
+  @@unique([flowId, level])
+  @@map("approval_steps")
+}
+
+model ApprovalRequest {
+  id                BigInt         @id @default(autoincrement())
+  publicId          String         @unique @default(uuid()) @map("public_id") @db.Uuid
+  flowId            BigInt?        @map("flow_id")
+  requestType       RequestType    @map("request_type")
+  requesterId       BigInt         @map("requester_id") // employee id
+  leaveRequestId    BigInt?        @map("leave_request_id")
+  regularisationId  BigInt?        @map("regularisation_id")
+  profileChangeId   BigInt?        @map("profile_change_id")
+  payrollRunId      BigInt?        @map("payroll_run_id")
+  reimbursementId   BigInt?        @map("reimbursement_id")
+  overtimeId        BigInt?        @map("overtime_id")
+  compOffId         BigInt?        @map("comp_off_id")
+  probationActionId BigInt?        @map("probation_action_id")
+  currentLevel      Int            @default(1) @map("current_level") @db.SmallInt
+  status            ApprovalStatus @default(pending)
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+
+  flow            ApprovalFlow?             @relation(fields: [flowId], references: [id], onDelete: Restrict)
+  leaveRequest    LeaveRequest?             @relation(fields: [leaveRequestId], references: [id], onDelete: Restrict)
+  regularisation  AttendanceRegularisation? @relation(fields: [regularisationId], references: [id], onDelete: Restrict)
+  profileChange   ProfileChangeRequest?     @relation(fields: [profileChangeId], references: [id], onDelete: Restrict)
+  reimbursement   ReimbursementClaim?       @relation(fields: [reimbursementId], references: [id], onDelete: Restrict)
+  overtime        OvertimeRequest?          @relation(fields: [overtimeId], references: [id], onDelete: Restrict)
+  compOff         CompOffRequest?           @relation(fields: [compOffId], references: [id], onDelete: Restrict)
+  probationAction ProbationAction?          @relation(fields: [probationActionId], references: [id], onDelete: Restrict)
+  actions         ApprovalAction[]
+
+  @@index([status, currentLevel])
+  @@map("approval_requests")
+}
+
+model ApprovalAction {
+  id                BigInt   @id @default(autoincrement())
+  approvalRequestId BigInt   @map("approval_request_id")
+  stepId            BigInt?  @map("step_id")
+  level             Int      @db.SmallInt
+  actorId           BigInt   @map("actor_id") // user id
+  decision          Decision
+  comment           String?
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  approvalRequest ApprovalRequest @relation(fields: [approvalRequestId], references: [id], onDelete: Restrict)
+  step            ApprovalStep?   @relation(fields: [stepId], references: [id], onDelete: SetNull)
+
+  @@map("approval_actions")
+}

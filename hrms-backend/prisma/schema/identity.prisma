@@ -1,0 +1,135 @@
+enum Scope {
+  own
+  team
+  dept
+  all
+}
+
+enum OverrideEffect {
+  grant
+  deny
+}
+
+model User {
+  id                 BigInt    @id @default(autoincrement())
+  publicId           String    @unique @default(uuid()) @map("public_id") @db.Uuid
+  email              String    @unique @db.Citext
+  passwordHash       String    @map("password_hash")
+  isActive           Boolean   @default(true) @map("is_active")
+  mfaSecret          String?   @map("mfa_secret") // AES-GCM encrypted
+  mfaEnabled         Boolean   @default(false) @map("mfa_enabled")
+  failedAttempts     Int       @default(0) @map("failed_attempts")
+  lockedUntil        DateTime? @map("locked_until") @db.Timestamptz
+  mustChangePassword Boolean   @default(true) @map("must_change_password")
+  lastLoginAt        DateTime? @map("last_login_at") @db.Timestamptz
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  employee      Employee?
+  sessions      Session[]
+  resetTokens   PasswordResetToken[]
+  roles         UserRole[]
+  overrides     UserPermissionOverride[]
+  notifications Notification[]
+
+  @@map("users")
+}
+
+model Session {
+  id                String    @id @default(uuid()) @db.Uuid
+  userId            BigInt    @map("user_id")
+  familyId          String    @map("family_id") @db.Uuid
+  refreshHash       String    @unique @map("refresh_hash")
+  ip                String?
+  userAgent         String?   @map("user_agent")
+  lastSeenAt        DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz
+  absoluteExpiresAt DateTime  @map("absolute_expires_at") @db.Timestamptz
+  revokedAt         DateTime? @map("revoked_at") @db.Timestamptz
+  replacedBy        String?   @map("replaced_by") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([familyId])
+  @@index([userId])
+  @@map("sessions")
+}
+
+model PasswordResetToken {
+  id        BigInt    @id @default(autoincrement())
+  userId    BigInt    @map("user_id")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz
+  usedAt    DateTime? @map("used_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@map("password_reset_tokens")
+}
+
+model Role {
+  id          BigInt   @id @default(autoincrement())
+  publicId    String   @unique @default(uuid()) @map("public_id") @db.Uuid
+  name        String   @unique @db.VarChar(60)
+  description String?
+  isSystem    Boolean  @default(false) @map("is_system")
+  requiresMfa Boolean  @default(false) @map("requires_mfa")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  permissions RolePermission[]
+  users       UserRole[]
+  steps       ApprovalStep[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id       BigInt @id @default(autoincrement())
+  resource String @db.VarChar(60)
+  action   String @db.VarChar(20)
+
+  roles     RolePermission[]
+  overrides UserPermissionOverride[]
+
+  @@unique([resource, action])
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       BigInt @map("role_id")
+  permissionId BigInt @map("permission_id")
+  scope        Scope
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  userId BigInt @map("user_id")
+  roleId BigInt @map("role_id")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model UserPermissionOverride {
+  id           BigInt         @id @default(autoincrement())
+  userId       BigInt         @map("user_id")
+  permissionId BigInt         @map("permission_id")
+  effect       OverrideEffect
+  scope        Scope          @default(own)
+  expiresAt    DateTime?      @map("expires_at") @db.Timestamptz
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, permissionId])
+  @@map("user_permission_overrides")
+}

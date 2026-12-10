@@ -1,0 +1,192 @@
+enum EmployeeStatus {
+  active
+  on_notice
+  inactive
+  terminated
+}
+
+enum EmploymentType {
+  full_time
+  part_time
+  contract
+  intern
+}
+
+enum AddressType {
+  current
+  permanent
+}
+
+enum ChangeRequestStatus {
+  pending
+  approved
+  rejected
+  cancelled
+}
+
+model Employee {
+  id               BigInt         @id @default(autoincrement())
+  publicId         String         @unique @default(uuid()) @map("public_id") @db.Uuid
+  userId           BigInt?        @unique @map("user_id")
+  employeeCode     String         @unique @map("employee_code") @db.VarChar(30)
+  firstName        String         @map("first_name") @db.VarChar(80)
+  lastName         String?        @map("last_name") @db.VarChar(80)
+  workEmail        String?        @unique @map("work_email") @db.Citext
+  phone            String?        @db.VarChar(20)
+  dateOfBirth      DateTime?      @map("date_of_birth") @db.Date
+  gender           String?        @db.VarChar(20)
+  joiningDate      DateTime       @map("joining_date") @db.Date
+  probationEndDate DateTime?      @map("probation_end_date") @db.Date
+  lastWorkingDate  DateTime?      @map("last_working_date") @db.Date
+  employmentType   EmploymentType @default(full_time) @map("employment_type")
+  status           EmployeeStatus @default(active)
+  departmentId     BigInt?        @map("department_id")
+  designationId    BigInt?        @map("designation_id")
+  locationId       BigInt?        @map("location_id")
+  managerId        BigInt?        @map("manager_id")
+  panNumber        String?        @map("pan_number") // encrypted
+  aadhaarNumber    String?        @map("aadhaar_number") // encrypted
+  uan              String?        @unique @db.VarChar(12) // EPFO Universal Account Number
+  esiNumber        String?        @unique @map("esi_number") @db.VarChar(17)
+  geoConsent       Boolean        @default(false) @map("geo_consent")
+  birthdayOptIn    Boolean        @default(false) @map("birthday_opt_in")
+  version          Int            @default(1)
+  deletedAt        DateTime?      @map("deleted_at") @db.Timestamptz
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+
+  user        User?        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  department  Department?  @relation("EmpDept", fields: [departmentId], references: [id], onDelete: Restrict)
+  designation Designation? @relation(fields: [designationId], references: [id], onDelete: Restrict)
+  location    Location?    @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  manager     Employee?    @relation("Reports", fields: [managerId], references: [id], onDelete: Restrict)
+  reports     Employee[]   @relation("Reports")
+  headOf      Department[] @relation("DeptHead")
+
+  addresses          EmployeeAddress[]
+  emergencyContacts  EmergencyContact[]
+  history            EmploymentHistory[]
+  bankAccounts       BankAccount[]
+  documents          Document[]
+  changeRequests     ProfileChangeRequest[]
+  shifts             EmployeeShift[]
+  attendanceEvents   AttendanceEvent[]
+  attendanceDays     AttendanceDay[]
+  regularisations    AttendanceRegularisation[]
+  anomalies          AttendanceAnomaly[]
+  leaveRequests      LeaveRequest[]
+  leaveBalances      LeaveBalance[]
+  leaveLedger        LeaveLedger[]
+  salaryStructures   SalaryStructure[]
+  payslips           Payslip[]
+  payrollAdjustments PayrollAdjustment[]
+  reimbursements     ReimbursementClaim[]
+  policyAcks         PolicyAck[]
+  overtimeRequests   OvertimeRequest[]
+  compOffRequests    CompOffRequest[]
+  probationActions   ProbationAction[]
+  consents           Consent[]
+  dataRequests       DataRequest[]
+  anonymisedAt       DateTime?                  @map("anonymised_at") @db.Timestamptz
+
+  @@index([managerId])
+  @@index([departmentId, status])
+  @@map("employees")
+}
+
+model EmployeeAddress {
+  id         BigInt      @id @default(autoincrement())
+  publicId   String      @unique @default(uuid()) @map("public_id") @db.Uuid
+  employeeId BigInt      @map("employee_id")
+  type       AddressType
+  line1      String      @db.VarChar(200)
+  line2      String?     @db.VarChar(200)
+  city       String      @db.VarChar(80)
+  state      String      @db.VarChar(80)
+  postalCode String      @map("postal_code") @db.VarChar(12)
+  country    String      @default("India") @db.VarChar(60)
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@map("employee_addresses")
+}
+
+model EmergencyContact {
+  id         BigInt @id @default(autoincrement())
+  publicId   String @unique @default(uuid()) @map("public_id") @db.Uuid
+  employeeId BigInt @map("employee_id")
+  name       String @db.VarChar(120)
+  relation   String @db.VarChar(40)
+  phone      String @db.VarChar(20)
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@map("emergency_contacts")
+}
+
+model EmploymentHistory {
+  id            BigInt   @id @default(autoincrement())
+  employeeId    BigInt   @map("employee_id")
+  field         String   @db.VarChar(40)
+  oldValue      String?  @map("old_value")
+  newValue      String?  @map("new_value")
+  effectiveFrom DateTime @map("effective_from") @db.Date
+  changedBy     BigInt?  @map("changed_by")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@index([employeeId])
+  @@map("employment_history")
+}
+
+model BankAccount {
+  id         BigInt  @id @default(autoincrement())
+  publicId   String  @unique @default(uuid()) @map("public_id") @db.Uuid
+  employeeId BigInt  @map("employee_id")
+  accountNo  String  @map("account_no") // encrypted
+  last4      String  @db.VarChar(4)
+  ifsc       String  @db.VarChar(11)
+  isPrimary  Boolean @default(false) @map("is_primary")
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@map("bank_accounts")
+}
+
+model Document {
+  id          BigInt    @id @default(autoincrement())
+  publicId    String    @unique @default(uuid()) @map("public_id") @db.Uuid
+  employeeId  BigInt    @map("employee_id")
+  type        String    @db.VarChar(40)
+  storageKey  String    @unique @map("storage_key")
+  fileName    String    @map("file_name") @db.VarChar(200)
+  mime        String    @db.VarChar(100)
+  size        Int
+  expiryDate  DateTime? @map("expiry_date") @db.Date
+  isSensitive Boolean   @default(true) @map("is_sensitive")
+  reminderAt  DateTime? @map("reminder_at") @db.Timestamptz
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz
+  uploadedBy  BigInt?   @map("uploaded_by")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@index([employeeId])
+  @@map("documents")
+}
+
+model ProfileChangeRequest {
+  id         BigInt              @id @default(autoincrement())
+  publicId   String              @unique @default(uuid()) @map("public_id") @db.Uuid
+  employeeId BigInt              @map("employee_id")
+  field      String              @db.VarChar(40)
+  newValue   String              @map("new_value") // encrypted
+  status     ChangeRequestStatus @default(pending)
+  createdAt  DateTime            @default(now()) @map("created_at") @db.Timestamptz
+
+  employee  Employee          @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  approvals ApprovalRequest[]
+
+  @@map("profile_change_requests")
+}

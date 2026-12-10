@@ -1,0 +1,287 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import type { Prisma } from '@prisma/client';
+import { prisma, withTx } from '../../lib/prisma';
+import { parse, idParam, reqStr, optStr, ymdStr } from '../../lib/validate';
+import { meta } from '../../lib/context';
+import { audit } from '../../lib/audit';
+import { badRequest, conflict, forbidden, notFound } from '../../lib/errors';
+import { toDate, ymd } from '../../lib/dates';
+import { pageArgs, pageQuery, pageResult } from '../../lib/pagination';
+import { permit } from '../../middleware/core';
+import { idempotent } from '../../middleware/idempotency';
+import { assertEmployeeInScope, can, employeeScopeWhere } from '../rbac/rbac.service';
+import { calculate } from './engine';
+import { DEFAULT_RATES, ratesFor } from './statutory';
+import { BUILT_IN_REGIMES, financialYearOf, pickRegime, slabError } from './tds';
+import * as svc from './payroll.service';
+
+export const payrollRouter = Router();
+const money = z.number().min(0).max(99_99_99_999.99);
+const periodStr = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'expected YYYY-MM').transform((s) => `${s}-01`);
+
+// ---------- salary components (FR-PAY-001) ----------
+const compBody = z.object({
+  code: reqStr(20).regex(/^[A-Z0-9_]+$/i), name: reqStr(80), kind: z.enum(['earning', 'deduction']),
+  calc: z.enum(['fixed', 'percent_of_basic', 'balance']).default('fixed'), percent: z.number().min(0).max(100).optional(),
+  isTaxable: z.boolean().default(true), isPfWage: z.boolean().default(false), isEsiWage: z.boolean().default(true), sortOrder: z.number().int().min(0).max(999).default(0),
+}).strict();
+const compDto = (c: Prisma.SalaryComponentGetPayload<object>) => ({ id: c.publicId, code: c.code, name: c.name, kind: c.kind, calc: c.calc, percent: c.percent ? Number(c.percent) : null, isTaxable: c.isTaxable, isPfWage: c.isPfWage, isEsiWage: c.isEsiWage, sortOrder: c.sortOrder, isActive: c.isActive });
+
+payrollRouter.get('/salary-components', permit('payroll_config:read', 'salary_structures:read'), async (_req, res) => {
+  res.json({ items: (await prisma.salaryComponent.findMany({ orderBy: { sortOrder: 'asc' } })).map(compDto) });
+});
+payrollRouter.post('/salary-components', permit('payroll_config:create'), async (req, res) => {
+  const b = parse(compBody, req.body);
+  const c = await withTx(async (tx) => {
+    const row = await tx.salaryComponent.create({ data: { ...b, code: b.code.toUpperCase() } });
+    await audit(tx, req.auth!, meta(req), { action: 'create', module: 'payroll.component', entityId: row.publicId, newValue: b });
+    return row;
+  });
+  res.status(201).json(compDto(c));
+});
+
+// ---------- statutory configuration (FR-PAY-003) ----------
+payrollRouter.get('/payroll/statutory', permit('payroll_config:read'), async (req, res) => {
+  const q = parse(z.object({ period: periodStr.optional() }).strict(), req.query);
+  const [rates, pt, tax] = await Promise.all([
+    ratesFor(q.period ?? `${ymd(new Date()).slice(0, 7)}-01`),
+    prisma.ptSlab.findMany({ orderBy: [{ state: 'asc' }, { minSalary: 'asc' }] }),
+    prisma.taxSlabConfig.findMany({ orderBy: [{ fyStartYear: 'desc' }, { regime: 'asc' }] }),
+  ]);
+  res.json({
+    rates, defaults: DEFAULT_RATES,
+    ptSlabs: pt.map((s) => ({ state: s.state, minSalary: Number(s.minSalary), maxSalary: s.maxSalary ? Number(s.maxSalary) : null, amount: Number(s.amount), month: s.month, gender: s.gender })),
+    taxSlabs: tax.length ? tax.map((t) => ({ fyStartYear: t.fyStartYear, regime: t.regime, standardDeduction: Number(t.standardDeduction), rebateLimit: Number(t.rebateLimit), rebateMax: Number(t.rebateMax), cessRate: Number(t.cessRate), slabs: t.slabs })) : BUILT_IN_REGIMES,
+  });
+});
+
+payrollRouter.put('/payroll/statutory/rates', permit('payroll_config:update'), async (req, res) => {
+  const b = parse(z.object({
+    validFrom: ymdStr, notes: optStr(300),
+    rates: z.object({
+      pfWageCeiling: money, pfEmployeeRate: z.number().min(0).max(1), pfEmployerRate: z.number().min(0).max(1), epsRate: z.number().min(0).max(1),
+      pfOnActualWage: z.boolean(), edliRate: z.number().min(0).max(1), edliAdminRate: z.number().min(0).max(1), pfAdminRate: z.number().min(0).max(1),
+      esiWageThreshold: money, esiEmployeeRate: z.number().min(0).max(1), esiEmployerRate: z.number().min(0).max(1), esiDailyExemption: money,
+    }).strict().partial(),
+  }).strict(), req.body);
+  await withTx(async (tx) => {
+    const before = await tx.statutoryConfig.findUnique({ where: { validFrom: toDate(b.validFrom) } });
+    await tx.statutoryConfig.upsert({ where: { validFrom: toDate(b.validFrom) }, create: { validFrom: toDate(b.validFrom), rates: b.rates, notes: b.notes }, update: { rates: b.rates, notes: b.notes } });
+    await audit(tx, req.auth!, meta(req), { action: 'update', module: 'payroll.statutory', entityId: b.validFrom, oldValue: before?.rates ?? null, newValue: b.rates });
+  });
+  res.status(204).end();
+});
+
+payrollRouter.put('/payroll/statutory/pt/:state', permit('payroll_config:update'), async (req, res) => {
+  const { state } = parse(z.object({ state: reqStr(60) }).strict(), req.params);
+  const slabs = parse(z.array(z.object({ minSalary: money, maxSalary: money.nullable(), amount: money, month: z.number().int().min(1).max(12).nullable().default(null), gender: optStr(20) }).strict()).max(50), req.body);
+  await withTx(async (tx) => {
+    const before = await tx.ptSlab.findMany({ where: { state } });
+    await tx.ptSlab.deleteMany({ where: { state } });
+    await tx.ptSlab.createMany({ data: slabs.map((s) => ({ ...s, state })) });
+    await audit(tx, req.auth!, meta(req), { action: 'update', module: 'payroll.pt', entityId: state, oldValue: before, newValue: slabs });
+  });
+  res.status(204).end();
+});
+
+payrollRouter.put('/payroll/statutory/tax/:fy/:regime', permit('payroll_config:update'), async (req, res) => {
+  const p = parse(z.object({ fy: z.coerce.number().int().min(2020).max(2100), regime: z.enum(['old', 'new']) }).strict(), req.params);
+  const b = parse(z.object({ standardDeduction: money, rebateLimit: money, rebateMax: money, cessRate: z.number().min(0).max(0.2), slabs: z.array(z.object({ upTo: money.nullable(), rate: z.number().min(0).max(1) }).strict()).min(1).max(15) }).strict(), req.body);
+  const err = slabError(b.slabs);
+  if (err) throw badRequest(err);
+  await withTx(async (tx) => {
+    const key = { fyStartYear_regime: { fyStartYear: p.fy, regime: p.regime } };
+    const before = await tx.taxSlabConfig.findUnique({ where: key });
+    await tx.taxSlabConfig.upsert({ where: key, create: { fyStartYear: p.fy, regime: p.regime, ...b, slabs: b.slabs }, update: { ...b, slabs: b.slabs } });
+    await audit(tx, req.auth!, meta(req), { action: 'update', module: 'payroll.tax_slabs', entityId: `${p.fy}:${p.regime}`, oldValue: before, newValue: b });
+  });
+  res.status(204).end();
+});
+
+// ---------- salary structures (FR-PAY-002) ----------
+type SS = Prisma.SalaryStructureGetPayload<{ include: { lines: { include: { component: true } } } }>;
+const ssDto = (s: SS) => ({
+  id: s.publicId, effectiveFrom: ymd(s.effectiveFrom), effectiveTo: s.effectiveTo ? ymd(s.effectiveTo) : null, ctcAnnual: Number(s.ctcAnnual),
+  taxRegime: s.taxRegime, pfApplicable: s.pfApplicable, esiApplicable: s.esiApplicable, ptApplicable: s.ptApplicable, declaredDeductions: Number(s.declaredDeductions),
+  lines: s.lines.sort((a, b) => a.component.sortOrder - b.component.sortOrder).map((l) => ({ code: l.component.code, name: l.component.name, monthly: Number(l.monthlyAmount) })),
+  monthlyGross: s.lines.filter((l) => l.component.kind === 'earning').reduce((x, l) => x + Number(l.monthlyAmount), 0),
+});
+
+payrollRouter.get('/employees/:id/salary-structures', permit('salary_structures:read'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const e = await prisma.employee.findUnique({ where: { publicId: id }, select: { id: true } });
+  if (!e) throw notFound('Employee');
+  await assertEmployeeInScope(req.auth!, 'salary_structures:read', e.id);
+  const rows = await prisma.salaryStructure.findMany({ where: { employeeId: e.id }, include: { lines: { include: { component: true } } }, orderBy: { effectiveFrom: 'desc' } });
+  res.json({ items: rows.map(ssDto) });
+});
+
+/**
+ * New revision. Lines are monthly amounts; or give ctcAnnual + basicPercent and the Indian default split is derived:
+ * Basic % of gross, HRA 40/50% of Basic, Special Allowance = balance. The previous open structure is closed.
+ */
+payrollRouter.post('/employees/:id/salary-structures', permit('salary_structures:create'), idempotent, async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const b = parse(z.object({
+    effectiveFrom: ymdStr, ctcAnnual: money, taxRegime: z.enum(['old', 'new']).default('new'),
+    pfApplicable: z.boolean().default(true), esiApplicable: z.boolean().default(true), ptApplicable: z.boolean().default(true), declaredDeductions: money.default(0),
+    lines: z.array(z.object({ code: reqStr(20), monthly: money }).strict()).max(30).optional(),
+    split: z.object({ basicPercentOfGross: z.number().min(30).max(80).default(50), hraPercentOfBasic: z.number().min(0).max(50).default(40) }).strict().optional(),
+  }).strict().refine((x) => x.lines || x.split, 'lines or split is required'), req.body);
+  if (!can(req.auth!, 'salary_structures:create', 'all')) throw forbidden();
+  const e = await prisma.employee.findUnique({ where: { publicId: id }, select: { id: true, publicId: true } });
+  if (!e) throw notFound('Employee');
+
+  const s = await withTx(async (tx) => {
+    const comps = await tx.salaryComponent.findMany({ where: { isActive: true } });
+    const byCode = new Map(comps.map((c) => [c.code, c]));
+    let lines = b.lines;
+    if (!lines) {
+      // Derive monthly gross from CTC: employer PF (capped) is part of CTC, so gross = CTC/12 − employer PF.
+      const monthlyCtc = b.ctcAnnual / 12;
+      const basicGuess = (monthlyCtc * b.split!.basicPercentOfGross) / 100;
+      const erPf = b.pfApplicable ? Math.round(Math.min(basicGuess, DEFAULT_RATES.pfWageCeiling) * DEFAULT_RATES.pfEmployerRate) : 0;
+      const gross = Math.round(monthlyCtc - erPf);
+      const basic = Math.round((gross * b.split!.basicPercentOfGross) / 100);
+      const hra = Math.round((basic * b.split!.hraPercentOfBasic) / 100);
+      lines = [{ code: 'BASIC', monthly: basic }, { code: 'HRA', monthly: hra }, { code: 'SPECIAL', monthly: gross - basic - hra }];
+    }
+    for (const l of lines) if (!byCode.has(l.code.toUpperCase())) throw notFound(`Salary component ${l.code}`);
+
+    const from = toDate(b.effectiveFrom);
+    const later = await tx.salaryStructure.findFirst({ where: { employeeId: e.id, effectiveFrom: { gte: from } } });
+    if (later) throw conflict('A structure already starts on or after this date');
+    await tx.salaryStructure.updateMany({ where: { employeeId: e.id, effectiveTo: null }, data: { effectiveTo: new Date(from.getTime() - 86_400_000) } });
+    const row = await tx.salaryStructure.create({
+      data: {
+        employeeId: e.id, effectiveFrom: from, ctcAnnual: b.ctcAnnual, taxRegime: b.taxRegime, pfApplicable: b.pfApplicable, esiApplicable: b.esiApplicable,
+        ptApplicable: b.ptApplicable, declaredDeductions: b.declaredDeductions, createdBy: req.auth!.userId,
+        lines: { create: lines.map((l) => ({ componentId: byCode.get(l.code.toUpperCase())!.id, monthlyAmount: l.monthly })) },
+      },
+      include: { lines: { include: { component: true } } },
+    });
+    await tx.employmentHistory.create({ data: { employeeId: e.id, field: 'salary', oldValue: null, newValue: `CTC ${b.ctcAnnual}`, effectiveFrom: from, changedBy: req.auth!.userId } }); // FR-EMP-005
+    await audit(tx, req.auth!, meta(req), { action: 'create', module: 'payroll.structure', entityId: row.publicId, newValue: { employee: id, ...b, lines } });
+    return row;
+  });
+  res.status(201).json(ssDto(s));
+});
+
+/** What-if preview of a full month for a structure (no LOP, no YTD). */
+payrollRouter.get('/salary-structures/:id/preview', permit('salary_structures:read'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const s = await prisma.salaryStructure.findUnique({ where: { publicId: id }, include: { lines: { include: { component: true } }, employee: { select: { id: true, gender: true, location: { select: { state: true } } } } } });
+  if (!s) throw notFound('Salary structure');
+  await assertEmployeeInScope(req.auth!, 'salary_structures:read', s.employee.id);
+  const now = new Date();
+  const month = now.getUTCMonth() + 1;
+  const r = calculate({
+    month, calendarDays: 30, payableDays: 30, lopDays: 0,
+    structure: { lines: s.lines.map((l) => ({ code: l.component.code, name: l.component.name, monthly: Number(l.monthlyAmount), isTaxable: l.component.isTaxable, isPfWage: l.component.isPfWage, isEsiWage: l.component.isEsiWage, sortOrder: l.component.sortOrder })), pfApplicable: s.pfApplicable, esiApplicable: s.esiApplicable, ptApplicable: s.ptApplicable, declaredDeductions: Number(s.declaredDeductions) },
+    adjustments: [], rates: await ratesFor(`${ymd(now).slice(0, 7)}-01`), gender: s.employee.gender,
+    ptSlabs: s.employee.location?.state ? await prisma.ptSlab.findMany({ where: { state: s.employee.location.state } }) : [],
+    tax: { regime: pickRegime(BUILT_IN_REGIMES, financialYearOf(month, now.getUTCFullYear()), s.taxRegime), ytdTaxableIncome: 0, ytdTds: 0, monthsLeftInclThis: 12 },
+  });
+  res.json({ gross: r.gross, deductions: r.deductions, net: r.net, employerCost: r.employerCost, lines: r.lines, statutory: r.statutory });
+});
+
+// ---------- adjustments (FR-PAY-006) ----------
+payrollRouter.post('/payroll/adjustments', permit('payroll_runs:create'), idempotent, async (req, res) => {
+  const b = parse(z.object({
+    employeeId: z.string().uuid(), period: periodStr, kind: z.enum(['earning', 'deduction']),
+    code: reqStr(20).regex(/^[A-Z0-9_]+$/i), label: reqStr(120), amount: money.refine((v) => v > 0, 'must be positive'), isTaxable: z.boolean().default(true), reason: reqStr(500, 3),
+  }).strict(), req.body);
+  const a = await withTx(async (tx) => {
+    const e = await tx.employee.findUnique({ where: { publicId: b.employeeId }, select: { id: true } });
+    if (!e) throw notFound('Employee');
+    const run = await tx.payrollRun.findUnique({ where: { period: toDate(b.period) } });
+    if (run && ['finalised', 'paid'].includes(run.status)) throw conflict('That month is finalised; add the correction to the next month');
+    const row = await tx.payrollAdjustment.create({ data: { employeeId: e.id, period: toDate(b.period), code: b.code.toUpperCase(), label: b.label, kind: b.kind, amount: b.amount, isTaxable: b.isTaxable, reason: b.reason, createdBy: req.auth!.userId } });
+    await audit(tx, req.auth!, meta(req), { action: 'create', module: 'payroll.adjustment', entityId: row.publicId, newValue: b });
+    return row;
+  });
+  res.status(201).json({ id: a.publicId, ...b });
+});
+
+// ---------- runs (FR-PAY-004..007) ----------
+const runDto = (r: Prisma.PayrollRunGetPayload<object>) => ({ id: r.publicId, period: ymd(r.period).slice(0, 7), status: r.status, totals: r.totals, processedAt: r.processedAt, finalisedAt: r.finalisedAt, paidAt: r.paidAt, paymentRef: r.paymentRef });
+
+payrollRouter.get('/payroll-runs', permit('payroll_runs:read'), async (req, res) => {
+  const q = parse(z.object({ ...pageQuery }).strict(), req.query);
+  const [rows, total] = await Promise.all([prisma.payrollRun.findMany({ orderBy: { period: 'desc' }, ...pageArgs(q) }), prisma.payrollRun.count()]);
+  res.json(pageResult(rows.map(runDto), total, q));
+});
+payrollRouter.post('/payroll-runs', permit('payroll_runs:create'), idempotent, async (req, res) => {
+  const b = parse(z.object({ period: periodStr }).strict(), req.body);
+  res.status(201).json(runDto(await svc.createRun(req.auth!, meta(req), b.period)));
+});
+payrollRouter.get('/payroll-runs/:id', permit('payroll_runs:read'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const r = await prisma.payrollRun.findUnique({ where: { publicId: id } });
+  if (!r) throw notFound('Payroll run');
+  res.json(runDto(r));
+});
+payrollRouter.put('/payroll-runs/:id/lop', permit('payroll_runs:update'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const b = parse(z.object({ employeeId: z.string().uuid(), lopDays: z.number().min(0).max(31).refine((v) => Number.isInteger(v * 2), 'steps of 0.5').nullable(), reason: reqStr(300, 3) }).strict(), req.body);
+  await withTx(async (tx) => {
+    const r = await tx.payrollRun.findUnique({ where: { publicId: id } });
+    if (!r) throw notFound('Payroll run');
+    if (!['draft', 'review'].includes(r.status)) throw conflict('Run is not editable');
+    const inputs = (r.inputs ?? {}) as { lop?: Record<string, number> };
+    const lop = { ...(inputs.lop ?? {}) };
+    const before = lop[b.employeeId] ?? null;
+    if (b.lopDays === null) delete lop[b.employeeId]; else lop[b.employeeId] = b.lopDays;
+    await tx.payrollRun.update({ where: { id: r.id }, data: { inputs: { ...inputs, lop } } });
+    await audit(tx, req.auth!, meta(req), { action: 'lop_override', module: 'payroll.run', entityId: id, oldValue: { [b.employeeId]: before }, newValue: { [b.employeeId]: b.lopDays, reason: b.reason } });
+  });
+  res.status(204).end();
+});
+payrollRouter.post('/payroll-runs/:id/process', permit('payroll_runs:update'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  res.json(await svc.processRun(req.auth!, meta(req), id));
+});
+payrollRouter.post('/payroll-runs/:id/finalise', permit('payroll_runs:approve'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  await svc.finaliseRun(req.auth!, meta(req), id);
+  res.status(204).end();
+});
+payrollRouter.post('/payroll-runs/:id/mark-paid', permit('payroll_runs:approve'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const b = parse(z.object({ paymentRef: reqStr(100) }).strict(), req.body);
+  await svc.markPaid(req.auth!, meta(req), id, b.paymentRef);
+  res.status(204).end();
+});
+
+// ---------- payslips (FR-PAY-009, ESS) ----------
+type PS = Prisma.PayslipGetPayload<{ include: { run: true; lines: true; employee: { select: { publicId: true } } } }>;
+export const payslipDto = (p: PS, withLines = true) => ({
+  id: p.publicId, period: ymd(p.run.period).slice(0, 7), runStatus: p.run.status, employeeId: p.employee.publicId,
+  employee: (p.snapshot as { employee: Record<string, unknown> }).employee ? { ...(p.snapshot as { employee: Record<string, unknown> }).employee, bank: undefined } : null,
+  days: (p.snapshot as { days: unknown }).days, gross: Number(p.gross), deductions: Number(p.deductions), net: Number(p.net), employerCost: Number(p.employerCost),
+  ...(withLines ? { lines: p.lines.sort((a, b) => a.sortOrder - b.sortOrder).map((l) => ({ code: l.componentCode, name: l.componentName, kind: l.kind, amount: Number(l.amount) })) } : {}),
+});
+const psInclude = { run: true, lines: true, employee: { select: { publicId: true } } } as const;
+
+payrollRouter.get('/payslips', permit('payslips:read'), async (req, res) => {
+  const q = parse(z.object({ ...pageQuery, runId: z.string().uuid().optional(), employeeId: z.string().uuid().optional() }).strict(), req.query);
+  const scope = await employeeScopeWhere(req.auth!, 'payslips:read');
+  // Employees only ever see finalised payslips; payroll staff also see drafts.
+  const seeDrafts = can(req.auth!, 'payroll_runs:read', 'all');
+  const where: Prisma.PayslipWhereInput = {
+    employee: { AND: [scope, q.employeeId ? { publicId: q.employeeId } : {}] },
+    run: { ...(q.runId ? { publicId: q.runId } : {}), ...(seeDrafts ? {} : { status: { in: ['finalised', 'paid'] } }) },
+  };
+  const [rows, total] = await Promise.all([prisma.payslip.findMany({ where, include: psInclude, orderBy: [{ run: { period: 'desc' } }, { id: 'asc' }], ...pageArgs(q) }), prisma.payslip.count({ where })]);
+  res.json(pageResult(rows.map((p) => payslipDto(p, false)), total, q));
+});
+
+payrollRouter.get('/payslips/:id', permit('payslips:read'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const p = await prisma.payslip.findUnique({ where: { publicId: id }, include: psInclude });
+  if (!p) throw notFound('Payslip');
+  await assertEmployeeInScope(req.auth!, 'payslips:read', p.employeeId);
+  if (!['finalised', 'paid'].includes(p.run.status) && !can(req.auth!, 'payroll_runs:read', 'all')) throw notFound('Payslip');
+  res.json(payslipDto(p));
+});

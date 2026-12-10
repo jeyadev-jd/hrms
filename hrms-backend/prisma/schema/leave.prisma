@@ -1,0 +1,115 @@
+enum Accrual {
+  yearly
+  monthly
+}
+
+enum LeaveStatus {
+  draft
+  pending
+  approved
+  rejected
+  cancel_requested
+  cancelled
+}
+
+enum LedgerEntryType {
+  credit
+  debit
+  reserve
+  release
+  lapse
+}
+
+model LeaveType {
+  id                BigInt  @id @default(autoincrement())
+  publicId          String  @unique @default(uuid()) @map("public_id") @db.Uuid
+  code              String  @unique @db.VarChar(10)
+  name              String  @db.VarChar(80)
+  isPaid            Boolean @default(true) @map("is_paid")
+  annualQuota       Decimal @default(0) @map("annual_quota") @db.Decimal(5, 2)
+  accrual           Accrual @default(yearly)
+  carryForwardLimit Decimal @default(0) @map("carry_forward_limit") @db.Decimal(5, 2)
+  encashable        Boolean @default(false)
+  eligibility       Json    @default("{}") // { gender?: string, allowDuringProbation?: bool }
+  isActive          Boolean @default(true) @map("is_active")
+
+  requests LeaveRequest[]
+  balances LeaveBalance[]
+  ledger   LeaveLedger[]
+
+  @@map("leave_types")
+}
+
+model LeaveRequest {
+  id          BigInt      @id @default(autoincrement())
+  publicId    String      @unique @default(uuid()) @map("public_id") @db.Uuid
+  employeeId  BigInt      @map("employee_id")
+  leaveTypeId BigInt      @map("leave_type_id")
+  startDate   DateTime    @map("start_date") @db.Date
+  endDate     DateTime    @map("end_date") @db.Date
+  isHalfDay   Boolean     @default(false) @map("is_half_day")
+  totalDays   Decimal     @map("total_days") @db.Decimal(5, 2)
+  reason      String
+  status      LeaveStatus @default(pending)
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  // period daterange (generated) + EXCLUDE constraint added in raw SQL migration
+
+  employee  Employee              @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  leaveType LeaveType             @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
+  history   LeaveRequestHistory[]
+  ledger    LeaveLedger[]
+  approvals ApprovalRequest[]
+
+  @@index([status, employeeId])
+  @@map("leave_requests")
+}
+
+model LeaveRequestHistory {
+  id             BigInt       @id @default(autoincrement())
+  leaveRequestId BigInt       @map("leave_request_id")
+  fromStatus     LeaveStatus? @map("from_status")
+  toStatus       LeaveStatus  @map("to_status")
+  changedBy      BigInt?      @map("changed_by")
+  remarks        String?
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+
+  leaveRequest LeaveRequest @relation(fields: [leaveRequestId], references: [id], onDelete: Restrict)
+
+  @@map("leave_request_history")
+}
+
+model LeaveBalance {
+  employeeId  BigInt  @map("employee_id")
+  leaveTypeId BigInt  @map("leave_type_id")
+  year        Int     @db.SmallInt
+  allocated   Decimal @default(0) @db.Decimal(5, 2)
+  used        Decimal @default(0) @db.Decimal(5, 2)
+  pending     Decimal @default(0) @db.Decimal(5, 2)
+  version     Int     @default(1)
+
+  employee  Employee  @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  leaveType LeaveType @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
+
+  @@id([employeeId, leaveTypeId, year])
+  @@map("leave_balances")
+}
+
+model LeaveLedger {
+  id             BigInt          @id @default(autoincrement())
+  employeeId     BigInt          @map("employee_id")
+  leaveTypeId    BigInt          @map("leave_type_id")
+  year           Int             @db.SmallInt
+  entryType      LedgerEntryType @map("entry_type")
+  days           Decimal         @db.Decimal(5, 2)
+  leaveRequestId BigInt?         @map("leave_request_id")
+  note           String?
+  createdBy      BigInt?         @map("created_by")
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz
+
+  employee     Employee      @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  leaveType    LeaveType     @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
+  leaveRequest LeaveRequest? @relation(fields: [leaveRequestId], references: [id], onDelete: Restrict)
+
+  @@index([employeeId, leaveTypeId, year])
+  @@map("leave_ledger")
+}

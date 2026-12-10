@@ -1,0 +1,254 @@
+enum ComponentKind {
+  earning
+  deduction
+}
+
+enum ComponentCalc {
+  fixed
+  percent_of_basic
+  balance // takes whatever is left of monthly CTC gross (e.g. Special Allowance)
+}
+
+enum TaxRegimeType {
+  old
+  new
+}
+
+enum PayrollStatus {
+  draft
+  processing
+  review
+  finalised
+  paid
+}
+
+enum ClaimStatus {
+  pending
+  approved
+  rejected
+  cancelled
+  paid
+}
+
+/// Earnings / deductions catalogue (FR-PAY-001). Indian defaults: BASIC, HRA, CONV, LTA, SPECIAL.
+model SalaryComponent {
+  id        BigInt        @id @default(autoincrement())
+  publicId  String        @unique @default(uuid()) @map("public_id") @db.Uuid
+  code      String        @unique @db.VarChar(20)
+  name      String        @db.VarChar(80)
+  kind      ComponentKind
+  calc      ComponentCalc @default(fixed)
+  percent   Decimal?      @db.Decimal(5, 2) // for percent_of_basic
+  isTaxable Boolean       @default(true) @map("is_taxable")
+  isPfWage  Boolean       @default(false) @map("is_pf_wage") // counts towards EPF wages
+  isEsiWage Boolean       @default(true) @map("is_esi_wage")
+  sortOrder Int           @default(0) @map("sort_order")
+  isActive  Boolean       @default(true) @map("is_active")
+
+  lines       SalaryStructureLine[]
+  adjustments PayrollAdjustment[]
+
+  @@map("salary_components")
+}
+
+/// Dated versions; never overwritten (FR-PAY-002). valid_during + EXCLUDE added in SQL.
+model SalaryStructure {
+  id                 BigInt        @id @default(autoincrement())
+  publicId           String        @unique @default(uuid()) @map("public_id") @db.Uuid
+  employeeId         BigInt        @map("employee_id")
+  effectiveFrom      DateTime      @map("effective_from") @db.Date
+  effectiveTo        DateTime?     @map("effective_to") @db.Date
+  ctcAnnual          Decimal       @map("ctc_annual") @db.Decimal(12, 2)
+  taxRegime          TaxRegimeType @default(new) @map("tax_regime")
+  pfApplicable       Boolean       @default(true) @map("pf_applicable")
+  esiApplicable      Boolean       @default(true) @map("esi_applicable")
+  ptApplicable       Boolean       @default(true) @map("pt_applicable")
+  /// Annual exemptions/deductions declared for the old regime (80C, 80D, HRA exemption...) - FR-PAY-011.
+  declaredDeductions Decimal       @default(0) @map("declared_deductions") @db.Decimal(12, 2)
+  createdBy          BigInt?       @map("created_by")
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  employee Employee              @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  lines    SalaryStructureLine[]
+
+  @@index([employeeId])
+  @@map("salary_structures")
+}
+
+model SalaryStructureLine {
+  id            BigInt  @id @default(autoincrement())
+  structureId   BigInt  @map("structure_id")
+  componentId   BigInt  @map("component_id")
+  monthlyAmount Decimal @map("monthly_amount") @db.Decimal(12, 2)
+
+  structure SalaryStructure @relation(fields: [structureId], references: [id], onDelete: Cascade)
+  component SalaryComponent @relation(fields: [componentId], references: [id], onDelete: Restrict)
+
+  @@unique([structureId, componentId])
+  @@map("salary_structure_lines")
+}
+
+/// PF / ESI rates versioned by date (FR-PAY-003). rates jsonb: see payroll/statutory.ts.
+model StatutoryConfig {
+  id        BigInt   @id @default(autoincrement())
+  validFrom DateTime @unique @map("valid_from") @db.Date
+  rates     Json
+  notes     String?
+
+  @@map("statutory_configs")
+}
+
+/// Professional tax by state. month = null applies every month; a row with month (1-12) overrides that month
+/// (e.g. Maharashtra 300 in February). Gross range is monthly gross.
+model PtSlab {
+  id        BigInt   @id @default(autoincrement())
+  state     String   @db.VarChar(60)
+  minSalary Decimal  @map("min_salary") @db.Decimal(12, 2)
+  maxSalary Decimal? @map("max_salary") @db.Decimal(12, 2)
+  amount    Decimal  @db.Decimal(12, 2)
+  month     Int?     @db.SmallInt
+  gender    String?  @db.VarChar(20) // some states exempt women below a threshold
+  validFrom DateTime @default(now()) @map("valid_from") @db.Date
+
+  @@index([state])
+  @@map("pt_slabs")
+}
+
+/// Income-tax slabs per financial year and regime (u/s 115BAC for new).
+model TaxSlabConfig {
+  id                BigInt        @id @default(autoincrement())
+  fyStartYear       Int           @map("fy_start_year") @db.SmallInt
+  regime            TaxRegimeType
+  standardDeduction Decimal       @map("standard_deduction") @db.Decimal(12, 2)
+  rebateLimit       Decimal       @map("rebate_limit") @db.Decimal(14, 2)
+  rebateMax         Decimal       @map("rebate_max") @db.Decimal(12, 2)
+  cessRate          Decimal       @map("cess_rate") @db.Decimal(5, 4)
+  slabs             Json // [{ upTo: number|null, rate: 0.05 }]
+
+  @@unique([fyStartYear, regime])
+  @@map("tax_slabs")
+}
+
+model PayrollRun {
+  id            BigInt        @id @default(autoincrement())
+  publicId      String        @unique @default(uuid()) @map("public_id") @db.Uuid
+  period        DateTime      @unique @db.Date // first day of the month
+  status        PayrollStatus @default(draft)
+  ratesSnapshot Json?         @map("rates_snapshot")
+  totals        Json?
+  /// HR corrections on a draft run: { lop: { "<employee public id>": days } }
+  inputs        Json          @default("{}")
+  processedBy   BigInt?       @map("processed_by")
+  processedAt   DateTime?     @map("processed_at") @db.Timestamptz
+  finalisedBy   BigInt?       @map("finalised_by")
+  finalisedAt   DateTime?     @map("finalised_at") @db.Timestamptz
+  paidAt        DateTime?     @map("paid_at") @db.Timestamptz
+  paymentRef    String?       @map("payment_ref") @db.VarChar(100)
+  createdBy     BigInt?       @map("created_by")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  payslips    Payslip[]
+  adjustments PayrollAdjustment[]
+
+  @@map("payroll_runs")
+}
+
+model Payslip {
+  id           BigInt   @id @default(autoincrement())
+  publicId     String   @unique @default(uuid()) @map("public_id") @db.Uuid
+  runId        BigInt   @map("run_id")
+  employeeId   BigInt   @map("employee_id")
+  calendarDays Int      @map("calendar_days") @db.SmallInt
+  payableDays  Decimal  @map("payable_days") @db.Decimal(5, 2)
+  lopDays      Decimal  @map("lop_days") @db.Decimal(5, 2)
+  gross        Decimal  @db.Decimal(12, 2)
+  deductions   Decimal  @db.Decimal(12, 2)
+  net          Decimal  @db.Decimal(12, 2)
+  employerCost Decimal  @map("employer_cost") @db.Decimal(12, 2)
+  /// Frozen copy of everything the payslip, statutory files and bank file need (name, UAN, bank last4, PF/ESI wages...).
+  snapshot     Json
+  pdfKey       String?  @map("pdf_key")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  run      PayrollRun    @relation(fields: [runId], references: [id], onDelete: Restrict)
+  employee Employee      @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  lines    PayslipLine[]
+
+  @@unique([runId, employeeId])
+  @@index([employeeId])
+  @@map("payslips")
+}
+
+/// Component code/name copied on purpose: issued payslips never change when the catalogue does.
+model PayslipLine {
+  id            BigInt  @id @default(autoincrement())
+  payslipId     BigInt  @map("payslip_id")
+  componentCode String  @map("component_code") @db.VarChar(20)
+  componentName String  @map("component_name") @db.VarChar(80)
+  kind          String  @db.VarChar(20) // earning | deduction | employer
+  amount        Decimal @db.Decimal(12, 2)
+  sortOrder     Int     @default(0) @map("sort_order")
+
+  payslip Payslip @relation(fields: [payslipId], references: [id], onDelete: Cascade)
+
+  @@map("payslip_lines")
+}
+
+/// One-time bonus / arrears / recovery / reimbursement (FR-PAY-006). run_id is set when a run picks it up.
+model PayrollAdjustment {
+  id              BigInt        @id @default(autoincrement())
+  publicId        String        @unique @default(uuid()) @map("public_id") @db.Uuid
+  employeeId      BigInt        @map("employee_id")
+  period          DateTime      @db.Date // month it should be paid in
+  runId           BigInt?       @map("run_id")
+  componentId     BigInt?       @map("component_id")
+  code            String        @db.VarChar(20)
+  label           String        @db.VarChar(120)
+  kind            ComponentKind
+  amount          Decimal       @db.Decimal(12, 2)
+  isTaxable       Boolean       @default(true) @map("is_taxable")
+  reason          String
+  reimbursementId BigInt?       @unique @map("reimbursement_id")
+  createdBy       BigInt?       @map("created_by")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  employee      Employee            @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  run           PayrollRun?         @relation(fields: [runId], references: [id], onDelete: Restrict)
+  component     SalaryComponent?    @relation(fields: [componentId], references: [id], onDelete: Restrict)
+  reimbursement ReimbursementClaim? @relation(fields: [reimbursementId], references: [id], onDelete: Restrict)
+
+  @@index([period, employeeId])
+  @@map("payroll_adjustments")
+}
+
+/// Expense claim backed by a GST tax invoice. Tax split follows CGST/IGST Acts: same state -> CGST+SGST, else IGST.
+model ReimbursementClaim {
+  id            BigInt      @id @default(autoincrement())
+  publicId      String      @unique @default(uuid()) @map("public_id") @db.Uuid
+  employeeId    BigInt      @map("employee_id")
+  category      String      @db.VarChar(40) // travel, food, internet, medical, ...
+  billNumber    String      @map("bill_number") @db.VarChar(40)
+  billDate      DateTime    @map("bill_date") @db.Date
+  vendorName    String      @map("vendor_name") @db.VarChar(200)
+  vendorGstin   String?     @map("vendor_gstin") @db.VarChar(15)
+  placeOfSupply String?     @map("place_of_supply") @db.VarChar(2) // GST state code
+  hsnSac        String?     @map("hsn_sac") @db.VarChar(8)
+  taxableValue  Decimal     @map("taxable_value") @db.Decimal(12, 2)
+  gstRate       Decimal     @default(0) @map("gst_rate") @db.Decimal(5, 2)
+  taxType       String      @map("tax_type") @db.VarChar(20) // IntraState | InterState | Unregistered
+  cgst          Decimal     @default(0) @db.Decimal(12, 2)
+  sgst          Decimal     @default(0) @db.Decimal(12, 2)
+  igst          Decimal     @default(0) @db.Decimal(12, 2)
+  total         Decimal     @db.Decimal(12, 2)
+  itcEligible   Boolean     @default(false) @map("itc_eligible") // bill raised on company GSTIN
+  description   String?
+  status        ClaimStatus @default(pending)
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz
+
+  employee   Employee           @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  approvals  ApprovalRequest[]
+  adjustment PayrollAdjustment?
+
+  @@index([employeeId, status])
+  @@map("reimbursement_claims")
+}

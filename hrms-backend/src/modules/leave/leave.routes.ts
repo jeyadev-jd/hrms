@@ -1,0 +1,212 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import type { Prisma } from '@prisma/client';
+import { prisma, withTx } from '../../lib/prisma';
+import { parse, idParam, reqStr, optStr, ymdStr } from '../../lib/validate';
+import { meta, type AuthContext } from '../../lib/context';
+import { audit, diff } from '../../lib/audit';
+import { notFound, forbidden } from '../../lib/errors';
+import { toDate, ymd } from '../../lib/dates';
+import { pageArgs, pageQuery, pageResult } from '../../lib/pagination';
+import { idempotent } from '../../middleware/idempotency';
+import { permit } from '../../middleware/core';
+import { assertEmployeeInScope, employeeScopeWhere, can } from '../rbac/rbac.service';
+import * as svc from './leave.service';
+import { lockBalance, post } from './ledger';
+import { decide } from '../approvals/approvals.service';
+
+export const leaveRouter = Router();
+
+/** Resolve the target employee: self by default; someone else only within scope. */
+async function targetEmployee(ctx: AuthContext, perm: string, publicId?: string): Promise<bigint> {
+  if (!publicId) {
+    if (!ctx.employeeId) throw notFound('Employee record');
+    return ctx.employeeId;
+  }
+  const e = await prisma.employee.findUnique({ where: { publicId }, select: { id: true } });
+  if (!e) throw notFound('Employee');
+  await assertEmployeeInScope(ctx, perm, e.id);
+  return e.id;
+}
+
+// ---------- leave types (FR-LEV-001) ----------
+type LT = Prisma.LeaveTypeGetPayload<object>;
+const typeDto = (t: LT) => ({
+  id: t.publicId, code: t.code, name: t.name, isPaid: t.isPaid, annualQuota: Number(t.annualQuota), accrual: t.accrual,
+  carryForwardLimit: Number(t.carryForwardLimit), encashable: t.encashable, eligibility: t.eligibility, isActive: t.isActive,
+});
+const typeBody = z.object({
+  code: reqStr(10).regex(/^[A-Z0-9]+$/i), name: reqStr(80), isPaid: z.boolean().default(true),
+  annualQuota: z.number().min(0).max(365).default(0), accrual: z.enum(['yearly', 'monthly']).default('yearly'),
+  carryForwardLimit: z.number().min(0).max(365).default(0), encashable: z.boolean().default(false),
+  eligibility: z.object({ gender: z.string().max(20).optional(), allowDuringProbation: z.boolean().optional() }).strict().default({}),
+}).strict();
+
+leaveRouter.get('/leave-types', permit('leave_policies:read', 'leave_requests:read'), async (_req, res) => {
+  res.json({ items: (await prisma.leaveType.findMany({ orderBy: { code: 'asc' } })).map(typeDto) });
+});
+leaveRouter.post('/leave-types', permit('leave_policies:create'), async (req, res) => {
+  const b = parse(typeBody, req.body);
+  const t = await withTx(async (tx) => {
+    const row = await tx.leaveType.create({ data: { ...b, code: b.code.toUpperCase() } });
+    await audit(tx, req.auth!, meta(req), { action: 'create', module: 'leave.type', entityId: row.publicId, newValue: b });
+    return row;
+  });
+  res.status(201).json(typeDto(t));
+});
+leaveRouter.patch('/leave-types/:id', permit('leave_policies:update'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const b = parse(typeBody.partial().extend({ isActive: z.boolean().optional() }).strict(), req.body);
+  const t = await withTx(async (tx) => {
+    const before = await tx.leaveType.findUnique({ where: { publicId: id } });
+    if (!before) throw notFound('Leave type');
+    const row = await tx.leaveType.update({ where: { id: before.id }, data: { ...b, code: b.code?.toUpperCase() } });
+    await audit(tx, req.auth!, meta(req), { action: 'update', module: 'leave.type', entityId: id, ...diff(before, b) });
+    return row;
+  });
+  res.json(typeDto(t));
+});
+
+// ---------- balances & ledger (FR-ESS-002) ----------
+leaveRouter.get('/leave/balances', permit('leave_requests:read'), async (req, res) => {
+  const q = parse(z.object({ employeeId: z.string().uuid().optional(), year: z.coerce.number().int().min(2000).max(2100).default(new Date().getFullYear()) }).strict(), req.query);
+  const employeeId = await targetEmployee(req.auth!, 'leave_requests:read', q.employeeId);
+  const rows = await prisma.leaveBalance.findMany({ where: { employeeId, year: q.year }, include: { leaveType: true } });
+  res.json({
+    items: rows.map((b) => {
+      const n = { allocated: Number(b.allocated), used: Number(b.used), pending: Number(b.pending) };
+      return { leaveType: { id: b.leaveType.publicId, code: b.leaveType.code, name: b.leaveType.name }, year: b.year, ...n, available: n.allocated - n.used - n.pending };
+    }),
+  });
+});
+
+leaveRouter.get('/leave/ledger', permit('leave_requests:read'), async (req, res) => {
+  const q = parse(z.object({ employeeId: z.string().uuid().optional(), year: z.coerce.number().int().min(2000).max(2100).default(new Date().getFullYear()) }).strict(), req.query);
+  const employeeId = await targetEmployee(req.auth!, 'leave_requests:read', q.employeeId);
+  const rows = await prisma.leaveLedger.findMany({ where: { employeeId, year: q.year }, include: { leaveType: { select: { code: true } }, leaveRequest: { select: { publicId: true } } }, orderBy: { id: 'asc' }, take: 1000 });
+  res.json({ items: rows.map((l) => ({ at: l.createdAt, leaveType: l.leaveType.code, entryType: l.entryType, days: Number(l.days), leaveRequestId: l.leaveRequest?.publicId ?? null, note: l.note })) });
+});
+
+leaveRouter.post('/leave/adjustments', permit('leave_policies:update'), idempotent, async (req, res) => {
+  const b = parse(z.object({
+    employeeId: z.string().uuid(), leaveTypeId: z.string().uuid(), year: z.number().int().min(2000).max(2100),
+    days: z.number().min(-365).max(365).refine((d) => d !== 0 && Number.isInteger(d * 2), 'non-zero, in steps of 0.5'), note: reqStr(300),
+  }).strict(), req.body);
+  const employeeId = await targetEmployee(req.auth!, 'leave_policies:update', b.employeeId);
+  const r = await svc.adjust(req.auth!, meta(req), employeeId, b.leaveTypeId, b.year, b.days, b.note);
+  res.json({ allocated: r.allocated, used: r.used, pending: r.pending, available: r.available });
+});
+
+/** FR-LEV-011: year-end carry-forward and lapse. dryRun (default) returns the preview for review. */
+leaveRouter.post('/leave/year-end', permit('leave_policies:update'), async (req, res) => {
+  const b = parse(z.object({ year: z.number().int().min(2000).max(2100), dryRun: z.boolean().default(true) }).strict(), req.body);
+  const balances = await prisma.leaveBalance.findMany({ where: { year: b.year }, include: { leaveType: true } });
+  const plan = balances.map((x) => {
+    const available = Number(x.allocated) - Number(x.used) - Number(x.pending);
+    const carry = Math.max(0, Math.min(available, Number(x.leaveType.carryForwardLimit)));
+    return { employeeId: x.employeeId, leaveTypeId: x.leaveTypeId, code: x.leaveType.code, available, carry, lapse: Math.max(0, available - carry), pending: Number(x.pending) };
+  }).filter((p) => p.available > 0);
+  if (!b.dryRun) {
+    await withTx(async (tx) => {
+      for (const p of plan) {
+        const from = { employeeId: p.employeeId, leaveTypeId: p.leaveTypeId, year: b.year };
+        await lockBalance(tx, from);
+        if (p.lapse > 0) await post(tx, from, 'lapse', p.lapse, { note: 'year-end lapse', createdBy: req.auth!.userId });
+        if (p.carry > 0) {
+          await post(tx, from, 'lapse', p.carry, { note: `carried to ${b.year + 1}`, createdBy: req.auth!.userId });
+          const to = { ...from, year: b.year + 1 };
+          await lockBalance(tx, to);
+          await post(tx, to, 'credit', p.carry, { note: `carry-forward from ${b.year}`, createdBy: req.auth!.userId });
+        }
+      }
+      await audit(tx, req.auth!, meta(req), { action: 'year_end', module: 'leave', entityId: String(b.year), newValue: { rows: plan.length } });
+    }, { serializable: true });
+  }
+  res.json({ dryRun: b.dryRun, rows: plan.length, items: plan.slice(0, 500).map((p) => ({ ...p, employeeId: p.employeeId.toString(), leaveTypeId: undefined })) });
+});
+
+// ---------- requests ----------
+type LR = Prisma.LeaveRequestGetPayload<{ include: { leaveType: true; employee: { select: { publicId: true; firstName: true; lastName: true; employeeCode: true } } } }>;
+const reqInclude = { leaveType: true, employee: { select: { publicId: true, firstName: true, lastName: true, employeeCode: true } } } as const;
+const reqDto = (r: LR) => ({
+  id: r.publicId, employee: { id: r.employee.publicId, code: r.employee.employeeCode, name: [r.employee.firstName, r.employee.lastName].filter(Boolean).join(' ') },
+  leaveType: { id: r.leaveType.publicId, code: r.leaveType.code }, startDate: ymd(r.startDate), endDate: ymd(r.endDate),
+  isHalfDay: r.isHalfDay, totalDays: Number(r.totalDays), reason: r.reason, status: r.status, createdAt: r.createdAt,
+});
+
+leaveRouter.post('/leave-requests/preview', permit('leave_requests:create'), async (req, res) => {
+  const b = parse(z.object({ startDate: ymdStr, endDate: ymdStr, isHalfDay: z.boolean().default(false), employeeId: z.string().uuid().optional() }).strict(), req.body);
+  const employeeId = await targetEmployee(req.auth!, 'leave_requests:create', b.employeeId);
+  res.json({ totalDays: await svc.countLeaveDays(employeeId, b.startDate, b.endDate, b.isHalfDay) });
+});
+
+leaveRouter.post('/leave-requests', permit('leave_requests:create'), idempotent, async (req, res) => {
+  const b = parse(z.object({
+    leaveTypeId: z.string().uuid(), startDate: ymdStr, endDate: ymdStr, isHalfDay: z.boolean().default(false),
+    reason: reqStr(1000, 3), employeeId: z.string().uuid().optional(),
+  }).strict().refine((x) => x.endDate >= x.startDate, { message: 'endDate must not be before startDate', path: ['endDate'] })
+    .refine((x) => !x.isHalfDay || x.startDate === x.endDate, { message: 'half-day only on single-day leave', path: ['isHalfDay'] }), req.body);
+  const employeeId = await targetEmployee(req.auth!, 'leave_requests:create', b.employeeId);
+  const r = await svc.apply(req.auth!, meta(req), { ...b, employeeId });
+  res.status(201).json(reqDto(await prisma.leaveRequest.findUniqueOrThrow({ where: { id: r.id }, include: reqInclude })));
+});
+
+leaveRouter.get('/leave-requests', permit('leave_requests:read'), async (req, res) => {
+  const q = parse(z.object({
+    ...pageQuery, status: z.enum(['pending', 'approved', 'rejected', 'cancel_requested', 'cancelled']).optional(),
+    employeeId: z.string().uuid().optional(), from: ymdStr.optional(), to: ymdStr.optional(), mine: z.enum(['true', 'false']).optional(),
+  }).strict(), req.query);
+  const scope = await employeeScopeWhere(req.auth!, 'leave_requests:read');
+  if (q.employeeId) await targetEmployee(req.auth!, 'leave_requests:read', q.employeeId);
+  const where: Prisma.LeaveRequestWhereInput = {
+    employee: { AND: [scope, q.employeeId ? { publicId: q.employeeId } : {}, q.mine === 'true' ? { id: req.auth!.employeeId ?? -1n } : {}] },
+    status: q.status,
+    ...(q.from ? { endDate: { gte: toDate(q.from) } } : {}),
+    ...(q.to ? { startDate: { lte: toDate(q.to) } } : {}),
+  };
+  const [items, total] = await Promise.all([
+    prisma.leaveRequest.findMany({ where, include: reqInclude, orderBy: { startDate: q.order }, ...pageArgs(q) }),
+    prisma.leaveRequest.count({ where }),
+  ]);
+  res.json(pageResult(items.map(reqDto), total, q));
+});
+
+leaveRouter.get('/leave-requests/:id', permit('leave_requests:read'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const r = await prisma.leaveRequest.findUnique({ where: { publicId: id }, include: { ...reqInclude, history: { orderBy: { id: 'asc' } } } });
+  if (!r) throw notFound('Leave request');
+  await assertEmployeeInScope(req.auth!, 'leave_requests:read', r.employeeId);
+  res.json({ ...reqDto(r), history: r.history.map((h) => ({ from: h.fromStatus, to: h.toStatus, remarks: h.remarks, at: h.createdAt })) });
+});
+
+leaveRouter.post('/leave-requests/:id/cancel', permit('leave_requests:create', 'leave_requests:update'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const b = parse(z.object({ reason: optStr(500) }).strict(), req.body ?? {});
+  const r = await svc.cancel(req.auth!, meta(req), id, b.reason);
+  res.json(reqDto(await prisma.leaveRequest.findUniqueOrThrow({ where: { id: r.id }, include: reqInclude })));
+});
+
+// Convenience wrappers over the approval engine for the SRS sample endpoints.
+for (const decision of ['approve', 'reject'] as const) {
+  leaveRouter.post(`/leave-requests/:id/${decision}`, permit('leave_requests:approve'), async (req, res) => {
+    const { id } = parse(idParam, req.params);
+    const b = parse(z.object({ comment: optStr(1000) }).strict(), req.body ?? {});
+    const lr = await prisma.leaveRequest.findUnique({ where: { publicId: id }, select: { id: true } });
+    if (!lr) throw notFound('Leave request');
+    const a = await prisma.approvalRequest.findFirst({ where: { leaveRequestId: lr.id, status: 'pending' }, select: { publicId: true } });
+    if (!a) throw notFound('Pending approval');
+    res.json(await decide(req.auth!, meta(req), a.publicId, decision, b.comment));
+  });
+}
+
+// FR-LEV-010: team leave calendar.
+leaveRouter.get('/leave/calendar', permit('leave_requests:read'), async (req, res) => {
+  const q = parse(z.object({ from: ymdStr, to: ymdStr }).strict(), req.query);
+  if (!can(req.auth!, 'leave_requests:read', 'team')) throw forbidden();
+  const scope = await employeeScopeWhere(req.auth!, 'leave_requests:read');
+  const rows = await prisma.leaveRequest.findMany({
+    where: { employee: scope, status: { in: ['approved', 'pending', 'cancel_requested'] }, startDate: { lte: toDate(q.to) }, endDate: { gte: toDate(q.from) } },
+    include: reqInclude, orderBy: { startDate: 'asc' }, take: 1000,
+  });
+  res.json({ items: rows.map(reqDto) });
+});

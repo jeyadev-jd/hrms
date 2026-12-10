@@ -1,0 +1,188 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import type { Prisma } from '@prisma/client';
+import { prisma, withTx } from '../../lib/prisma';
+import { parse, idParam, reqStr, optStr, ymdStr, phone } from '../../lib/validate';
+import { meta } from '../../lib/context';
+import { audit } from '../../lib/audit';
+import { forbidden, notFound } from '../../lib/errors';
+import { encrypt, mask } from '../../lib/crypto';
+import { ymd } from '../../lib/dates';
+import { pageArgs, pageQuery, pageResult } from '../../lib/pagination';
+import { permit } from '../../middleware/core';
+import { idempotent } from '../../middleware/idempotency';
+import { assertEmployeeInScope, can, employeeScopeWhere } from '../rbac/rbac.service';
+import { empInclude, employeeDto } from './employees.dto';
+import * as svc from './employees.service';
+
+export const employeesRouter = Router();
+
+const pan = z.string().trim().toUpperCase().regex(/^[A-Z]{5}[0-9]{4}[A-Z]$/, 'invalid PAN');
+const aadhaar = z.string().trim().regex(/^\d{12}$/, 'invalid Aadhaar');
+const empBody = z.object({
+  firstName: reqStr(80), lastName: optStr(80), workEmail: z.string().trim().toLowerCase().email().max(254).optional(),
+  phone: phone.optional(), dateOfBirth: ymdStr.optional(), gender: optStr(20), joiningDate: ymdStr, probationEndDate: ymdStr.optional(),
+  employmentType: z.enum(['full_time', 'part_time', 'contract', 'intern']).optional(),
+  departmentId: z.string().uuid().nullable().optional(), designationId: z.string().uuid().nullable().optional(),
+  locationId: z.string().uuid().nullable().optional(), managerId: z.string().uuid().nullable().optional(),
+  shiftId: z.string().uuid().optional(), panNumber: pan.optional(), aadhaarNumber: aadhaar.optional(),
+  employeeCode: z.string().trim().regex(/^[A-Z0-9-]{2,30}$/i).optional(),
+  uan: z.string().regex(/^\d{12}$/, 'UAN is 12 digits').optional(), esiNumber: z.string().regex(/^\d{10,17}$/, 'invalid ESI IP number').optional(),
+}).strict();
+
+async function viewOpts(ctx: Express.Request['auth'], employeeId: bigint) {
+  const isSelf = ctx!.employeeId === employeeId;
+  const sensitive = isSelf || (can(ctx!, 'employee_sensitive:read', 'all'));
+  const personal = isSelf || can(ctx!, 'employees:update', 'all') || can(ctx!, 'employee_sensitive:read', 'all');
+  return { sensitive, personal };
+}
+
+// FR-DLD-001/003/004: paginated, whitelisted sort, trigram-backed search, scoped.
+const SORTS = { name: 'firstName', code: 'employeeCode', joiningDate: 'joiningDate' } as const;
+employeesRouter.get('/employees', permit('employees:read'), async (req, res) => {
+  const q = parse(z.object({
+    ...pageQuery, q: optStr(100), sort: z.enum(['name', 'code', 'joiningDate']).default('name'),
+    status: z.enum(['active', 'on_notice', 'inactive', 'terminated']).optional(), departmentId: z.string().uuid().optional(),
+    locationId: z.string().uuid().optional(),
+  }).strict(), req.query);
+  const scope = await employeeScopeWhere(req.auth!, 'employees:read');
+  const where: Prisma.EmployeeWhereInput = {
+    AND: [
+      scope, { deletedAt: null },
+      q.status ? { status: q.status } : {},
+      q.departmentId ? { department: { publicId: q.departmentId } } : {},
+      q.locationId ? { location: { publicId: q.locationId } } : {},
+      q.q ? { OR: [{ firstName: { contains: q.q, mode: 'insensitive' } }, { lastName: { contains: q.q, mode: 'insensitive' } }, { employeeCode: { contains: q.q, mode: 'insensitive' } }, { workEmail: { contains: q.q, mode: 'insensitive' } }] } : {},
+    ],
+  };
+  const [rows, total] = await Promise.all([
+    prisma.employee.findMany({ where, include: empInclude, orderBy: { [SORTS[q.sort]]: q.order }, ...pageArgs(q) }),
+    prisma.employee.count({ where }),
+  ]);
+  const items = await Promise.all(rows.map(async (e) => employeeDto(e, { ...(await viewOpts(req.auth, e.id)), sensitive: false })));
+  res.json(pageResult(items, total, q));
+});
+
+// FR-ESS-005: directory without personal details, for every signed-in user.
+employeesRouter.get('/directory', async (req, res) => {
+  const q = parse(z.object({ ...pageQuery, q: optStr(100) }).strict(), req.query);
+  const where: Prisma.EmployeeWhereInput = { deletedAt: null, status: { in: ['active', 'on_notice'] }, ...(q.q ? { OR: [{ firstName: { contains: q.q, mode: 'insensitive' } }, { lastName: { contains: q.q, mode: 'insensitive' } }] } : {}) };
+  const [rows, total] = await Promise.all([
+    prisma.employee.findMany({ where, select: { publicId: true, firstName: true, lastName: true, workEmail: true, designation: { select: { name: true } }, department: { select: { name: true } } }, orderBy: { firstName: 'asc' }, ...pageArgs(q) }),
+    prisma.employee.count({ where }),
+  ]);
+  res.json(pageResult(rows.map((e) => ({ id: e.publicId, name: [e.firstName, e.lastName].filter(Boolean).join(' '), workEmail: e.workEmail, designation: e.designation?.name ?? null, department: e.department?.name ?? null })), total, q));
+});
+
+employeesRouter.post('/employees', permit('employees:create'), idempotent, async (req, res) => {
+  const b = parse(empBody, req.body);
+  const e = await svc.createEmployee(req.auth!, meta(req), b);
+  const row = await prisma.employee.findUniqueOrThrow({ where: { id: e.id }, include: empInclude });
+  res.status(201).json(employeeDto(row, { sensitive: true, personal: true }));
+});
+
+employeesRouter.get('/employees/:id', permit('employees:read'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const e = await prisma.employee.findUnique({ where: { publicId: id }, include: { ...empInclude, addresses: true, emergencyContacts: true, bankAccounts: true } });
+  if (!e || e.deletedAt) throw notFound('Employee');
+  await assertEmployeeInScope(req.auth!, 'employees:read', e.id);
+  const opts = await viewOpts(req.auth, e.id);
+  res.json({
+    ...employeeDto(e, opts),
+    ...(opts.personal ? {
+      addresses: e.addresses.map((a) => ({ id: a.publicId, type: a.type, line1: a.line1, line2: a.line2, city: a.city, state: a.state, postalCode: a.postalCode, country: a.country })),
+      emergencyContacts: e.emergencyContacts.map((c) => ({ id: c.publicId, name: c.name, relation: c.relation, phone: c.phone })),
+    } : {}),
+    ...(opts.sensitive ? { bankAccounts: e.bankAccounts.map((b) => ({ id: b.publicId, accountNo: mask(`0000${b.last4}`), ifsc: b.ifsc, isPrimary: b.isPrimary })) } : {}),
+  });
+});
+
+const selfFields = z.object({ phone: phone.optional(), geoConsent: z.boolean().optional(), birthdayOptIn: z.boolean().optional() }).strict();
+employeesRouter.patch('/employees/:id', permit('employees:update'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const target = await prisma.employee.findUnique({ where: { publicId: id }, select: { id: true } });
+  if (!target) throw notFound('Employee');
+  await assertEmployeeInScope(req.auth!, 'employees:update', target.id);
+  const isHr = can(req.auth!, 'employees:update', 'all');
+  const { version, ...rest } = parse(z.object({ version: z.number().int().min(1) }).passthrough(), req.body);
+  // FR-VAL-002 / FR-EMP-006: non-HR callers may only touch their own permitted personal fields.
+  const b = isHr
+    ? parse(empBody.omit({ shiftId: true, employeeCode: true }).partial().extend({ effectiveFrom: ymdStr.optional(), geoConsent: z.boolean().optional(), birthdayOptIn: z.boolean().optional() }).strict(), rest)
+    : parse(selfFields, rest);
+  if (!isHr && ('panNumber' in b || 'aadhaarNumber' in b)) throw forbidden();
+  const { geoConsent, birthdayOptIn, ...core } = b as typeof b & { geoConsent?: boolean; birthdayOptIn?: boolean };
+  await svc.updateEmployee(req.auth!, meta(req), id, version, core);
+  if (geoConsent !== undefined || birthdayOptIn !== undefined) {
+    await withTx(async (tx) => {
+      await tx.employee.update({ where: { id: target.id }, data: { geoConsent, birthdayOptIn } });
+      await audit(tx, req.auth!, meta(req), { action: 'consent', module: 'employees', entityId: id, newValue: { geoConsent, birthdayOptIn } }); // FR-PRV-001
+    });
+  }
+  const row = await prisma.employee.findUniqueOrThrow({ where: { id: target.id }, include: empInclude });
+  res.json(employeeDto(row, await viewOpts(req.auth, target.id)));
+});
+
+employeesRouter.post('/employees/:id/separation', permit('employees:update'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  if (!can(req.auth!, 'employees:update', 'all')) throw forbidden();
+  const b = parse(z.object({ status: z.enum(['on_notice', 'inactive', 'terminated']), lastWorkingDate: ymdStr, reason: reqStr(1000) }).strict(), req.body);
+  await svc.separate(req.auth!, meta(req), id, b.status, b.lastWorkingDate, b.reason);
+  res.status(204).end();
+});
+
+employeesRouter.get('/employees/:id/history', permit('employees:read'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const e = await prisma.employee.findUnique({ where: { publicId: id }, select: { id: true } });
+  if (!e) throw notFound('Employee');
+  await assertEmployeeInScope(req.auth!, 'employees:read', e.id);
+  const rows = await prisma.employmentHistory.findMany({ where: { employeeId: e.id }, orderBy: { id: 'desc' }, take: 200 });
+  res.json({ items: rows.map((h) => ({ field: h.field, oldValue: h.oldValue, newValue: h.newValue, effectiveFrom: ymd(h.effectiveFrom), at: h.createdAt })) });
+});
+
+// ---------- addresses / emergency contacts (FR-EMP-003) ----------
+async function ownedOrHr(req: Parameters<Parameters<typeof employeesRouter.post>[1]>[0], publicId: string) {
+  const e = await prisma.employee.findUnique({ where: { publicId }, select: { id: true } });
+  if (!e) throw notFound('Employee');
+  await assertEmployeeInScope(req.auth!, 'employees:update', e.id);
+  return e.id;
+}
+
+employeesRouter.post('/employees/:id/addresses', permit('employees:update'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const b = parse(z.object({ type: z.enum(['current', 'permanent']), line1: reqStr(200), line2: optStr(200), city: reqStr(80), state: reqStr(80), postalCode: z.string().regex(/^[0-9A-Z -]{3,12}$/i), country: reqStr(60).default('India') }).strict(), req.body);
+  const employeeId = await ownedOrHr(req, id);
+  const a = await withTx(async (tx) => {
+    const row = await tx.employeeAddress.create({ data: { ...b, employeeId } });
+    await audit(tx, req.auth!, meta(req), { action: 'create', module: 'employees.address', entityId: row.publicId, newValue: b });
+    return row;
+  });
+  res.status(201).json({ id: a.publicId, ...b });
+});
+
+employeesRouter.post('/employees/:id/emergency-contacts', permit('employees:update'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const b = parse(z.object({ name: reqStr(120), relation: reqStr(40), phone }).strict(), req.body);
+  const employeeId = await ownedOrHr(req, id);
+  const c = await withTx(async (tx) => {
+    const row = await tx.emergencyContact.create({ data: { ...b, employeeId } });
+    await audit(tx, req.auth!, meta(req), { action: 'create', module: 'employees.contact', entityId: row.publicId, newValue: b });
+    return row;
+  });
+  res.status(201).json({ id: c.publicId, ...b });
+});
+
+// ---------- bank accounts (HR direct; employees go through change requests) ----------
+employeesRouter.post('/employees/:id/bank-accounts', permit('employee_sensitive:update'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  if (!can(req.auth!, 'employee_sensitive:update', 'all')) throw forbidden();
+  const b = parse(z.object({ accountNo: z.string().regex(/^\d{9,18}$/), ifsc: z.string().toUpperCase().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/), isPrimary: z.boolean().default(true) }).strict(), req.body);
+  const e = await prisma.employee.findUnique({ where: { publicId: id }, select: { id: true } });
+  if (!e) throw notFound('Employee');
+  const acc = await withTx(async (tx) => {
+    if (b.isPrimary) await tx.bankAccount.updateMany({ where: { employeeId: e.id }, data: { isPrimary: false } });
+    const row = await tx.bankAccount.create({ data: { employeeId: e.id, accountNo: encrypt(b.accountNo), last4: b.accountNo.slice(-4), ifsc: b.ifsc, isPrimary: b.isPrimary } });
+    await audit(tx, req.auth!, meta(req), { action: 'create', module: 'employees.bank', entityId: row.publicId, newValue: { last4: row.last4, ifsc: b.ifsc, isPrimary: b.isPrimary } });
+    return row;
+  });
+  res.status(201).json({ id: acc.publicId, accountNo: mask(b.accountNo), ifsc: acc.ifsc, isPrimary: acc.isPrimary });
+});

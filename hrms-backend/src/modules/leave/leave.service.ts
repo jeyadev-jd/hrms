@@ -1,0 +1,173 @@
+import type { ApprovalRequest, LeaveRequest, LeaveStatus } from '@prisma/client';
+import { prisma, withTx, type Tx } from '../../lib/prisma';
+import { audit } from '../../lib/audit';
+import { notify } from '../../lib/jobs';
+import { badRequest, conflict, notFound, unprocessable } from '../../lib/errors';
+import { eachDay, toDate, ymd } from '../../lib/dates';
+import type { AuthContext, RequestMeta } from '../../lib/context';
+import { registerApprovalHandler, startApproval, cancelApproval } from '../approvals/approvals.service';
+import { nonWorkingDays } from '../attendance/calendar.service';
+import { lockBalance, post } from './ledger';
+
+async function history(tx: Tx, r: LeaveRequest, to: LeaveStatus, by: bigint | null, remarks?: string) {
+  await tx.leaveRequestHistory.create({ data: { leaveRequestId: r.id, fromStatus: r.status, toStatus: to, changedBy: by, remarks } });
+}
+
+/** FR-LEV-004: count days excluding the employee's holidays and weekly offs. */
+export async function countLeaveDays(employeeId: bigint, start: string, end: string, halfDay: boolean, db: Tx | typeof prisma = prisma) {
+  const off = await nonWorkingDays(db, employeeId, start, end);
+  const working = [...eachDay(start, end)].filter((d) => !off.has(d)).length;
+  return halfDay ? (working ? 0.5 : 0) : working;
+}
+
+export interface ApplyInput { employeeId: bigint; leaveTypeId: string; startDate: string; endDate: string; isHalfDay: boolean; reason: string }
+
+export async function apply(ctx: AuthContext, m: RequestMeta, input: ApplyInput) {
+  if (input.endDate < input.startDate) throw badRequest('endDate must not be before startDate');
+  if (input.isHalfDay && input.startDate !== input.endDate) throw badRequest('Half-day leave must be a single day');
+  if (input.startDate.slice(0, 4) !== input.endDate.slice(0, 4)) throw badRequest('Split leave that crosses a year into two requests');
+
+  return withTx(async (tx) => {
+    const [type, emp] = await Promise.all([
+      tx.leaveType.findUnique({ where: { publicId: input.leaveTypeId } }),
+      tx.employee.findUniqueOrThrow({ where: { id: input.employeeId }, select: { id: true, gender: true, probationEndDate: true, status: true, firstName: true } }),
+    ]);
+    if (!type || !type.isActive) throw notFound('Leave type');
+    if (emp.status === 'inactive' || emp.status === 'terminated') throw unprocessable('Employee is not active');
+
+    const elig = (type.eligibility ?? {}) as { gender?: string; allowDuringProbation?: boolean };
+    if (elig.gender && emp.gender?.toLowerCase() !== elig.gender.toLowerCase()) throw unprocessable(`${type.name} is not available to this employee`, 'NOT_ELIGIBLE');
+    if (elig.allowDuringProbation === false && emp.probationEndDate && ymd(emp.probationEndDate) >= input.startDate)
+      throw unprocessable(`${type.name} is not available during probation`, 'NOT_ELIGIBLE');
+
+    const days = await countLeaveDays(emp.id, input.startDate, input.endDate, input.isHalfDay, tx);
+    if (days < 0.5) throw unprocessable('The selected dates are all holidays or weekly offs', 'NO_WORKING_DAYS');
+
+    const key = { employeeId: emp.id, leaveTypeId: type.id, year: Number(input.startDate.slice(0, 4)) };
+    const bal = await lockBalance(tx, key);
+    if (type.isPaid && bal.available < days) throw unprocessable(`Insufficient balance: ${bal.available} available, ${days} requested`, 'INSUFFICIENT_BALANCE');
+
+    // Exclusion constraint rejects overlap with pending/approved leave (FR-LEV-005) -> mapped to 409 OVERLAP.
+    const req = await tx.leaveRequest.create({
+      data: { employeeId: emp.id, leaveTypeId: type.id, startDate: toDate(input.startDate), endDate: toDate(input.endDate), isHalfDay: input.isHalfDay, totalDays: days, reason: input.reason, status: 'pending' },
+    });
+    await tx.leaveRequestHistory.create({ data: { leaveRequestId: req.id, fromStatus: null, toStatus: 'pending', changedBy: ctx.userId } });
+    await post(tx, key, 'reserve', days, { leaveRequestId: req.id, createdBy: ctx.userId }); // FR-LEV-006
+    await startApproval(tx, 'leave', emp.id, { leaveRequestId: req.id }, days);
+    await audit(tx, ctx, m, { action: 'create', module: 'leave', entityId: req.publicId, newValue: { ...input, employeeId: undefined, totalDays: days } });
+    return req;
+  });
+}
+
+const keyOf = (r: LeaveRequest) => ({ employeeId: r.employeeId, leaveTypeId: r.leaveTypeId, year: r.startDate.getUTCFullYear() });
+const userOf = async (tx: Tx, employeeId: bigint) => (await tx.employee.findUnique({ where: { id: employeeId }, select: { userId: true } }))?.userId;
+
+/** Mark (unlocked) attendance days as on leave for an approved request. */
+async function markAttendance(tx: Tx, r: LeaveRequest, status: 'on_leave' | 'absent') {
+  for (const d of eachDay(ymd(r.startDate), ymd(r.endDate))) {
+    await tx.$executeRaw`
+      INSERT INTO attendance_days (employee_id, date, status, updated_at) VALUES (${r.employeeId}, ${toDate(d)}, ${status}::"DayStatus", now())
+      ON CONFLICT (employee_id, date) DO UPDATE SET status = EXCLUDED.status, updated_at = now()
+      WHERE attendance_days.is_locked = false AND attendance_days.worked_minutes = 0`;
+  }
+}
+
+registerApprovalHandler('leave', {
+  permission: 'leave_requests:approve',
+  async describe(a) {
+    const r = await prisma.leaveRequest.findUnique({ where: { id: a.leaveRequestId! }, include: { employee: { select: { firstName: true, lastName: true } }, leaveType: { select: { code: true } } } });
+    const who = r ? [r.employee.firstName, r.employee.lastName].filter(Boolean).join(' ') : 'Employee';
+    const what = r?.status === 'cancel_requested' ? 'cancellation' : 'leave';
+    return { title: `${who}: ${r?.leaveType.code} ${what} ${r ? `${ymd(r.startDate)} → ${ymd(r.endDate)} (${r.totalDays} d)` : ''}`, link: `/leave/requests/${r?.publicId}` };
+  },
+  // FR-LEV-007: lock balance, recheck, update, ledger, audit - one transaction (the caller's).
+  async onApproved(tx, a: ApprovalRequest, ctx, m) {
+    const r = await tx.leaveRequest.findUniqueOrThrow({ where: { id: a.leaveRequestId! }, include: { leaveType: true } });
+    const key = keyOf(r);
+    const days = Number(r.totalDays);
+    await lockBalance(tx, key);
+    if (r.status === 'pending') {
+      await post(tx, key, 'release', days, { leaveRequestId: r.id, createdBy: ctx.userId });
+      await post(tx, key, 'debit', days, { leaveRequestId: r.id, createdBy: ctx.userId });
+      await tx.leaveRequest.update({ where: { id: r.id }, data: { status: 'approved' } });
+      await history(tx, r, 'approved', ctx.userId);
+      await markAttendance(tx, r, 'on_leave');
+    } else if (r.status === 'cancel_requested') {
+      await post(tx, key, 'debit', -days, { leaveRequestId: r.id, createdBy: ctx.userId, note: 'cancellation' });
+      await tx.leaveRequest.update({ where: { id: r.id }, data: { status: 'cancelled' } });
+      await history(tx, r, 'cancelled', ctx.userId, 'cancellation approved');
+      await markAttendance(tx, r, 'absent');
+    } else throw conflict('Leave request is not awaiting a decision');
+    await audit(tx, ctx, m, { action: 'approve', module: 'leave', entityId: r.publicId, oldValue: { status: r.status }, newValue: { status: r.status === 'pending' ? 'approved' : 'cancelled' } });
+    await notify(tx, await userOf(tx, r.employeeId), { type: 'leave_decision', title: `Your ${r.leaveType.code} ${r.status === 'pending' ? 'leave' : 'cancellation'} was approved`, link: `/leave/requests/${r.publicId}` });
+  },
+  async onRejected(tx, a, ctx, m, comment) {
+    const r = await tx.leaveRequest.findUniqueOrThrow({ where: { id: a.leaveRequestId! }, include: { leaveType: true } });
+    if (r.status === 'pending') {
+      await lockBalance(tx, keyOf(r));
+      await post(tx, keyOf(r), 'release', Number(r.totalDays), { leaveRequestId: r.id, createdBy: ctx.userId });
+      await tx.leaveRequest.update({ where: { id: r.id }, data: { status: 'rejected' } });
+      await history(tx, r, 'rejected', ctx.userId, comment);
+    } else if (r.status === 'cancel_requested') {
+      await tx.leaveRequest.update({ where: { id: r.id }, data: { status: 'approved' } });
+      await history(tx, r, 'approved', ctx.userId, `cancellation rejected${comment ? `: ${comment}` : ''}`);
+    } else throw conflict('Leave request is not awaiting a decision');
+    await audit(tx, ctx, m, { action: 'reject', module: 'leave', entityId: r.publicId, oldValue: { status: r.status }, newValue: { comment } });
+    await notify(tx, await userOf(tx, r.employeeId), { type: 'leave_decision', title: `Your ${r.leaveType.code} request was rejected`, link: `/leave/requests/${r.publicId}` });
+  },
+});
+
+/** FR-LEV-008: cancel pending leave directly; approved future leave needs approval to cancel. */
+export async function cancel(ctx: AuthContext, m: RequestMeta, publicId: string, reason?: string) {
+  return withTx(async (tx) => {
+    const locked = await tx.$queryRaw<{ id: bigint }[]>`SELECT id FROM leave_requests WHERE public_id = ${publicId}::uuid FOR UPDATE`;
+    if (!locked.length) throw notFound('Leave request');
+    const r = await tx.leaveRequest.findUniqueOrThrow({ where: { id: locked[0].id } });
+    if (r.employeeId !== ctx.employeeId && !ctx.perms.has('leave_requests:update')) throw notFound('Leave request');
+
+    if (r.status === 'pending') {
+      await lockBalance(tx, keyOf(r));
+      await post(tx, keyOf(r), 'release', Number(r.totalDays), { leaveRequestId: r.id, createdBy: ctx.userId, note: 'cancelled' });
+      await tx.leaveRequest.update({ where: { id: r.id }, data: { status: 'cancelled' } });
+      await cancelApproval(tx, { leaveRequestId: r.id });
+      await history(tx, r, 'cancelled', ctx.userId, reason);
+    } else if (r.status === 'approved') {
+      if (ymd(r.startDate) <= ymd(new Date())) throw unprocessable('Only future leave can be cancelled; ask HR for a correction');
+      await tx.leaveRequest.update({ where: { id: r.id }, data: { status: 'cancel_requested' } });
+      await history(tx, r, 'cancel_requested', ctx.userId, reason);
+      await startApproval(tx, 'leave', r.employeeId, { leaveRequestId: r.id }, Number(r.totalDays));
+    } else throw conflict(`A ${r.status} request cannot be cancelled`);
+
+    await audit(tx, ctx, m, { action: 'cancel', module: 'leave', entityId: r.publicId, oldValue: { status: r.status }, newValue: { reason } });
+    return tx.leaveRequest.findUniqueOrThrow({ where: { id: r.id } });
+  });
+}
+
+/** HR credit or lapse (opening balances, adjustments). Positive days -> credit, negative -> lapse. */
+export async function adjust(ctx: AuthContext, m: RequestMeta, employeeId: bigint, leaveTypeId: string, year: number, days: number, note: string) {
+  return withTx(async (tx) => {
+    const type = await tx.leaveType.findUnique({ where: { publicId: leaveTypeId } });
+    if (!type) throw notFound('Leave type');
+    const key = { employeeId, leaveTypeId: type.id, year };
+    const before = await lockBalance(tx, key);
+    if (days < 0 && before.available < -days) throw unprocessable('Lapse would make the balance negative');
+    await post(tx, key, days >= 0 ? 'credit' : 'lapse', Math.abs(days), { note, createdBy: ctx.userId });
+    await audit(tx, ctx, m, { action: 'adjust', module: 'leave.balance', entityId: `${employeeId}:${type.code}:${year}`, oldValue: before, newValue: { days, note } });
+    return lockBalance(tx, key);
+  });
+}
+
+/** New joiners: credit yearly quotas pro-rata from the joining date (workflow 8.5). */
+export async function creditOnJoin(tx: Tx, employeeId: bigint, joiningDate: string, actor: bigint | null) {
+  const year = Number(joiningDate.slice(0, 4));
+  const monthsLeft = 12 - Number(joiningDate.slice(5, 7)) + 1;
+  for (const t of await tx.leaveType.findMany({ where: { isActive: true, isPaid: true } })) {
+    const quota = Number(t.annualQuota);
+    if (!quota) continue;
+    const days = t.accrual === 'monthly' ? quota / 12 : Math.round((quota * monthsLeft) / 12 * 2) / 2;
+    if (days <= 0) continue;
+    const key = { employeeId, leaveTypeId: t.id, year };
+    await lockBalance(tx, key);
+    await post(tx, key, 'credit', Number(days.toFixed(2)), { note: t.accrual === 'monthly' ? 'monthly accrual' : 'pro-rata on joining', createdBy: actor });
+  }
+}

@@ -1,0 +1,23 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: hrms
+      POSTGRES_PASSWORD: hrms_dev_password
+      POSTGRES_DB: hrms
+    ports:
+      - "127.0.0.1:5544:5432"
+    volumes:
+      - hrms-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hrms"]
+      interval: 5s
+      retries: 10
+  # Development mail catcher: SMTP on 1025, web UI on http://localhost:8025. Never use in production.
+  mail:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+volumes:
+  hrms-db:

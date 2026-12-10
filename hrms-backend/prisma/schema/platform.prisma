@@ -1,0 +1,102 @@
+enum AuditResult {
+  success
+  failure
+}
+
+enum Channel {
+  in_app
+  email
+}
+
+enum JobStatus {
+  queued
+  running
+  done
+  failed
+}
+
+model Notification {
+  id        BigInt    @id @default(autoincrement())
+  publicId  String    @unique @default(uuid()) @map("public_id") @db.Uuid
+  userId    BigInt    @map("user_id")
+  type      String    @db.VarChar(40)
+  title     String    @db.VarChar(200)
+  link      String?
+  readAt    DateTime? @map("read_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@map("notifications")
+}
+
+model NotificationTemplate {
+  id      BigInt  @id @default(autoincrement())
+  code    String  @unique @db.VarChar(60)
+  channel Channel
+  subject String
+  body    String
+
+  @@map("notification_templates")
+}
+
+/// Partitioned by month in raw SQL; app role has INSERT/SELECT only.
+model AuditLog {
+  id        BigInt      @default(autoincrement())
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  actorId   BigInt?     @map("actor_id")
+  role      String?     @db.VarChar(200)
+  action    String      @db.VarChar(40)
+  module    String      @db.VarChar(40)
+  entityId  String?     @map("entity_id") @db.VarChar(64)
+  oldValue  Json?       @map("old_value")
+  newValue  Json?       @map("new_value")
+  ip        String?
+  userAgent String?     @map("user_agent")
+  requestId String?     @map("request_id")
+  result    AuditResult @default(success)
+
+  @@id([id, createdAt])
+  @@index([module, entityId])
+  @@index([actorId, createdAt])
+  @@map("audit_logs")
+}
+
+model Setting {
+  key       String   @id @db.VarChar(80)
+  value     Json
+  validFrom DateTime @default(now()) @map("valid_from") @db.Date
+  updatedBy BigInt?  @map("updated_by")
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("settings")
+}
+
+model IdempotencyKey {
+  userId     BigInt   @map("user_id")
+  key        String   @db.VarChar(100)
+  method     String   @db.VarChar(10)
+  path       String
+  statusCode Int      @map("status_code")
+  body       Json
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@id([userId, key])
+  @@map("idempotency_keys")
+}
+
+/// Transactional outbox: rows inserted in the business transaction, executed by the worker after commit.
+model Job {
+  id        BigInt    @id @default(autoincrement())
+  name      String    @db.VarChar(60)
+  payload   Json
+  status    JobStatus @default(queued)
+  attempts  Int       @default(0)
+  runAt     DateTime  @default(now()) @map("run_at") @db.Timestamptz
+  lastError String?   @map("last_error")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([status, runAt])
+  @@map("jobs")
+}

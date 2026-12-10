@@ -1,0 +1,137 @@
+import type { AttendanceEvent, DayStatus, Shift } from '@prisma/client';
+import { prisma, withTx, type Tx } from '../../lib/prisma';
+import { audit } from '../../lib/audit';
+import { sha256 } from '../../lib/crypto';
+import { notFound, unprocessable } from '../../lib/errors';
+import { distanceM, localDate, minutesBetween, toDate, zonedInstant } from '../../lib/dates';
+import type { AuthContext, RequestMeta } from '../../lib/context';
+import { nonWorkingDays, shiftOn } from './calendar.service';
+import { evaluatePunch } from '../anomaly/anomaly.service';
+
+const PRESENT_RATIO = 0.75;
+const HALF_RATIO = 0.4;
+
+function shiftWindow(shift: Shift, date: string, tz: string) {
+  const start = zonedInstant(date, shift.startTime, tz);
+  let end = zonedInstant(date, shift.endTime, tz);
+  if (shift.crossesMidnight || end <= start) end = new Date(end.getTime() + 86_400_000); // FR-ATT-003 night shifts
+  const scheduled = minutesBetween(start, end) - shift.breakMinutes;
+  return { start, end, scheduled };
+}
+
+/** Pair punches in order; an 'in' followed by an 'out' counts as worked time (FR-ATT-002). */
+export function workedFromPunches(events: Pick<AttendanceEvent, 'type' | 'punchedAt'>[]) {
+  let worked = 0;
+  let openIn: Date | null = null;
+  for (const e of events) {
+    if (e.type === 'in') openIn ??= e.punchedAt;
+    else if (openIn) { worked += minutesBetween(openIn, e.punchedAt); openIn = null; }
+  }
+  const ins = events.filter((e) => e.type === 'in');
+  const outs = events.filter((e) => e.type === 'out');
+  return { worked, firstIn: ins[0]?.punchedAt ?? null, lastOut: outs.at(-1)?.punchedAt ?? null, open: openIn !== null };
+}
+
+/** FR-ATT-005/006: recalculate one employee-day from the punch log against the assigned shift. */
+export async function recomputeDay(tx: Tx, employeeId: bigint, date: string) {
+  const emp = await tx.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { location: { select: { timeZone: true } } } });
+  const tz = emp.location?.timeZone ?? 'Asia/Kolkata';
+  const existing = await tx.attendanceDay.findUnique({ where: { employeeId_date: { employeeId, date: toDate(date) } } });
+  if (existing?.isLocked) return existing;
+
+  const shift = await shiftOn(tx, employeeId, date);
+  const win = shift ? shiftWindow(shift, date, tz) : null;
+  const from = win ? new Date(win.start.getTime() - 4 * 3_600_000) : zonedInstant(date, '00:00', tz);
+  const to = win ? new Date(win.end.getTime() + 8 * 3_600_000) : new Date(zonedInstant(date, '00:00', tz).getTime() + 86_400_000);
+  const events = await tx.attendanceEvent.findMany({ where: { employeeId, punchedAt: { gte: from, lt: to } }, orderBy: { punchedAt: 'asc' }, select: { type: true, punchedAt: true } });
+
+  const p = workedFromPunches(events);
+  const worked = Math.max(0, p.worked - (win && p.worked > 5 * 60 ? shift!.breakMinutes : 0));
+  const late = win && p.firstIn ? Math.max(0, minutesBetween(win.start, p.firstIn) > shift!.graceMinutes ? minutesBetween(win.start, p.firstIn) : 0) : 0;
+  const early = win && p.lastOut && !p.open ? Math.max(0, minutesBetween(p.lastOut, win.end)) : 0;
+  const extra = win ? worked - win.scheduled : 0;
+  const overtime = win && extra >= shift!.otThresholdMin ? extra : 0; // FR-OTC-001 (approval before payroll)
+
+  const off = (await nonWorkingDays(tx, employeeId, date, date)).get(date);
+  const onLeave = await tx.leaveRequest.findFirst({ where: { employeeId, status: { in: ['approved', 'cancel_requested'] }, startDate: { lte: toDate(date) }, endDate: { gte: toDate(date) } }, select: { isHalfDay: true } });
+  const scheduled = win?.scheduled ?? 8 * 60;
+  let status: DayStatus;
+  if (events.length && (p.open || worked >= scheduled * PRESENT_RATIO)) status = 'present';
+  else if (events.length && worked >= scheduled * HALF_RATIO) status = 'half_day';
+  else if (onLeave && !onLeave.isHalfDay) status = 'on_leave';
+  else if (off) status = off;
+  else status = events.length ? 'half_day' : 'absent';
+
+  const data = { shiftId: shift?.id ?? null, firstIn: p.firstIn, lastOut: p.lastOut, workedMinutes: worked, lateMinutes: late, earlyExitMinutes: early, overtimeMinutes: overtime, status };
+  return tx.attendanceDay.upsert({ where: { employeeId_date: { employeeId, date: toDate(date) } }, create: { employeeId, date: toDate(date), ...data }, update: data });
+}
+
+export interface PunchInput { type?: 'in' | 'out'; lat?: number; lng?: number; deviceId?: string; source?: 'web' | 'mobile' }
+
+/** FR-ATT-001 + workflow 8.3: store punch, recompute day, run anomaly rules - one transaction. */
+export async function punch(ctx: AuthContext, m: RequestMeta, input: PunchInput) {
+  if (!ctx.employeeId) throw notFound('Employee record');
+  const employeeId = ctx.employeeId;
+  return withTx(async (tx) => {
+    const emp = await tx.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { status: true, geoConsent: true, location: true } });
+    if (emp.status === 'inactive' || emp.status === 'terminated') throw unprocessable('Employee is not active');
+    const now = new Date();
+    const tz = emp.location?.timeZone ?? 'Asia/Kolkata';
+
+    // Geo only with consent (FR-PRV-001). Outside fence: flag, or block when configured (FR-ATT-011).
+    const hasGeo = emp.geoConsent && input.lat !== undefined && input.lng !== undefined;
+    const loc = emp.location;
+    let outsideM: number | null = null;
+    if (hasGeo && loc?.geoLat != null && loc.geoRadiusM) {
+      const d = distanceM(input.lat!, input.lng!, Number(loc.geoLat), Number(loc.geoLng));
+      if (d > loc.geoRadiusM) outsideM = Math.round(d);
+    }
+    if (outsideM !== null && loc?.geoBlock) throw unprocessable(`You are ${outsideM} m from ${loc.name}; check-in outside the office is not allowed`, 'OUTSIDE_GEOFENCE');
+
+    const last = await tx.attendanceEvent.findFirst({ where: { employeeId }, orderBy: { punchedAt: 'desc' } });
+    const type = input.type ?? (last && last.type === 'in' && now.getTime() - last.punchedAt.getTime() < 20 * 3_600_000 ? 'out' : 'in');
+    const event = await tx.attendanceEvent.create({
+      data: {
+        employeeId, punchedAt: now, type, source: input.source ?? 'web', ip: m.ip,
+        deviceHash: input.deviceId ? sha256(input.deviceId) : null,
+        geoLat: hasGeo ? input.lat : null, geoLng: hasGeo ? input.lng : null,
+      },
+    });
+    // Night shift: an 'out' after midnight belongs to the day the shift started.
+    const today = localDate(now, tz);
+    const dayOfShift = type === 'out' && last?.type === 'in' ? localDate(last.punchedAt, tz) : today;
+    const day = await recomputeDay(tx, employeeId, dayOfShift);
+    const flags = await evaluatePunch(tx, event, last, { locationId: loc?.id ?? null, outsideM, timeZone: tz });
+    await audit(tx, ctx, m, { action: `punch_${type}`, module: 'attendance', entityId: event.id, newValue: { type, source: event.source, geo: hasGeo, flags } });
+    return { event, day, flags };
+  });
+}
+
+/** True once payroll for the date's month has been processed (FR-ATT-010). */
+export async function periodLocked(tx: Tx, date: string) {
+  const run = await tx.payrollRun.findUnique({ where: { period: toDate(`${date.slice(0, 7)}-01`) }, select: { status: true } });
+  return !!run && run.status !== 'draft';
+}
+
+/** FR-ATT-009: HR manual correction with reason, audited old -> new. */
+export async function correctDay(ctx: AuthContext, m: RequestMeta, employeeId: bigint, date: string, patch: { status?: DayStatus; firstIn?: Date; lastOut?: Date }, reason: string) {
+  return withTx(async (tx) => {
+    const before = await tx.attendanceDay.findUnique({ where: { employeeId_date: { employeeId, date: toDate(date) } } });
+    if (before?.isLocked || (await periodLocked(tx, date))) throw unprocessable('Attendance for this period is locked', 'LOCKED');
+    const worked = patch.firstIn && patch.lastOut ? minutesBetween(patch.firstIn, patch.lastOut) : undefined;
+    const data = { ...patch, ...(worked !== undefined ? { workedMinutes: Math.max(0, worked) } : {}) };
+    const row = await tx.attendanceDay.upsert({ where: { employeeId_date: { employeeId, date: toDate(date) } }, create: { employeeId, date: toDate(date), status: 'absent', ...data }, update: data });
+    await audit(tx, ctx, m, { action: 'correct', module: 'attendance', entityId: `${employeeId}:${date}`, oldValue: before, newValue: { ...data, reason } });
+    return row;
+  });
+}
+
+export async function lockPeriod(ctx: AuthContext, m: RequestMeta, from: string, to: string) {
+  return withTx(async (tx) => {
+    const r = await tx.attendanceDay.updateMany({ where: { date: { gte: toDate(from), lte: toDate(to) }, isLocked: false }, data: { isLocked: true } });
+    await audit(tx, ctx, m, { action: 'lock', module: 'attendance', entityId: `${from}..${to}`, newValue: { rows: r.count } });
+    return r.count;
+  });
+}
+
+export { prisma };

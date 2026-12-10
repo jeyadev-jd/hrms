@@ -1,0 +1,160 @@
+enum PunchType {
+  in
+  out
+}
+
+enum PunchSource {
+  web
+  mobile
+  device
+}
+
+enum DayStatus {
+  present
+  absent
+  half_day
+  on_leave
+  holiday
+  weekly_off
+  on_duty
+}
+
+enum AnomalyStatus {
+  open
+  under_review
+  dismissed
+  confirmed
+}
+
+model Shift {
+  id              BigInt  @id @default(autoincrement())
+  publicId        String  @unique @default(uuid()) @map("public_id") @db.Uuid
+  name            String  @unique @db.VarChar(60)
+  startTime       String  @map("start_time") @db.VarChar(5) // HH:MM
+  endTime         String  @map("end_time") @db.VarChar(5)
+  breakMinutes    Int     @default(0) @map("break_minutes")
+  graceMinutes    Int     @default(0) @map("grace_minutes")
+  otThresholdMin  Int     @default(30) @map("ot_threshold_minutes")
+  crossesMidnight Boolean @default(false) @map("crosses_midnight")
+  isActive        Boolean @default(true) @map("is_active")
+
+  assignments EmployeeShift[]
+  days        AttendanceDay[]
+  weeklyOffs  WeeklyOffRule[]
+
+  @@map("shifts")
+}
+
+model EmployeeShift {
+  id            BigInt    @id @default(autoincrement())
+  publicId      String    @unique @default(uuid()) @map("public_id") @db.Uuid
+  employeeId    BigInt    @map("employee_id")
+  shiftId       BigInt    @map("shift_id")
+  effectiveFrom DateTime  @map("effective_from") @db.Date
+  effectiveTo   DateTime? @map("effective_to") @db.Date
+  // valid_during daterange + EXCLUDE constraint added in raw SQL migration
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  shift    Shift    @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+
+  @@map("employee_shifts")
+}
+
+model AttendanceEvent {
+  id         BigInt      @id @default(autoincrement())
+  employeeId BigInt      @map("employee_id")
+  punchedAt  DateTime    @map("punched_at") @db.Timestamptz
+  type       PunchType
+  source     PunchSource @default(web)
+  ip         String?
+  deviceHash String?     @map("device_hash")
+  geoLat     Decimal?    @map("geo_lat") @db.Decimal(9, 6)
+  geoLng     Decimal?    @map("geo_lng") @db.Decimal(9, 6)
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz
+
+  employee  Employee            @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  anomalies AttendanceAnomaly[]
+
+  @@index([employeeId, punchedAt(sort: Desc)])
+  @@index([deviceHash, punchedAt])
+  @@map("attendance_events")
+}
+
+model AttendanceDay {
+  id               BigInt    @id @default(autoincrement())
+  employeeId       BigInt    @map("employee_id")
+  date             DateTime  @db.Date
+  shiftId          BigInt?   @map("shift_id")
+  firstIn          DateTime? @map("first_in") @db.Timestamptz
+  lastOut          DateTime? @map("last_out") @db.Timestamptz
+  workedMinutes    Int       @default(0) @map("worked_minutes")
+  lateMinutes      Int       @default(0) @map("late_minutes")
+  earlyExitMinutes Int       @default(0) @map("early_exit_minutes")
+  overtimeMinutes  Int       @default(0) @map("overtime_minutes")
+  status           DayStatus @default(absent)
+  isLocked         Boolean   @default(false) @map("is_locked")
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  shift    Shift?   @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+
+  @@unique([employeeId, date])
+  @@index([date, status])
+  @@map("attendance_days")
+}
+
+model AttendanceRegularisation {
+  id           BigInt              @id @default(autoincrement())
+  publicId     String              @unique @default(uuid()) @map("public_id") @db.Uuid
+  employeeId   BigInt              @map("employee_id")
+  date         DateTime            @db.Date
+  requestedIn  DateTime?           @map("requested_in") @db.Timestamptz
+  requestedOut DateTime?           @map("requested_out") @db.Timestamptz
+  reason       String
+  status       ChangeRequestStatus @default(pending)
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz
+
+  employee  Employee          @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  approvals ApprovalRequest[]
+
+  @@map("attendance_regularisations")
+}
+
+model AnomalyRule {
+  id         BigInt  @id @default(autoincrement())
+  code       String  @db.VarChar(40)
+  params     Json    @default("{}")
+  locationId BigInt? @map("location_id")
+  isEnabled  Boolean @default(true) @map("is_enabled")
+
+  location  Location?           @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  anomalies AttendanceAnomaly[]
+
+  @@unique([code, locationId])
+  @@map("anomaly_rules")
+}
+
+model AttendanceAnomaly {
+  id         BigInt        @id @default(autoincrement())
+  publicId   String        @unique @default(uuid()) @map("public_id") @db.Uuid
+  eventId    BigInt?       @map("event_id")
+  employeeId BigInt        @map("employee_id")
+  ruleId     BigInt?       @map("rule_id")
+  ruleCode   String        @map("rule_code") @db.VarChar(40)
+  score      Decimal       @default(1) @db.Decimal(5, 2)
+  details    Json          @default("{}")
+  status     AnomalyStatus @default(open)
+  reviewerId BigInt?       @map("reviewer_id")
+  outcome    String?
+  notes      String?
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  reviewedAt DateTime?     @map("reviewed_at") @db.Timestamptz
+
+  event    AttendanceEvent? @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  employee Employee         @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  rule     AnomalyRule?     @relation(fields: [ruleId], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([employeeId])
+  @@map("attendance_anomalies")
+}

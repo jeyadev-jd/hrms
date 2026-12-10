@@ -1,0 +1,192 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import ExcelJS from 'exceljs';
+import request from 'supertest';
+import { prisma } from '../src/lib/prisma';
+import { toDate } from '../src/lib/dates';
+import { app, api, login, upload, type Session } from './helpers';
+import { runImport } from '../src/modules/imports/imports';
+import { lapseCompOffs } from '../src/modules/workforce/workforce.routes';
+import { annualTax, BUILT_IN_REGIMES, taxBreakdown } from '../src/modules/payroll/tds';
+import { DEFAULT_LWF, lwfFor } from '../src/modules/payroll/statutory';
+
+let emp: Session, emp2: Session, mgr: Session, hr: Session;
+let ids: Record<string, string>;
+const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF');
+const ymd = (d: Date) => d.toISOString().slice(0, 10);
+const ago = (n: number, pred: (d: Date) => boolean) => { const d = new Date(); d.setUTCDate(d.getUTCDate() - n); while (!pred(d)) d.setUTCDate(d.getUTCDate() - 1); return d; };
+
+beforeAll(async () => {
+  [emp, emp2, mgr, hr] = await Promise.all(["employee", "employee2", "manager", "hr"].map((u) => login(`${u}@example.com`)));
+  ids = Object.fromEntries((await prisma.employee.findMany({ select: { publicId: true, employeeCode: true } })).map((r) => [r.employeeCode, r.publicId]));
+});
+
+describe('tax extras', () => {
+  it('applies surcharge with marginal relief and caps the new regime at 25%', () => {
+    const r = BUILT_IN_REGIMES.find((x) => x.regime === 'new')!;
+    const at50 = annualTax(5_000_000 + 75_000, r);
+    const just = annualTax(5_010_000 + 75_000, r);
+    expect(just - at50).toBeLessThanOrEqual(Math.round(10_000 * 1.04) + 1); // marginal relief
+    const b = taxBreakdown(30_000_000 + 75_000, r);
+    expect(b.surcharge / b.taxOnIncome).toBeCloseTo(0.25, 2);
+  });
+  it('LWF only in the state months', () => {
+    expect(lwfFor(DEFAULT_LWF, 'Tamil Nadu', 12)).toEqual({ employee: 20, employer: 40 });
+    expect(lwfFor(DEFAULT_LWF, 'Tamil Nadu', 6)).toEqual({ employee: 0, employer: 0 });
+  });
+});
+
+describe('documents (local storage)', () => {
+  it('uploads a PDF, rejects a fake one, serves a signed link, blocks colleagues', async () => {
+    const ok = await upload(emp, `/employees/${ids.EMP00004}/documents?type=pan&fileName=pan.pdf`, PDF);
+    expect(ok.status).toBe(201);
+    expect(ok.body).toMatchObject({ type: 'pan', mime: 'application/pdf', isSensitive: true });
+    expect((await upload(emp, `/employees/${ids.EMP00004}/documents?type=pan&fileName=evil.pdf`, Buffer.from('<script>'))).status).toBe(400);
+    expect((await upload(emp, `/employees/${ids.EMP00004}/documents?type=pan&fileName=x.png`, PDF)).status).toBe(400);
+    expect((await upload(emp, `/employees/${ids.EMP00005}/documents?type=pan&fileName=pan.pdf`, PDF)).status).toBe(403);
+    const link = await api(emp).post(`/documents/${ok.body.id}/link`);
+    expect(link.status).toBe(200);
+    const file = await request(app).get(link.body.url);
+    expect(file.status).toBe(200);
+    expect(file.headers['content-type']).toBe('application/pdf');
+    expect((await request(app).get(link.body.url.replace(/.$/, 'x'))).status).toBe(403);
+    expect((await api(emp2).post(`/documents/${ok.body.id}/link`)).status).toBe(403);
+    expect(await prisma.auditLog.count({ where: { module: 'documents', action: 'view_sensitive', entityId: ok.body.id } })).toBe(1);
+  });
+
+  it('HR generates an experience letter into the vault', async () => {
+    const prev = await api(hr).post(`/employees/${ids.EMP00004}/letters`, { templateCode: 'appointment', preview: true });
+    expect(prev.body.text).toContain('Ravi');
+    const r = await api(hr).post(`/employees/${ids.EMP00004}/letters`, { templateCode: 'appointment' });
+    expect(r.status).toBe(201);
+    expect((await api(emp).get(`/employees/${ids.EMP00004}/documents`)).body.items.some((d: { type: string }) => d.type === 'appointment_letter')).toBe(true);
+    expect((await api(emp).post(`/employees/${ids.EMP00004}/letters`, { templateCode: 'appointment' })).status).toBe(403);
+    expect((await api(hr).put('/letter-templates/bad', { name: 'x', body: 'Hi {{employee.salary}}' })).status).toBe(400);
+  });
+});
+
+describe('announcements and policies', () => {
+  it('department-targeted announcement; policy versions need fresh acknowledgement', async () => {
+    expect((await api(emp).post('/announcements', { title: 'x', body: 'y' })).status).toBe(403);
+    expect((await api(hr).post('/announcements', { title: 'Office closed Friday', body: 'Diwali.' })).status).toBe(201);
+    expect((await api(emp).get('/announcements')).body.items[0].title).toBe('Office closed Friday');
+    const v1 = await api(hr).post('/policies', { code: 'leave_policy', title: 'Leave Policy', body: 'v1' });
+    await api(emp).post(`/policies/${v1.body.id}/acknowledge`);
+    let mine = (await api(emp).get('/policies')).body.items.find((p: { code: string }) => p.code === 'leave_policy');
+    expect(mine.acknowledgedAt).not.toBeNull();
+    const v2 = await api(hr).post('/policies', { code: 'leave_policy', title: 'Leave Policy', body: 'v2' });
+    expect(v2.body.version).toBe(2);
+    mine = (await api(emp).get('/policies')).body.items.find((p: { code: string }) => p.code === 'leave_policy');
+    expect(mine).toMatchObject({ version: 2, acknowledgedAt: null });
+    const acks = await api(hr).get(`/policies/${v2.body.id}/acknowledgements`);
+    expect(acks.body.acknowledged).toBe(0);
+    await expect(prisma.$executeRaw`DELETE FROM policy_acks`).rejects.toThrow(/append-only/);
+  });
+});
+
+describe('overtime and comp-off', () => {
+  it('overtime claim → manager approval → OT earning adjustment', async () => {
+    const d = ago(3, (x) => x.getUTCDay() >= 1 && x.getUTCDay() <= 5);
+    const e = await prisma.employee.findUniqueOrThrow({ where: { publicId: ids.EMP00004 } });
+    await prisma.attendanceDay.upsert({ where: { employeeId_date: { employeeId: e.id, date: toDate(ymd(d)) } }, create: { employeeId: e.id, date: toDate(ymd(d)), status: 'present', workedMinutes: 600, overtimeMinutes: 90 }, update: { overtimeMinutes: 90, workedMinutes: 600, isLocked: false } });
+    const r = await api(emp).post('/overtime-requests', { date: ymd(d), reason: 'Release night' });
+    expect(r.status).toBe(201);
+    expect(r.body.minutes).toBe(90);
+    const pend = (await api(mgr).get('/approvals/pending')).body.items.find((i: { type: string }) => i.type === 'overtime');
+    expect((await api(mgr).post(`/approvals/${pend.id}/approve`)).status).toBe(200);
+    const adj = await prisma.payrollAdjustment.findFirst({ where: { employeeId: e.id, code: 'OT' } });
+    expect(Number(adj?.amount)).toBeGreaterThan(0);
+  });
+
+  it('comp-off for a Sunday worked; credited as CO leave and lapses after expiry', async () => {
+    const sun = ago(2, (x) => x.getUTCDay() === 0);
+    const e = await prisma.employee.findUniqueOrThrow({ where: { publicId: ids.EMP00004 } });
+    await prisma.attendanceDay.upsert({ where: { employeeId_date: { employeeId: e.id, date: toDate(ymd(sun)) } }, create: { employeeId: e.id, date: toDate(ymd(sun)), status: 'present', workedMinutes: 420 }, update: { workedMinutes: 420, status: 'present' } });
+    const weekday = ago(2, (x) => x.getUTCDay() === 3);
+    expect((await api(emp).post('/comp-off-requests', { workDate: ymd(weekday), reason: 'x worked' })).status).toBe(400);
+    const r = await api(emp).post('/comp-off-requests', { workDate: ymd(sun), reason: 'Server migration' });
+    expect(r.status).toBe(201);
+    const pend = (await api(mgr).get('/approvals/pending')).body.items.find((i: { type: string }) => i.type === 'comp_off');
+    await api(mgr).post(`/approvals/${pend.id}/approve`);
+    const co = (await api(emp).get(`/leave/balances?year=${sun.getUTCFullYear()}`)).body.items.find((b: { leaveType: { code: string } }) => b.leaveType.code === 'CO');
+    expect(co.available).toBe(1);
+    expect(await lapseCompOffs(new Date(Date.now() + 200 * 86_400_000))).toBe(1);
+    const after = (await api(emp).get(`/leave/balances?year=${sun.getUTCFullYear()}`)).body.items.find((b: { leaveType: { code: string } }) => b.leaveType.code === 'CO');
+    expect(after.available).toBe(0);
+  });
+});
+
+describe('probation', () => {
+  it('manager proposes extension; HR approves; date moves', async () => {
+    const e = await prisma.employee.update({ where: { publicId: ids.EMP00004 }, data: { probationEndDate: toDate('2027-01-15'), status: 'active' } });
+    expect((await api(emp).post(`/employees/${ids.EMP00004}/probation`, { outcome: 'confirm', reason: 'self' })).status).toBe(403);
+    const r = await api(mgr).post(`/employees/${ids.EMP00004}/probation`, { outcome: 'extend', newEndDate: '2027-04-15', reason: 'Needs more time on module X' });
+    expect(r.status).toBe(201);
+    const pend = (await api(hr).get('/approvals/pending')).body.items.find((i: { type: string }) => i.type === 'probation');
+    await api(hr).post(`/approvals/${pend.id}/approve`);
+    expect(ymd((await prisma.employee.findUniqueOrThrow({ where: { id: e.id } })).probationEndDate!)).toBe('2027-04-15');
+  });
+});
+
+describe('reports', () => {
+  it('headcount JSON is scoped; attendance exports to xlsx and pdf; audited', async () => {
+    const all = await api(hr).get('/reports/headcount?from=2026-01-01&to=2026-12-31');
+    const team = await api(mgr).get('/reports/headcount?from=2026-01-01&to=2026-12-31');
+    const total = (r: { body: { items: { department: string; closing: number }[] } }) => r.body.items.find((x) => x.department === 'Total')!.closing;
+    expect(total(team)).toBeLessThan(total(all));
+    expect((await api(emp).get('/reports/headcount?from=2026-01-01&to=2026-12-31')).status).toBe(403);
+    const x = await api(hr).get('/reports/attendance?from=2026-11-01&to=2026-11-30&format=xlsx').buffer(true).parse((res, cb) => { const c: Buffer[] = []; res.on('data', (d: Buffer) => c.push(d)); res.on('end', () => cb(null, Buffer.concat(c))); });
+    expect(x.status).toBe(200);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(x.body);
+    expect(wb.worksheets[0].getRow(1).getCell(1).value).toBe('Code');
+    const p = await api(hr).get('/reports/leave?format=pdf');
+    expect(p.headers['content-type']).toBe('application/pdf');
+    expect((await api(hr).get('/reports/trends?months=6')).body.items).toHaveLength(6);
+    expect(await prisma.auditLog.count({ where: { module: 'reports', action: 'export' } })).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('imports', () => {
+  async function sheet(rows: (string | number)[][]) {
+    const wb = new ExcelJS.Workbook();
+    wb.addWorksheet('s').addRows(rows);
+    return Buffer.from(await wb.xlsx.writeBuffer());
+  }
+  it('dry run reports row errors and writes nothing; valid file commits', async () => {
+    const before = await prisma.employee.count();
+    const bad = await upload(hr, '/imports?type=employees&fileName=new.xlsx', await sheet([['firstName', 'joiningDate', 'departmentCode'], ['Asha', '2026-12-01', 'NOPE'], ['', '2026-13-01', '']]));
+    expect(bad.status).toBe(202);
+    await runImport(bad.body.id);
+    const b = (await api(hr).get(`/imports/${bad.body.id}`)).body;
+    expect(b.status).toBe('failed');
+    expect(b.errors.map((e: { row: number }) => e.row)).toEqual(expect.arrayContaining([2, 3]));
+
+    const good = await upload(hr, '/imports?type=employees&fileName=new.xlsx', await sheet([['employeeCode', 'firstName', 'joiningDate', 'managerCode'], ['IMP001', 'Asha', '2026-12-01', ''], ['IMP002', 'Bala', '2026-12-01', 'IMP001']]));
+    await runImport(good.body.id);
+    expect((await api(hr).get(`/imports/${good.body.id}`)).body.status).toBe('validated');
+    expect(await prisma.employee.count()).toBe(before);
+    expect((await api(hr).post(`/imports/${good.body.id}/commit`)).status).toBe(202);
+    await runImport(good.body.id);
+    expect((await api(hr).get(`/imports/${good.body.id}`)).body.status).toBe('completed');
+    const bala = await prisma.employee.findUniqueOrThrow({ where: { employeeCode: 'IMP002' }, include: { manager: true } });
+    expect(bala.manager?.employeeCode).toBe('IMP001');
+    expect((await upload(emp, '/imports?type=employees&fileName=x.xlsx', await sheet([['a']]))).status).toBe(403);
+  });
+});
+
+describe('privacy', () => {
+  it('consent is recorded; data export works; erasure blocked inside retention', async () => {
+    expect((await api(emp).post('/me/consents', { purpose: 'geo_location', granted: true })).status).toBe(204);
+    expect((await prisma.employee.findUniqueOrThrow({ where: { publicId: ids.EMP00004 } })).geoConsent).toBe(true);
+    const x = await api(emp).get('/me/data-export');
+    expect(x.status).toBe(200);
+    expect(x.body.profile.employeeCode).toBe('EMP00004');
+    expect(x.body.consents.length).toBeGreaterThan(0);
+    const r = await api(emp).post('/me/data-requests', { type: 'erasure', reason: 'leaving' });
+    expect(r.status).toBe(201);
+    const d = await api(hr).post(`/data-requests/${r.body.id}/decide`, { approve: true, note: 'ok' });
+    expect(d.status).toBe(422);
+    expect((await api(emp).get('/data-requests')).status).toBe(403);
+  });
+});
+

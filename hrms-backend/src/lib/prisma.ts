@@ -1,0 +1,33 @@
+import { Prisma, PrismaClient } from '@prisma/client';
+import { logger } from './logger';
+
+export const prisma = new PrismaClient({
+  log: [{ emit: 'event', level: 'query' }, { emit: 'event', level: 'warn' }, { emit: 'event', level: 'error' }],
+});
+
+// NFR-DB-002: log slow queries (no parameters, they can contain personal data).
+prisma.$on('query', (e) => {
+  if (e.duration > 500) logger.warn({ durationMs: e.duration, query: e.query.slice(0, 500) }, 'slow query');
+});
+prisma.$on('warn', (e) => logger.warn(e.message));
+prisma.$on('error', (e) => logger.error(e.message));
+
+export type Tx = Prisma.TransactionClient;
+
+const RETRYABLE = new Set(['P2034', '40001', '40P01']);
+
+/** NFR-DB-003: run a transaction, retrying deadlock / serialization failures up to 3 attempts. */
+export async function withTx<T>(fn: (tx: Tx) => Promise<T>, opts?: { serializable?: boolean }): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await prisma.$transaction(fn, {
+        isolationLevel: opts?.serializable ? Prisma.TransactionIsolationLevel.Serializable : undefined,
+        timeout: 10_000,
+      });
+    } catch (err) {
+      const code = (err as { code?: string }).code ?? (err as { meta?: { code?: string } }).meta?.code;
+      if (attempt < 3 && code && RETRYABLE.has(code)) continue;
+      throw err;
+    }
+  }
+}

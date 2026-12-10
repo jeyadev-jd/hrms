@@ -1,0 +1,33 @@
+@import "tailwindcss";
+@import "@fontsource-variable/manrope";
+@import "@fontsource-variable/space-grotesk";
+
+@theme {
+  --font-sans: "Manrope Variable", system-ui, sans-serif;
+  --font-display: "Space Grotesk Variable", "Manrope Variable", sans-serif;
+
+  /* Brand: GM IT Solutions mint on black */
+  --color-brand: #7dbf78;
+  --color-brand-600: #5fa75a;
+  --color-brand-700: #3f8a3b;
+  --color-brand-50: #f0f8ef;
+  --color-brand-100: #dcefd9;
+  --color-ink: #0b0d0c;
+  --color-ink-2: #3b413d;
+  --color-muted: #6b736d;
+  --color-line: #e5e8e3;
+  --color-canvas: #f7f8f5;
+  --color-danger: #d1453b;
+  --color-warn: #c98a12;
+  --color-info: #2f6fd1;
+
+  --radius-card: 10px;
+}
+
+html { -webkit-font-smoothing: antialiased; }
+body { @apply bg-canvas text-ink font-sans text-[13.5px] leading-[1.45]; }
+h1, h2, h3, .num { font-family: var(--font-display); letter-spacing: -0.01em; }
+.num { font-variant-numeric: tabular-nums; }
+::selection { background: var(--color-brand-100); }
+:focus-visible { outline: 2px solid var(--color-brand-600); outline-offset: 2px; }
+input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }

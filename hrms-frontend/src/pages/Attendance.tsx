@@ -1,0 +1,151 @@
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronLeft, ChevronRight, LogIn, LogOut } from 'lucide-react';
+import { api, qs } from '../lib/api';
+import { hm, time, today } from '../lib/format';
+import { Button, Card, ErrorText, Field, Input, Modal, PageHeader, Status, Textarea, cx } from '../components/ui';
+import { toast } from '../components/toast';
+import { OvertimeCard } from './Overtime';
+
+type Day = { date: string; status: string; firstIn: string | null; lastOut: string | null; workedMinutes: number; lateMinutes: number; overtimeMinutes: number; isLocked: boolean };
+
+const deviceId = () => {
+  let id = localStorage.getItem('hrms_device');
+  if (!id) { id = crypto.randomUUID(); localStorage.setItem('hrms_device', id); }
+  return id;
+};
+
+/** Check-in / check-out. Sends location only if the browser grants it. */
+export function PunchButton({ onDone }: { onDone?: () => void }) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const { data } = useQuery({ queryKey: ['punch-state'], queryFn: () => api<{ items: { type: 'in' | 'out'; punchedAt: string }[] }>('/attendance/events?limit=1') });
+  const last = data?.items[0];
+  const isIn = last?.type === 'in' && Date.now() - new Date(last.punchedAt).getTime() < 20 * 3600_000;
+
+  const punch = async () => {
+    setBusy(true);
+    const geo = await new Promise<GeolocationPosition | null>((r) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(r, () => r(null), { timeout: 5000, maximumAge: 60_000 }) : r(null));
+    try {
+      await api('/attendance/punches', { method: 'POST', idempotent: true, body: { type: isIn ? 'out' : 'in', deviceId: deviceId(), ...(geo ? { lat: +geo.coords.latitude.toFixed(6), lng: +geo.coords.longitude.toFixed(6) } : {}) } });
+      toast.ok(isIn ? 'Checked out' : 'Checked in');
+      qc.invalidateQueries({ queryKey: ['punch-state'] });
+      qc.invalidateQueries({ queryKey: ['attendance'] });
+      onDone?.();
+    } catch (e) { toast.err(e); } finally { setBusy(false); }
+  };
+  return (
+    <Button variant="primary" loading={busy} onClick={punch} className="h-10 px-5">
+      {isIn ? <LogOut className="size-4" /> : <LogIn className="size-4" />}{isIn ? 'Check out' : 'Check in'}
+    </Button>
+  );
+}
+
+const DOT: Record<string, string> = { present: 'bg-brand', half_day: 'bg-amber-400', absent: 'bg-red-400', on_leave: 'bg-blue-400', holiday: 'bg-ink/25', weekly_off: 'bg-ink/15', on_duty: 'bg-blue-400' };
+
+export default function Attendance() {
+  const [month, setMonth] = useState(today().slice(0, 7));
+  const [sel, setSel] = useState<string | null>(null);
+  const [regOpen, setRegOpen] = useState(false);
+  const first = new Date(`${month}-01T00:00:00`);
+  const last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
+  const to = last.toLocaleDateString('en-CA');
+  const { data } = useQuery({ queryKey: ['attendance', month], queryFn: () => api<{ items: Day[] }>(`/attendance/days${qs({ from: `${month}-01`, to })}`) });
+  const byDate = new Map(data?.items.map((d) => [d.date, d]));
+  const shift = (n: number) => setMonth(new Date(first.getFullYear(), first.getMonth() + n, 1).toLocaleDateString('en-CA').slice(0, 7));
+
+  const cells: (string | null)[] = [...Array((first.getDay() + 6) % 7).fill(null)];
+  for (let d = 1; d <= last.getDate(); d++) cells.push(`${month}-${String(d).padStart(2, '0')}`);
+  const days = data?.items ?? [];
+  const sum = { present: days.filter((d) => d.status === 'present').length, late: days.filter((d) => d.lateMinutes > 0).length, worked: days.reduce((s, d) => s + d.workedMinutes, 0) };
+  const selDay = sel ? byDate.get(sel) : undefined;
+
+  return (
+    <>
+      <PageHeader title="Attendance" actions={<><Button onClick={() => setRegOpen(true)}>Regularise</Button><PunchButton /></>} />
+      <div className="grid gap-4 lg:grid-cols-[1fr_280px]">
+        <Card pad={false}>
+          <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
+            <div className="font-display text-[15px] font-semibold">{first.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</div>
+            <div className="flex gap-1">
+              <Button size="sm" variant="ghost" onClick={() => shift(-1)} aria-label="Previous month"><ChevronLeft className="size-4" /></Button>
+              <Button size="sm" variant="ghost" onClick={() => shift(1)} aria-label="Next month"><ChevronRight className="size-4" /></Button>
+            </div>
+          </div>
+          <div className="grid grid-cols-7 border-b border-line text-center text-[11px] font-semibold uppercase tracking-wide text-muted">
+            {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d} className="py-2">{d}</div>)}
+          </div>
+          <div className="grid grid-cols-7">
+            {cells.map((c, i) => {
+              const d = c ? byDate.get(c) : undefined;
+              return (
+                <button key={i} disabled={!c} onClick={() => setSel(c)}
+                  className={cx('h-[76px] border-b border-r border-line/70 p-2 text-left transition-colors [&:nth-child(7n)]:border-r-0', c ? 'hover:bg-canvas' : 'bg-canvas/40', sel === c && 'bg-brand-50 ring-1 ring-inset ring-brand', c === today() && 'font-bold')}>
+                  {c && <>
+                    <div className="flex items-center justify-between"><span className="num text-[12.5px]">{Number(c.slice(8))}</span>{d && <span className={cx('size-2 rounded-full', DOT[d.status])} />}</div>
+                    {d && d.workedMinutes > 0 && <div className="num mt-3 text-[11.5px] text-muted">{hm(d.workedMinutes)}</div>}
+                  </>}
+                </button>
+              );
+            })}
+          </div>
+        </Card>
+        <div className="space-y-4">
+          <Card title="This month">
+            <dl className="space-y-2 text-[13px]">
+              <div className="flex justify-between"><dt className="text-muted">Present days</dt><dd className="num font-semibold">{sum.present}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted">Late arrivals</dt><dd className="num font-semibold">{sum.late}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted">Hours worked</dt><dd className="num font-semibold">{hm(sum.worked)}</dd></div>
+            </dl>
+          </Card>
+          <Card title={sel ? new Date(`${sel}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) : 'Select a day'}>
+            {selDay ? (
+              <dl className="space-y-2">
+                <div className="flex justify-between"><dt className="text-muted">Status</dt><dd><Status value={selDay.status} /></dd></div>
+                <div className="flex justify-between"><dt className="text-muted">In / Out</dt><dd className="num">{time(selDay.firstIn)} – {time(selDay.lastOut)}</dd></div>
+                <div className="flex justify-between"><dt className="text-muted">Worked</dt><dd className="num">{hm(selDay.workedMinutes)}</dd></div>
+                {selDay.lateMinutes > 0 && <div className="flex justify-between"><dt className="text-muted">Late</dt><dd className="num text-warn">{selDay.lateMinutes} min</dd></div>}
+                {selDay.overtimeMinutes > 0 && <div className="flex justify-between"><dt className="text-muted">Overtime</dt><dd className="num">{hm(selDay.overtimeMinutes)}</dd></div>}
+                {selDay.isLocked && <p className="pt-1 text-[12px] text-muted">Locked for payroll.</p>}
+              </dl>
+            ) : <p className="text-muted">{sel ? 'No record.' : 'Tap a date for details.'}</p>}
+          </Card>
+          <div className="flex flex-wrap gap-x-3 gap-y-1 px-1 text-[11.5px] text-muted">
+            {Object.entries({ present: 'Present', half_day: 'Half day', absent: 'Absent', on_leave: 'Leave', holiday: 'Holiday' }).map(([k, v]) => (
+              <span key={k} className="inline-flex items-center gap-1"><span className={cx('size-2 rounded-full', DOT[k])} />{v}</span>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="mt-4"><OvertimeCard defaultDate={sel} /></div>
+      <RegulariseModal open={regOpen} onClose={() => setRegOpen(false)} defaultDate={sel ?? today()} />
+    </>
+  );
+}
+
+function RegulariseModal({ open, onClose, defaultDate }: { open: boolean; onClose: () => void; defaultDate: string }) {
+  const [f, setF] = useState({ date: defaultDate, inTime: '', outTime: '', reason: '' });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>(null);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setErr(null);
+    try {
+      await api('/attendance/regularisations', { method: 'POST', idempotent: true, body: { date: f.date, reason: f.reason, ...(f.inTime && { inTime: f.inTime }), ...(f.outTime && { outTime: f.outTime }) } });
+      toast.ok('Sent for approval'); onClose();
+    } catch (e) { setErr(e); } finally { setBusy(false); }
+  };
+  return (
+    <Modal open={open} onClose={onClose} title="Regularise attendance">
+      <form onSubmit={submit} className="space-y-3">
+        <Field label="Date"><Input type="date" max={today()} required value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="In"><Input type="time" value={f.inTime} onChange={(e) => setF({ ...f, inTime: e.target.value })} /></Field>
+          <Field label="Out"><Input type="time" value={f.outTime} onChange={(e) => setF({ ...f, outTime: e.target.value })} /></Field>
+        </div>
+        <Field label="Reason"><Textarea required minLength={5} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder="Forgot to check out" /></Field>
+        <ErrorText error={err} />
+        <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy}>Submit</Button></div>
+      </form>
+    </Modal>
+  );
+}

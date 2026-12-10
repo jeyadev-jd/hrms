@@ -1,0 +1,2884 @@
+S O F T W A R E R E Q U I R E M E N T S S P E C I F I C AT I O N
+
+
+Human Resource Management
+System
+HRMS · Phase 1 Foundation and Core HR
+
+
+Prepared by                GM IT Solutions
+
+Version                    0.2
+
+Date                       10 December 2026
+
+Status                     Draft for review
+
+Classification             Internal · Confidential
+         HRMS · Software Requirements Specification                                                                        v0.2 · Draft
+
+
+
+
+Document Control
+Revision History
+  Version            Date                     Author            Description
+
+  0.1                10-Dec-2026              GM IT Solutions   Initial draft consolidating the HRM functional brief, system
+                                                                design guide, Phase 1 architecture, design roadmap, draft ERD,
+                                                                an internal reference implementation and a market benchmark.
+
+  0.2                10-Dec-2026              GM IT Solutions   Added per-module ER diagrams, indexes, partitioning and
+                                                                integrity triggers; fixed approval foreign keys and leave balance
+                                                                design; adopted the 150-item Development, Security and
+                                                                Production Code Review Checklist (Section 13, Appendix D);
+                                                                added validation, pagination, privacy, self-service, overtime,
+                                                                policy, letters, probation/separation and import requirements;
+                                                                added 19 NFRs.
+
+
+Review and Approval
+  Role                                                Name                    Signature                    Date
+
+  Client sponsor
+
+  HR lead (client)
+
+  System design lead
+
+  Database design lead
+
+  QA lead
+
+
+Contents
+ 1. Introduction                                                    9. External Interface Requirements
+ 2. Market Benchmark                                               10. Non-Functional Requirements
+ 3. Overall Description                                            11. Data Requirements
+ 4. System Architecture                                            12. Security Design
+ 5. Technology Stack                                               13. Production Readiness and Code Review
+ 6. Functional Requirements                                        14. Delivery Plan
+ 7. Roles and Permission Matrix                                    15. Open Issues and Client Decisions
+ 8. Key Workflows                                                  16. Appendices
+
+
+
+
+GM IT Solutions · Confidential                                                                                            Page 1 of 54
+         HRMS · Software Requirements Specification                                                                         v0.2 · Draft
+
+
+
+
+1. Introduction
+1.1 Purpose
+This document specifies the functional and non-functional requirements of the Human Resource Management
+System (HRMS). It is the single agreed reference for the client, the system design team, the database design
+team, developers, testers and anyone who will build, deploy or maintain the system.
+It replaces the separate planning notes produced so far and resolves the conflicts between them, most
+importantly the choice of backend stack, the final list of roles and the shape of the database.
+
+1.2 Scope
+The HRMS is a secure web application that keeps one record per employee and runs everyday HR work on top
+of it: attendance, shifts, leave, approvals and payroll, with self-service for employees and managers.
+
+    In scope (v1.0)                                                           Later phases
+        Login, sessions, MFA for privileged users,                               Recruitment and onboarding
+        password reset                                                           Performance management and appraisals
+        Roles, permissions and record-level access                               Expenses and reimbursements
+        (RBAC)                                                                   Asset management
+        Role-based dashboard, sidebar, top bar and                               Training and certifications
+        profile                                                                  Exit and full-and-final settlement
+        Employee, department, designation and                                    Native mobile apps, biometric device and
+        location management                                                      accounting integrations
+        Attendance with punch log, shifts, holidays                              Multi-company (multi-tenant) operation
+        and weekly offs
+        Leave policies, balances, ledger, requests
+        and approvals
+        Attendance anomaly detection and HR review
+        Payroll with Indian statutory deductions and
+        payslips
+        Employee documents, notifications, audit log
+        and reports
+
+
+1.3 Definitions and Abbreviations
+  Term                                      Meaning
+
+  HRMS                                      Human Resource Management System
+
+  RBAC                                      Role-based access control: permissions are granted to roles, roles to users
+
+  Scope                                     The set of records a permission applies to: own, team, department or all
+
+  ESS / MSS                                 Employee self-service / Manager self-service
+
+  Punch                                     A single check-in or check-out event
+
+  Leave ledger                              An append-only list of every credit and debit to a leave balance
+
+
+GM IT Solutions · Confidential                                                                                            Page 2 of 54
+         HRMS · Software Requirements Specification                                                                          v0.2 · Draft
+
+
+
+
+  Term                                      Meaning
+
+  LOP                                       Loss of pay: unpaid absence deducted in payroll
+
+  PF / ESI / PT / TDS                       Provident Fund / Employees' State Insurance / Professional Tax / Tax Deducted at Source
+
+  Payroll run                               The monthly process that calculates, reviews and finalizes salaries
+
+  MFA / TOTP                                Multi-factor authentication / time-based one-time password
+
+  Modular monolith                          One deployable backend whose code is split into independent business modules
+
+  ADR                                       Architecture decision record
+
+  MVP                                       Minimum viable product
+
+  Priority                                  M Must · S Should · C Could
+
+
+1.4 References
+ 1. HRM Functional Brief (HRM_Info), listing 12 functional areas and draft data models.
+ 2. HRMS Application – System Design and Development Guide, Phase 1 (application foundation, UI/UX and
+    security).
+ 3. Generic HRM Application – Phase 1 Architecture (three-tier diagram).
+ 4. HRM System Design Roadmap (12-stage design presentation).
+ 5. Draft PostgreSQL ERD (14 tables: users, employees, departments, designations, roles, shifts,
+    employee_shifts, attendance_records, holidays, leave_types, leave_balances, leave_requests,
+    leave_request_history).
+ 6. Internal reference implementation: an existing production business application with HR, attendance, leave
+    and payroll modules built on React, Express, Prisma and PostgreSQL.
+ 7. Public product information for Keka, greytHR, Zoho People, Frappe HR and OrangeHRM (see Section 2).
+ 8. OWASP Application Security Verification Standard 4.0 and OWASP Top 10.
+
+
+
+
+GM IT Solutions · Confidential                                                                                              Page 3 of 54
+         HRMS · Software Requirements Specification                                                                                           v0.2 · Draft
+
+
+
+
+2. Market Benchmark
+Five established HR products were reviewed to set the feature baseline and to avoid known weaknesses. The
+aim is not to copy any product but to make sure the HRMS meets what users already expect from HR software.
+  Product                Type                 What it does well                    Weak points reported             What we adopt
+
+  Keka                   Commercial           One live employee record             Rigid payroll/attendance         Single employee record;
+                         SaaS, India          shared by all modules;               configuration; attendance        attendance-to-payroll link;
+                                              attendance flows straight into       corrections and approvals        one-click approve/correct
+                                              payroll; strong self-service         need many clicks; mobile         actions; configurable
+                                              (payslips, leave balance)            sync lag                         policies
+
+  greytHR                Commercial           Indian statutory payroll depth       Less flexible workflows than     Statutory config tables per
+                         SaaS, India          (PF, ESI, PT, TDS); hire-to-retire   suite products                   state and year; payroll as a
+                                              coverage; built-in payroll                                            first-class module
+
+  Zoho                   Commercial           Configurable approval                India payroll needs a            Configurable multi-level
+  People                 SaaS                 workflows; broad HR workflow         separate product                 approval engine
+                                              and integrations
+
+  Frappe HR              Open source          Full lifecycle; geolocated check-    Tied to the Frappe/ERPNext       Geo-tagged punches;
+                         (GPL-3.0)            in; regional holidays; multi-level   framework                        holiday lists per location; tax
+                                              expense approvals; shift                                              slab configuration
+                                              management; tax slabs
+
+  OrangeHRM              Open source          Clear module split: admin, PIM,      Dated UI; limited India          Module boundaries and
+                         (GPL-2.0)            leave, time, ESS, recruitment,       payroll                          ESS-first navigation
+                                              performance
+
+
+2.1 Baseline features every HRMS must have
+   Single employee record                  Employee self-service          Manager approvals         Leave balance visibility
+
+   Web and geo check-in                   Shift rosters       Location holiday lists     Attendance → payroll         PF / ESI / PT / TDS
+
+   Payslip PDF download                  Configurable policies         Multi-level approvals       Reports and exports         Audit trail
+
+   Responsive / mobile
+
+
+2.2 Where this HRMS will differentiate
+     Attendance anomaly detection with a human review queue, which most SMB products do not offer.
+     Tamper-resistant audit log with before/after values for every sensitive change.
+     Fewer clicks for daily actions: approve, reject and correct directly from the dashboard and notifications.
+     Owned data and deployment: the client hosts its own instance; no per-employee licence fee.
+
+
+
+
+GM IT Solutions · Confidential                                                                                                               Page 4 of 54
+         HRMS · Software Requirements Specification                                                                        v0.2 · Draft
+
+
+
+
+3. Overall Description
+3.1 Product Perspective
+The HRMS is a new, standalone web system. It reuses proven patterns and code from an internal reference
+implementation (authentication, dynamic RBAC, audit, approval engine, payroll engine), stripped of unrelated
+business modules and hardened as described in Section 12. It integrates with an email service, private object
+storage and, later, biometric devices and accounting software.
+
+3.2 Product Functions
+     Secure login with MFA for privileged roles                          Attendance anomaly flags and review
+     Role-based dashboard and navigation                                 Monthly payroll with statutory deductions
+     Employee master with history                                        Payslips and salary history
+     Departments, designations, locations                                Employee document vault
+     Web/geo check-in and punch log                                      In-app and email notifications
+     Shift assignment and rosters                                        Audit log viewer
+     Leave apply, approve, balance, ledger                               Reports and Excel/PDF export
+     Multi-level approval workflows                                      Policy and system settings
+
+3.3 User Classes
+  Role                           Who                   Main use                                      Default data scope
+
+  Super Admin                    IT / system owner     Users, roles, permissions, settings, audit    All records
+
+  HR Admin                       HR team               Employee records, policies, attendance and    All employees
+                                                       leave administration, documents
+
+  Payroll Officer                Finance / payroll     Salary structures, payroll runs, payslips,    All employees (payroll
+                                 team                  statutory reports                             data only)
+
+  Manager                        Reporting managers    Team attendance, approvals, team reports      Direct and indirect
+                                                                                                     reports
+
+  Employee                       All staff             Own profile, check-in, leave, payslips,       Own record
+                                                       documents
+
+  Auditor                        Internal / external   Read-only review of records and audit log     Read-only, as granted
+                                 auditor
+
+
+    A user can hold more than one role (for example a Manager who is also an Employee). Permissions are the union of
+    the roles held. Not every employee needs a login, and a login does not have to belong to an employee (for example
+    an external auditor).
+
+
+3.4 Operating Environment
+     Latest two versions of Chrome, Edge, Firefox and Safari; responsive from 360 px wide.
+     Linux server running Docker; PostgreSQL 16; HTTPS only in staging and production.
+
+
+
+GM IT Solutions · Confidential                                                                                            Page 5 of 54
+         HRMS · Software Requirements Specification                                                            v0.2 · Draft
+
+
+
+
+3.5 Constraints
+     The design targets a single company. Multi-company support must be decided before production (see
+     Section 15).
+     All authorization is enforced by the backend. The frontend only hides what a user cannot use.
+     Money is stored as fixed-point decimal; timestamps are stored with time zone.
+
+3.6 Assumptions and Dependencies
+     The client supplies leave policies, holiday lists, shift timings, salary components and statutory registrations.
+     The client provides an SMTP or Amazon SES account and a domain for email.
+     Payroll calculation rules are signed off by the client's finance team before go-live.
+     Employees are created by HR; there is no public self-registration.
+
+
+
+
+GM IT Solutions · Confidential                                                                                Page 6 of 54
+         HRMS · Software Requirements Specification                                                                                                v0.2 · Draft
+
+
+
+
+4. System Architecture
+4.1 In plain words
+Think of the system as a front desk, an office and a locked filing room. The React app is the front desk: it
+shows screens and collects input. The API server is the office: it checks who you are, what you may do,
+applies HR rules and writes the result. PostgreSQL is the filing room: only the office can open it. Slow jobs such
+as emailing or building payslip PDFs are handed to a worker so nobody waits at the desk.
+
+      USERS
+        Super Admin               HR Admin       Payroll Officer        Manager      Employee         Auditor
+
+                                                                          ↓ HTTPS · browser
+
+      1 · PRESENTATION
+        React 19 + TypeScript (Vite)              Role-based routes & sidebar          TanStack Query API client
+
+                                                            ↓ HTTPS · REST /api/v1 · JSON · httpOnly cookie
+
+      EDGE
+        Reverse proxy (TLS, Let’s Encrypt, rate limit, security headers)
+
+      2 · APPLICATION · NODE.JS + EXPRESS 5 (MODULAR MONOLITH)
+        Middleware: request ID → auth → CSRF → permission + scope → Zod validation → audit → error handler
+        auth         rbac          employees          org      attendance       shifts     leave        approvals     anomaly      payroll
+
+        documents                notifications         audit       reports      settings
+
+
+
+      3 · DATA                                              WORKER                            FILES                             OPTIONAL
+        PostgreSQL 16                                        pg-boss jobs                      MinIO / S3 (private)              Redis
+        source of truth, job queue, audit                    email, PDFs, anomaly              documents, payslips               cache only; DB
+        log                                                  scans, reminders                                                    fallback
+
+
+
+
+4.2 What each part does
+  Component                            Responsibility                                                            Never does
+
+  React app                            Screens, forms, client-side validation for quick feedback,                Decide permissions; talk to the
+                                       role-based menu                                                           database
+
+  Reverse proxy                        HTTPS termination, certificate renewal, coarse rate limits,               Business logic
+                                       security headers
+
+  Middleware chain                     Identify user, check CSRF, check permission and record                    Apply HR policies
+                                       scope, validate input, attach request ID, record audit
+
+  Module service                       HR rules: eligibility, overlaps, balances, payroll formulas;              Format HTTP responses
+                                       runs DB transactions
+
+  Repository (Prisma)                  Parameterized reads/writes, row locks                                     Contain business rules
+
+
+
+GM IT Solutions · Confidential                                                                                                                    Page 7 of 54
+         HRMS · Software Requirements Specification                                                                        v0.2 · Draft
+
+
+
+
+  Component                          Responsibility                                              Never does
+
+  Worker                             Background jobs with retry; runs after a transaction        Change data without an audit
+                                     commits                                                     entry
+
+  PostgreSQL                         Constraints, transactions, exclusion constraints, append-   Store files
+                                     only audit table
+
+  Object storage                     Private files, short-lived signed download links            Serve files publicly
+
+
+4.3 Module rules
+     Each module lives in src/modules/<name>/ with routes , controller , service , repository , schemas and
+     tests .
+     A module calls another only through that module’s exported service interface, never its repository or tables.
+     No source file exceeds about 300 lines; no route handler contains business rules.
+     The Prisma schema is split into one file per module.
+
+4.4 Why not microservices, GraphQL or Kafka now
+For a team of eight and a single company, separate services would add network failures, distributed
+transactions and operational overhead without a measured need. REST maps directly to HR resources and
+keeps permission checks simple. These options remain open if real load or ownership needs appear.
+
+
+
+
+GM IT Solutions · Confidential                                                                                            Page 8 of 54
+         HRMS · Software Requirements Specification                                                                               v0.2 · Draft
+
+
+
+
+5. Technology Stack
+5.1 Decision summary (ADR-001)
+
+       Decision. Build the backend on Node.js + Express 5 + TypeScript + Prisma with PostgreSQL, organised
+       as a modular monolith.
+       Context. Earlier documents proposed two backends: Node + Express (architecture diagram, roadmap)
+       and Python + FastAPI (system design guide). An internal reference implementation already provides
+       working HR, attendance, leave, payroll, RBAC and audit code on the Node stack.
+       Why. One language across frontend and backend; reuse of proven code saves months; the stack
+       matches two of the three source documents.
+       Trade-off accepted. Python would suit future analytics and ML better. If advanced anomaly models are
+       needed, they will run as a separate Python worker reading from PostgreSQL, without changing the core
+       API.
+
+
+5.2 Stack by layer
+  Layer                      Choice                     Why                                           Cons / risk
+
+  Frontend                   React 19 + TypeScript +    Reusable components for the many HR           Many setup choices are left to the
+                             Vite                       forms and tables; types catch data            team
+                                                        mismatches early; fast builds
+
+  UI                         Tailwind CSS v4 +          Consistent, accessible components owned       Component code must be
+                             shadcn/ui, Recharts        in the repo; simple charts for dashboards     maintained in-house
+
+  Client data                TanStack Query + Zustand   Caching, loading and error states handled;    Two libraries to learn
+                                                        small global store for session and
+                                                        permissions
+
+  Forms                      React Hook Form + Zod      Fast forms; the same Zod schemas validate     Schema sharing needs a shared
+                                                        on client and server                          package
+
+  Backend                    Node.js 22 LTS + Express   One language end to end; team already         Express has no built-in structure,
+  runtime                    5 + TypeScript             has a working codebase on this stack;         so module rules (4.3) are
+                                                        Express 5 handles async errors                mandatory; CPU-heavy work
+                                                                                                      must go to the worker
+
+  ORM /                      Prisma 5 (multi-file       Type-safe queries, readable schema, safe      Exclusion constraints, row locks
+  migrations                 schema) + raw SQL          migrations                                    and some indexes need hand-
+                             migrations                                                               written SQL
+
+  Database                   PostgreSQL 16              Relational HR data, ACID transactions,        Requires planned backups and
+                                                        constraints, exclusion constraints, JSONB     migration discipline
+                                                        for audit diffs
+
+  Background                 pg-boss (queue stored in   No extra infrastructure; jobs are committed   Lower throughput than Redis
+  jobs                       PostgreSQL)                in the same database                          queues (well above HR needs)
+
+  Cache                      Redis 7                    Speeds permission and session lookups;        One more service; only enabled
+  (optional)                                            falls back to DB if down                      after measurement
+
+
+
+
+GM IT Solutions · Confidential                                                                                                   Page 9 of 54
+         HRMS · Software Requirements Specification                                                                                      v0.2 · Draft
+
+
+
+
+  Layer                      Choice                            Why                                         Cons / risk
+
+  Auth                       httpOnly refresh cookie +         No token in localStorage (XSS-safe);        CSRF protection required; native
+                             15-minute access token in         instant revocation; strong password         mobile later needs a token flow
+                             memory; Argon2id; TOTP            hashing
+                             MFA
+
+  Validation                 Zod + zod-to-openapi              One schema produces validation and the      Generated docs need review for
+                                                               OpenAPI contract                            readability
+
+  File storage               MinIO (self-hosted) or            Private storage with signed links; keeps    Separate backup needed
+                             Amazon S3                         files out of the DB
+
+  Email                      Nodemailer over SMTP /            Simple, cheap, reliable                     Domain SPF/DKIM setup required
+                             Amazon SES
+
+  PDF                        @react-pdf/renderer               Payslips and letters designed as React      Complex layouts take effort
+                                                               components
+
+  Excel export               ExcelJS                           Native .xlsx reports                        Large exports must run as jobs
+
+  Deployment                 Docker Compose, nginx             Reproducible environments; automatic        Single VM is a single point of
+                             reverse proxy + Let’s             HTTPS; CI builds and tests                  failure until scaled
+                             Encrypt, GitHub Actions
+
+  Observability              Pino JSON logs, Sentry,           Fast error diagnosis; request IDs trace a   Sentry free tier limits
+                             /health and /ready                request end to end
+                             endpoints
+
+  Testing                    Vitest (unit + API),              Covers rules, permission denials and full   E2E tests are slow if not kept
+                             Supertest, Playwright (E2E)       flows                                       focused
+
+
+5.3 Not used in v1.0
+  Technology                                          Reason
+
+  Microservices / Kubernetes                          No measured need; adds network and operational complexity
+
+  GraphQL                                             REST fits HR resources; simpler authorization and caching
+
+  Kafka / RabbitMQ                                    pg-boss is enough for HR job volume
+
+  JWT in localStorage                                 Readable by any injected script; replaced by httpOnly cookie
+
+  Floating-point money                                Rounding errors; all amounts use Decimal(12,2)
+
+
+
+
+GM IT Solutions · Confidential                                                                                                        Page 10 of 54
+         HRMS · Software Requirements Specification                                                                              v0.2 · Draft
+
+
+
+
+6. Functional Requirements
+Priority: M Must                   S   Should         C   Could. Phase refers to the delivery plan in Section 14.
+
+6.1 Authentication and Sessions AUTH
+  ID                             Requirement                                                                        Priority   Phase
+
+  FR-AUTH-001                    The system shall let users sign in with work email and password.                      M          1
+  FR-AUTH-002                    Passwords shall be hashed with Argon2id; existing bcrypt hashes shall be              M          1
+                                 upgraded on next successful login.
+  FR-AUTH-003                    Passwords shall be at least 10 characters and checked against a list of               M          1
+                                 common passwords.
+  FR-AUTH-004                    After 5 failed attempts an account shall be locked for 15 minutes; counters           M          1
+                                 shall be stored in the database per account.
+  FR-AUTH-005                    Super Admin, HR Admin and Payroll Officer accounts shall require TOTP multi-          M          1
+                                 factor authentication.
+  FR-AUTH-006                    Sessions shall use a short-lived access token held in memory and a rotating           M          1
+                                 refresh token in an httpOnly, Secure, SameSite cookie.
+  FR-AUTH-007                    Refresh token reuse shall revoke the whole session family; users shall be able        M          1
+                                 to see and end their active sessions.
+  FR-AUTH-008                    Password change, role change or deactivation shall end all existing sessions          M          1
+                                 of that user immediately.
+  FR-AUTH-009                    Users shall reset a forgotten password through a single-use emailed link valid        M          1
+                                 for 30 minutes.
+  FR-AUTH-010                    New accounts created by HR shall be forced to set a new password at first             M          1
+                                 login.
+  FR-AUTH-011                    Idle sessions shall expire after 30 minutes; absolute session life shall be 12        S          1
+                                 hours.
+  FR-AUTH-012                    Single sign-on with Google Workspace or Microsoft Entra ID.                           C        Later
+
+
+6.2 Roles, Permissions and Access Scope RBAC
+  ID                             Requirement                                                                        Priority   Phase
+
+  FR-RBAC-001                    The system shall provide the roles Super Admin, HR Admin, Payroll Officer,            M          1
+                                 Manager, Employee and Auditor.
+  FR-RBAC-002                    A permission shall be a resource plus an action (create, read, update, delete,        M          1
+                                 approve, export) plus a scope (own, team, department, all).
+  FR-RBAC-003                    Super Admins shall create custom roles and edit role permissions without              M          1
+                                 code changes.
+
+
+
+
+GM IT Solutions · Confidential                                                                                                 Page 11 of 54
+         HRMS · Software Requirements Specification                                                                            v0.2 · Draft
+
+
+
+
+  ID                             Requirement                                                                      Priority   Phase
+
+  FR-RBAC-004                    A user may hold multiple roles; effective permissions shall be the union of         M           1
+                                 those roles plus any per-user override.
+  FR-RBAC-005                    Every protected API endpoint shall check permission and record scope on the         M           1
+                                 server.
+  FR-RBAC-006                    The team scope shall include direct and indirect reports through the manager        M           1
+                                 chain.
+  FR-RBAC-007                    Salary, bank and identity fields shall be visible only to Payroll Officer, HR       M           1
+                                 Admin, Super Admin and the employee themself.
+  FR-RBAC-008                    The sidebar and actions shall show only modules and buttons the user is             M           1
+                                 allowed to use.
+  FR-RBAC-009                    Every permission change shall be audited with old and new values.                   M           1
+
+
+6.3 Dashboard, Navigation and Profile DSH
+  ID                             Requirement                                                                      Priority   Phase
+
+  FR-DSH-001                     After login, users shall land on a dashboard built for their role.                  M           1
+  FR-DSH-002                     HR and admin dashboards shall show total employees, present, absent, on             M           1
+                                 leave, pending approvals, open anomalies and recent activity.
+  FR-DSH-003                     Manager dashboards shall show team attendance today, pending team                   M           1
+                                 approvals and upcoming team leave.
+  FR-DSH-004                     Employee dashboards shall show check-in button, today’s shift, leave                M           1
+                                 balances, latest payslip and notifications.
+  FR-DSH-005                     Pending approvals shall be actionable (approve/reject) directly from the            S           1
+                                 dashboard.
+  FR-DSH-006                     The top bar shall include logo, global search, notifications, profile menu,         M           1
+                                 change password and logout.
+  FR-DSH-007                     The profile page shall show photo, name, employee code, email, department,          M           1
+                                 designation, role and contact details, masking sensitive fields by permission.
+  FR-DSH-008                     Global search shall find employees by name, code or email within the user’s         S           1
+                                 scope.
+
+
+6.4 Employee Management EMP
+  ID                             Requirement                                                                      Priority   Phase
+
+  FR-EMP-001                     HR shall create, view, update and deactivate employee records; employees            M          2
+                                 shall never be hard-deleted.
+
+  FR-EMP-002                     An employee record shall hold personal, contact, job, reporting manager,            M          2
+                                 location, joining date, employment type and status.
+
+
+
+
+GM IT Solutions · Confidential                                                                                               Page 12 of 54
+         HRMS · Software Requirements Specification                                                                             v0.2 · Draft
+
+
+
+
+  ID                             Requirement                                                                       Priority   Phase
+
+  FR-EMP-003                     Addresses and emergency contacts shall be stored as separate records                 M          2
+                                 allowing more than one of each.
+  FR-EMP-004                     Employee codes shall be unique and generated from a configurable pattern.            M          2
+
+  FR-EMP-005                     Changes to department, designation, manager, location or salary shall create         M          2
+                                 an employment history entry with an effective date.
+
+  FR-EMP-006                     Employees shall update permitted personal fields; sensitive changes (bank,           M          2
+                                 legal name, ID numbers) shall require HR approval.
+
+  FR-EMP-007                     Bank account and government ID numbers shall be encrypted at rest and                M          2
+                                 masked on screen.
+
+  FR-EMP-008                     HR shall import and export employees in bulk via Excel with row-level                S          2
+                                 validation errors.
+
+  FR-EMP-009                     The system shall show an organisation chart from the manager chain.                  C          2
+  FR-EMP-010                     The system shall prevent circular manager chains.                                    M          2
+
+
+6.5 Organisation Setup ORG
+  ID                             Requirement                                                                       Priority   Phase
+
+  FR-ORG-001                     HR shall manage departments with optional parent department and                      M          2
+                                 department head.
+
+  FR-ORG-002                     HR shall manage designations with grade.                                             M          2
+  FR-ORG-003                     HR shall manage work locations with address, time zone and optional geo-             M          2
+                                 fence (latitude, longitude, radius).
+  FR-ORG-004                     The system shall prevent circular department hierarchies.                            M          2
+
+  FR-ORG-005                     Departments, designations and locations in use shall be deactivated, not             M          2
+                                 deleted.
+
+
+6.6 Attendance and Shifts ATT
+  ID                             Requirement                                                                       Priority   Phase
+  FR-ATT-001                     Employees shall check in and check out from the web; each punch shall be             M          2
+                                 stored as an event with time, source, IP, device fingerprint and optional geo-
+                                 location.
+
+  FR-ATT-002                     Multiple punches per day shall be supported; the daily record shall be               M          2
+                                 calculated from the punch log.
+
+  FR-ATT-003                     HR shall define shifts with start, end, break, grace period and support for          M          2
+                                 shifts that cross midnight.
+
+  FR-ATT-004                     HR shall assign shifts to employees with effective-from and effective-to dates;      M          2
+                                 overlapping assignments shall be rejected by the database.
+
+
+
+
+GM IT Solutions · Confidential                                                                                                Page 13 of 54
+         HRMS · Software Requirements Specification                                                                             v0.2 · Draft
+
+
+
+
+  ID                             Requirement                                                                       Priority   Phase
+
+  FR-ATT-005                     The system shall calculate worked minutes, late minutes, early exit and              M          2
+                                 overtime per day against the assigned shift.
+  FR-ATT-006                     Daily status shall be one of Present, Absent, Half-day, On leave, Holiday,           M          2
+                                 Weekly off, or On duty.
+  FR-ATT-007                     HR shall maintain holiday lists per location and year, with optional holidays,       M          2
+                                 and weekly-off rules per location or shift.
+  FR-ATT-008                     Employees shall request attendance regularisation with reason; managers              M          2
+                                 shall approve or reject.
+  FR-ATT-009                     Manual corrections by HR shall require a reason and be audited with old and          M          2
+                                 new values.
+  FR-ATT-010                     Attendance for a payroll period shall be locked once payroll is finalised.           M          2
+
+  FR-ATT-011                     Check-in outside the location geo-fence shall be allowed but flagged for             S          2
+                                 review (configurable to block).
+
+  FR-ATT-012                     Monthly attendance calendars shall be available for self, team and all, per          M          2
+                                 scope.
+
+  FR-ATT-013                     Biometric device integration through a punch import API.                             C        Later
+
+
+6.7 Leave Management LEV
+  ID                             Requirement                                                                       Priority   Phase
+  FR-LEV-001                     HR shall configure leave types with code, paid/unpaid, annual quota, accrual         M          2
+                                 (yearly or monthly), carry-forward limit, encashment flag and
+                                 gender/probation eligibility.
+  FR-LEV-002                     Every credit, debit, carry-forward and lapse shall be written to an append-only      M          2
+                                 leave ledger; the balance shall equal the ledger sum.
+  FR-LEV-003                     Employees shall apply for full-day or half-day leave with reason and optional        M          2
+                                 attachment.
+  FR-LEV-004                     Leave days shall be calculated excluding holidays and weekly offs of the             M          2
+                                 employee’s location.
+  FR-LEV-005                     The system shall reject leave that overlaps an existing pending or approved          M          2
+                                 request (database exclusion constraint).
+  FR-LEV-006                     Applying shall reserve days as pending; approval shall convert them to used;         M          2
+                                 rejection or cancellation shall release them.
+  FR-LEV-007                     Approval shall run in one transaction that locks the balance row, rechecks           M          2
+                                 eligibility, updates status, writes the ledger and the audit entry.
+  FR-LEV-008                     Employees shall cancel pending leave and request cancellation of approved            M          2
+                                 future leave.
+  FR-LEV-009                     Every status change shall be kept in leave request history.                          M          2
+
+  FR-LEV-010                     A team leave calendar shall be shown to managers and HR.                             S          2
+
+
+GM IT Solutions · Confidential                                                                                                Page 14 of 54
+         HRMS · Software Requirements Specification                                                                             v0.2 · Draft
+
+
+
+
+  ID                             Requirement                                                                       Priority   Phase
+
+  FR-LEV-011                     Year-end processing shall carry forward and lapse balances as a reviewed             M          2
+                                 batch job.
+
+
+6.8 Approval Workflows APR
+  ID                             Requirement                                                                       Priority   Phase
+
+  FR-APR-001                     HR shall configure approval chains per request type (leave, regularisation,          M          2
+                                 profile change, payroll) with one or more levels.
+  FR-APR-002                     Approvers may be the reporting manager, department head, a role or a named           M          2
+                                 user.
+  FR-APR-003                     Approvers shall not approve their own requests.                                      M          2
+
+  FR-APR-004                     Pending approvals older than a configurable time shall send reminders and            S          2
+                                 optionally escalate.
+
+  FR-APR-005                     Approvers shall delegate approvals for a date range.                                 C          2
+  FR-APR-006                     Each approval action shall store actor, decision, comment and time.                  M          2
+
+
+6.9 Attendance Anomaly Detection ANO
+  ID                             Requirement                                                                       Priority   Phase
+
+  FR-ANO-001                     The system shall evaluate each punch against rules and create an anomaly             M          2
+                                 flag when a rule matches.
+  FR-ANO-002                     Initial rules: same device used by several employees in a short window; punch        M          2
+                                 outside geo-fence; impossible travel between punches; repeated
+                                 regularisations; unusual check-in time versus the employee’s pattern;
+                                 duplicate or out-of-order events.
+  FR-ANO-003                     Rules and thresholds shall be configurable and enabled per location.                 S          2
+
+  FR-ANO-004                     HR shall receive an alert and work flags in a review queue with status Open,         M          2
+                                 Under review, Dismissed or Confirmed.
+
+  FR-ANO-005                     A flag shall never change attendance or pay automatically; outcome and notes         M          2
+                                 shall be recorded by an authorised reviewer.
+
+  FR-ANO-006                     Anomaly data shall be visible only to HR Admin, Super Admin and Auditor.             M          2
+
+
+6.10 Payroll PAY
+  ID                             Requirement                                                                       Priority   Phase
+  FR-PAY-001                     Payroll Officers shall define salary components (earning or deduction, fixed or      M          3
+                                 formula, taxable flag).
+  FR-PAY-002                     Each employee shall have a dated salary structure; revisions shall create a          M          3
+                                 new version, never overwrite.
+
+
+
+
+GM IT Solutions · Confidential                                                                                                Page 15 of 54
+         HRMS · Software Requirements Specification                                                                             v0.2 · Draft
+
+
+
+
+  ID                             Requirement                                                                       Priority   Phase
+
+  FR-PAY-003                     Statutory settings (PF, ESI, PT by state, income-tax slabs by regime and year)       M          3
+                                 shall be configuration, not code.
+  FR-PAY-004                     A payroll run shall move through Draft, Processing, Review, Finalised, Paid.         M          3
+
+  FR-PAY-005                     Processing shall pull locked attendance, LOP days, overtime and adjustments          M          3
+                                 for the period.
+
+  FR-PAY-006                     Payroll Officers shall add one-time adjustments (bonus, arrears, recovery)           M          3
+                                 with reason.
+
+  FR-PAY-007                     Finalisation shall require a second approver; finalised runs and payslips shall      M          3
+                                 be immutable; corrections go to the next run as adjustments.
+
+  FR-PAY-008                     All amounts shall use fixed-point decimals with defined rounding rules.              M          3
+  FR-PAY-009                     Payslips shall be generated as PDF, stored privately, and downloadable by the        M          3
+                                 employee.
+  FR-PAY-010                     The system shall produce payroll register, bank transfer file and statutory          S          3
+                                 reports (PF, ESI, PT, TDS).
+  FR-PAY-011                     Employees shall submit tax regime choice and investment declarations.                C          3
+
+
+6.11 Employee Documents DOC
+  ID                             Requirement                                                                       Priority   Phase
+
+  FR-DOC-001                     HR and employees shall upload documents by type (ID proof, offer letter,             M          2
+                                 contract, certificates).
+
+  FR-DOC-002                     Allowed types PDF, JPG, PNG, DOCX; maximum 10 MB; type checked by                    M          2
+                                 content, not extension.
+  FR-DOC-003                     Files shall be stored in private object storage; downloads shall use signed          M          2
+                                 links valid for 5 minutes after a permission check.
+  FR-DOC-004                     Document expiry dates shall trigger reminders to HR and the employee.                S          2
+
+  FR-DOC-005                     Every view and download of a sensitive document shall be audited.                    M          2
+  FR-DOC-006                     The system shall generate letters (appointment, experience) from templates.          C          3
+
+
+6.12 Notifications NOT
+  ID                             Requirement                                                                       Priority   Phase
+
+  FR-NOT-001                     The system shall send in-app and email notifications for approvals, decisions,       M           1
+                                 payslips, anomalies, password changes and reminders.
+
+  FR-NOT-002                     Emails shall be sent by the background worker after the related transaction          M           1
+                                 commits, with retry.
+
+  FR-NOT-003                     Users shall mark notifications read and open the related record from the             M           1
+                                 notification.
+
+
+
+GM IT Solutions · Confidential                                                                                                Page 16 of 54
+         HRMS · Software Requirements Specification                                                                             v0.2 · Draft
+
+
+
+
+  ID                             Requirement                                                                       Priority   Phase
+
+  FR-NOT-004                     Admins shall edit notification templates.                                            S          2
+  FR-NOT-005                     Users shall choose email preferences for non-critical notifications.                 C          2
+
+
+6.13 Audit Log AUD
+  ID                             Requirement                                                                       Priority   Phase
+  FR-AUD-001                     The system shall record who, what action, which module and record, old and           M           1
+                                 new values, time, IP, user agent, request ID and result for every create,
+                                 update, delete, approve, login, failed login and export.
+
+  FR-AUD-002                     Audit entries for business changes shall be written in the same transaction as       M           1
+                                 the change.
+
+  FR-AUD-003                     The application database account shall have INSERT and SELECT only on the            M           1
+                                 audit table.
+
+  FR-AUD-004                     Passwords, tokens and full ID numbers shall never be written to the audit log.       M           1
+  FR-AUD-005                     Authorised users shall search and filter the audit log by user, module, record,      M           1
+                                 action and date.
+  FR-AUD-006                     Audit data shall be partitioned by month and retained for at least 7 years           S           1
+                                 (configurable).
+
+
+6.14 Reports and Analytics RPT
+  ID                             Requirement                                                                       Priority   Phase
+
+  FR-RPT-001                     The system shall provide headcount, joiners and leavers, attendance                  M          2
+                                 summary, late arrivals, leave balance, leave usage and department-wise
+                                 reports.
+  FR-RPT-002                     Reports shall respect the user’s scope.                                              M          2
+
+  FR-RPT-003                     Reports shall export to Excel and PDF; large exports run as background jobs;         M          2
+                                 exports are audited.
+
+  FR-RPT-004                     Turnover and absenteeism trends shall be shown as charts.                            S          3
+
+
+6.15 Settings SET
+  ID                             Requirement                                                                       Priority   Phase
+  FR-SET-001                     Super Admin shall manage company profile, logo, financial year, time zone,           M           1
+                                 password and session policies.
+  FR-SET-002                     HR shall manage attendance, leave and holiday policies; changes take effect          M          2
+                                 from a stated date.
+  FR-SET-003                     Changes to settings shall be audited.                                                M           1
+
+  FR-SET-004                     Super Admin shall view backup status and system health.                              S          4
+
+
+
+GM IT Solutions · Confidential                                                                                                Page 17 of 54
+         HRMS · Software Requirements Specification                                                                            v0.2 · Draft
+
+
+
+
+6.16 Employee Self-Service Portal ESS
+  ID                             Requirement                                                                      Priority   Phase
+
+  FR-ESS-001                     Employees shall view and download their own profile, attendance calendar,           M          2
+                                 leave history, payslips, tax statements and documents from one portal.
+
+  FR-ESS-002                     Employees shall see a live leave balance (allocated, used, pending, available)      M          2
+                                 before submitting a request.
+
+  FR-ESS-003                     Employees shall track the status of every request they raised (leave,               M          2
+                                 regularisation, profile change) in one “My requests” list.
+  FR-ESS-004                     Managers shall see a “My team” view with today’s attendance, who is on leave        M          2
+                                 this week and pending approvals.
+  FR-ESS-005                     Employees shall view the organisation directory (name, designation,                 S          2
+                                 department, work email) without personal details.
+  FR-ESS-006                     Birthdays and work anniversaries shall be shown on the dashboard if the             C          2
+                                 employee has opted in.
+
+
+6.17 Overtime and Compensatory Off OTC
+  ID                             Requirement                                                                      Priority   Phase
+  FR-OTC-001                     Overtime shall be calculated from punches beyond shift end plus a                   M          2
+                                 configurable threshold and shall require manager approval before it reaches
+                                 payroll.
+
+  FR-OTC-002                     Work on a holiday or weekly off shall allow the employee to claim                   S          2
+                                 compensatory off, credited to the leave ledger after approval.
+
+  FR-OTC-003                     Compensatory off shall expire after a configurable number of days.                  S          2
+
+
+6.18 Announcements and Policy Acknowledgement ANN
+  ID                             Requirement                                                                      Priority   Phase
+  FR-ANN-001                     HR shall publish announcements to all employees or selected departments,            M          2
+                                 locations or roles.
+  FR-ANN-002                     HR shall publish policy documents (leave policy, code of conduct) with version      M          2
+                                 numbers.
+
+  FR-ANN-003                     Employees shall acknowledge a policy version; HR shall see who has and has          S          2
+                                 not acknowledged it.
+
+
+6.19 Letters and Templates LET
+  ID                             Requirement                                                                      Priority   Phase
+
+  FR-LET-001                     HR shall generate offer, appointment, confirmation, experience and relieving        S          3
+                                 letters from templates with merge fields.
+
+
+
+
+GM IT Solutions · Confidential                                                                                               Page 18 of 54
+         HRMS · Software Requirements Specification                                                                             v0.2 · Draft
+
+
+
+
+  ID                             Requirement                                                                       Priority   Phase
+
+  FR-LET-002                     Generated letters shall be stored in the employee’s document vault and               S          3
+                                 audited.
+
+
+6.20 Probation, Confirmation and Separation (basic) SEP
+  ID                             Requirement                                                                       Priority   Phase
+
+  FR-SEP-001                     The system shall track probation end dates and remind the manager and HR             M          2
+                                 15 days before.
+  FR-SEP-002                     Managers shall confirm, extend or end probation through an approval.                 S          2
+
+  FR-SEP-003                     HR shall record a resignation or termination with last working day; the user         M          2
+                                 login shall be disabled automatically after that day.
+
+  FR-SEP-004                     Leave encashment and pending dues shall flow into the final payroll run.             S          3
+
+
+6.21 Data Import, Export and Migration DIM
+  ID                             Requirement                                                                       Priority   Phase
+  FR-DIM-001                     HR shall import employees, opening leave balances and salary structures from         M          2
+                                 Excel templates in batches.
+  FR-DIM-002                     Every import shall run in a dry-run mode first, show row-level errors, and           M          2
+                                 commit only valid batches.
+  FR-DIM-003                     Imports and exports shall run as background jobs with progress and a                 M          2
+                                 downloadable result file.
+  FR-DIM-004                     Every import and export shall be audited with row counts and the user who            M          2
+                                 ran it.
+
+
+6.22 Backend Validation and Data Handling VAL
+  ID                             Requirement                                                                       Priority   Phase
+
+  FR-VAL-001                     Every request body, query and path parameter shall be validated on the server        M           1
+                                 with a schema covering type, required/optional, nullability, min/max length
+                                 and format (email, phone, date, decimal, URL).
+  FR-VAL-002                     Schemas shall be strict: unknown fields are rejected, so clients cannot set          M           1
+                                 fields such as role, status, salary or employee_id that they are not allowed to
+                                 change (mass-assignment protection).
+
+  FR-VAL-003                     Cross-field rules shall be checked on the server, for example end date not           M           1
+                                 before start date, half-day only on single-day leave, effective_to after
+                                 effective_from.
+  FR-VAL-004                     Boundary values shall be enforced: leave days 0.5–365, amounts 0–                    M           1
+                                 99,99,99,999.99, page size 1–100, file size up to 10 MB.
+  FR-VAL-005                     Null, empty string and missing fields shall be normalised consistently; empty        M           1
+                                 strings are not stored for optional fields.
+
+
+GM IT Solutions · Confidential                                                                                                Page 19 of 54
+         HRMS · Software Requirements Specification                                                                                v0.2 · Draft
+
+
+
+
+  ID                             Requirement                                                                          Priority   Phase
+
+  FR-VAL-006                     Responses shall be built from explicit output schemas (DTOs) so that internal           M           1
+                                 and sensitive fields are never returned by accident.
+  FR-VAL-007                     Create and submit actions shall accept an Idempotency-Key header; a                     M           1
+                                 repeated key within 24 hours returns the first result instead of creating a
+                                 duplicate.
+
+  FR-VAL-008                     Concurrent updates shall be detected with a version column; a stale update              M           1
+                                 returns 409 Conflict.
+
+  FR-VAL-009                     Request bodies shall be limited to 1 MB (JSON) and 10 MB (uploads); database            M           1
+                                 statements shall time out after 10 seconds.
+
+
+6.23 Pagination, Search and Data Loading DLD
+  ID                             Requirement                                                                          Priority   Phase
+
+  FR-DLD-001                     All list endpoints shall be paginated on the server; page size is validated and         M           1
+                                 capped at 100.
+
+  FR-DLD-002                     Large or frequently changing lists (audit log, attendance events) shall use             M           1
+                                 keyset (cursor) pagination so records are not skipped or duplicated while data
+                                 changes.
+  FR-DLD-003                     Sorting and filtering shall be allowed only on whitelisted, indexed columns with        M           1
+                                 validated direction (asc/desc).
+  FR-DLD-004                     Employee search shall use a trigram index (pg_trgm) instead of full-table               S           2
+                                 scans.
+  FR-DLD-005                     Queries shall select only needed columns and load related records in one                M           1
+                                 query to avoid N+1 patterns.
+  FR-DLD-006                     Exports above 1,000 rows shall be generated by the background worker and                M           2
+                                 delivered as a download link.
+
+
+6.24 Privacy and Data Protection PRV
+  ID                             Requirement                                                                          Priority   Phase
+
+  FR-PRV-001                     The system shall record employee consent and notice for optional data such              M           2
+                                 as geo-location and birthday display.
+
+  FR-PRV-002                     An employee shall be able to download a copy of their own personal data.                S           2
+  FR-PRV-003                     On a valid erasure request after the legal retention period, personal fields shall      S           4
+                                 be anonymised while payroll and audit records required by law are retained.
+  FR-PRV-004                     Personal data (phone, email, ID numbers, bank details) shall be masked in               M           1
+                                 logs, error reports and non-production environments.
+  FR-PRV-005                     Development and testing shall use synthetic or anonymised data only;                    M           1
+                                 production data shall never be copied to lower environments or pasted into AI
+                                 tools.
+
+
+
+GM IT Solutions · Confidential                                                                                                   Page 20 of 54
+         HRMS · Software Requirements Specification                                                                          v0.2 · Draft
+
+
+
+
+  ID                             Requirement                                                                    Priority   Phase
+
+  FR-PRV-006                     Retention periods for each data category shall be configurable and enforced       S          4
+                                 by scheduled jobs.
+
+
+6.25 Later-Phase Modules (summary) LTR
+  ID                             Requirement                                                                    Priority   Phase
+
+  FR-LTR-001                     Recruitment: job openings, candidates, applications, interview schedules,         C        Later
+                                 offers.
+  FR-LTR-002                     Onboarding and exit: checklists, document verification, clearance, full-and-      C        Later
+                                 final settlement.
+  FR-LTR-003                     Performance: review cycles, goals, KPIs, appraisals, promotions.                  C        Later
+
+  FR-LTR-004                     Expenses and reimbursements with multi-level approval and payroll payout.         C        Later
+  FR-LTR-005                     Assets: inventory and assignment to employees.                                    C        Later
+
+  FR-LTR-006                     Training: programs, participation, certifications.                                C        Later
+
+
+
+
+GM IT Solutions · Confidential                                                                                             Page 21 of 54
+         HRMS · Software Requirements Specification                                                                                    v0.2 · Draft
+
+
+
+
+7. Roles and Permission Matrix
+This is the starting matrix for client review. Super Admins can change it in the system without code changes.
+The backend enforces it on every request.
+  Module                                          Super Admin        HR Admin           Payroll Officer         Manager   Employee   Auditor
+
+  Users and roles                                      F                  R                   –                    –         –          R
+
+  Settings                                             F            P P                       –                    –         R
+
+  Employee records                                    R                   F                   R                   T·R       O·R         R
+
+  Sensitive employee fields                           R                   F                   R                    –        O·R         –
+
+  Org setup                                            F                  F                   R                   R          R          R
+
+  Attendance                                          R                   F                   R                   T·A       O·C         R
+
+  Shifts and holidays                                 R                   F                   R                   T·R       O·R         R
+
+  Leave requests                                      R                   F                   R                   T·A       O·C         R
+
+  Leave policies                                      R                   F                   R                    –         R          R
+
+  Anomaly review                                      R                   F                   –                    –         –          R
+
+  Salary structures                                    –                  R                   F                    –        O·R         R
+
+  Payroll runs                                         –                  R                   F                    –         –          R
+
+  Payslips                                             –                  R                   F                    –        O·R         R
+
+  Documents                                           R                   F                   R                   T·R       O·C         R
+
+                                                       F                  F         P                             T·R        –          R
+  Reports
+
+  Audit log                                           R                   R                   –                    –         –          R
+
+    F Full: create, read, update, approve, export                T·A Team: read and approve O·C Own: read and create requests
+    R Read all T·R team read O·R own read                       P Partial: own area only          – No access
+
+
+7.1 Worked example
+Priya is a Manager and an Employee. She opens GET /api/v1/leave-requests?employeeId=E104 .
+ 1. Auth middleware confirms her session.
+ 2. Permission check: her roles grant leave_request:read with scope own (Employee) and team (Manager).
+ 3. Scope check: E104 is in her manager chain, so the query is allowed and filtered to her team.
+ 4. If she changes the ID to an employee outside her team, the server returns 403, even though the frontend
+    never showed that employee.
+
+
+
+
+GM IT Solutions · Confidential                                                                                                       Page 22 of 54
+         HRMS · Software Requirements Specification                                                                     v0.2 · Draft
+
+
+
+
+8. Key Workflows
+8.1 Login with MFA
+  Enter email + password               → Lockout check → Argon2id verify → TOTP (privileged roles) →
+  Session + cookie set               → Role dashboard
+
+Failed attempts increase the per-account counter and are audited as login_failed . A successful login resets
+the counter and records IP and user agent.
+
+8.2 Leave request and approval
+  Employee applies                → Validate dates, overlap, balance → Reserve days (pending) → Manager notified →
+  Approve / reject               → Transaction: lock balance, recheck, update, ledger, audit → Notify employee
+ 1. Employee selects type, dates and half-day option. Days exclude location holidays and weekly offs.
+ 2. The database rejects any overlap with the employee’s pending or approved leave.
+ 3. Approval rechecks the balance under a row lock, so two approvals at the same time cannot over-spend it.
+ 4. Email goes out only after the transaction commits.
+
+8.3 Attendance punch and anomaly review
+  Employee checks in                → Store punch event (IP, device, geo) → Recalculate day vs shift → Run anomaly rules
+
+→ Flag + alert HR → HR reviews → Outcome recorded
+
+A flag is a signal, not a verdict. Attendance and pay change only through a normal, audited correction by HR.
+
+8.4 Monthly payroll run
+  Lock attendance for period                → Create draft run → Calculate (components, LOP, OT, statutory) →
+
+  Review + adjustments                → Second approver finalises → Payslip PDFs (worker) → Bank file + mark paid
+
+After finalisation the run and its payslips cannot be edited. Any correction is entered as an adjustment in the
+next run.
+
+8.5 Employee joins
+  HR creates employee                → Assign dept, designation, manager, location, shift → Leave balances credited →
+
+  Optional login invite             → First login: set password → Profile completion
+
+
+
+
+GM IT Solutions · Confidential                                                                                      Page 23 of 54
+         HRMS · Software Requirements Specification                                                                 v0.2 · Draft
+
+
+
+
+9. External Interface Requirements
+9.1 User Interface
+     Layout: left sidebar (modules allowed for the role), top bar, main content; collapsible sidebar on small
+     screens.
+     Every list: server-side pagination, sort, filter, empty, loading and error states.
+     Every form: inline validation, clear error messages, disabled submit while saving.
+     Daily actions (check-in, apply leave, approve) reachable in at most two clicks from the dashboard.
+     WCAG 2.1 AA: keyboard navigation, visible focus, labels, colour contrast.
+     Branding: client logo and colours configurable.
+
+9.2 API
+     REST over HTTPS, JSON, versioned base path /api/v1 ; file uploads use multipart.
+     Contract published as OpenAPI 3.1, generated from Zod schemas; the frontend client is generated from it.
+     Pagination: ?page=&pageSize= (max 100); response includes total .
+     Every response carries an X-Request-Id header.
+
+  Status                         Meaning                                          Error body
+
+  200 / 201                      Success / created                                –
+
+  400                            Validation failed                                 { code, message, fields[] }
+
+  401                            Not signed in or session expired                  { code, message }
+
+  403                            Signed in but not allowed                         { code, message }
+
+
+  404                            Not found or outside scope                        { code, message }
+
+  409                            Conflict (overlap, stale update, duplicate)       { code, message }
+
+
+  429                            Rate limit reached                                { code, retryAfter }
+
+  500                            Unexpected error (no internals exposed)           { code, requestId }
+
+
+
+9.3 Sample endpoints
+  Method                 Path                                                  Purpose
+
+  POST                   /api/v1/auth/login                                    Sign in
+
+  POST                   /api/v1/auth/refresh                                  Rotate session
+
+  GET                    /api/v1/me                                            Current user, roles, permissions
+
+  GET                    /api/v1/employees                                     List employees in scope
+
+  POST                   /api/v1/attendance/punches                            Check in / out
+
+  POST                   /api/v1/leave-requests                                Apply for leave
+
+  POST                   /api/v1/leave-requests/:id/approve                    Approve leave
+
+
+GM IT Solutions · Confidential                                                                                    Page 24 of 54
+         HRMS · Software Requirements Specification                                                                               v0.2 · Draft
+
+
+
+
+  Method                 Path                                                        Purpose
+
+  GET                    /api/v1/anomalies                                           Review queue
+
+  POST                   /api/v1/payroll-runs/:id/finalise                           Finalise payroll
+
+  GET                    /api/v1/payslips/:id/download                               Signed link to payslip
+
+
+9.4 External Services
+  Service                                     Use                                       Fallback
+
+  SMTP / Amazon SES                           Transactional email                       Queued with retry; in-app notification still
+                                                                                        delivered
+
+  MinIO / S3                                  Documents and payslips                    Uploads fail clearly; no local disk storage in
+                                                                                        production
+
+  Sentry                                      Error tracking                            Logs remain in JSON files
+
+  Biometric / accounting                      Punch import, payroll journal export      Manual import via Excel
+  (later)
+
+
+
+
+GM IT Solutions · Confidential                                                                                                  Page 25 of 54
+         HRMS · Software Requirements Specification                                                                                  v0.2 · Draft
+
+
+
+
+10. Non-Functional Requirements
+  ID                             Category             Requirement
+
+  NFR-PER-001                    Performance          95% of API reads respond within 500 ms and writes within 1 s at the target
+                                                      load.
+
+  NFR-PER-002                    Performance          Pages become interactive within 3 s on a standard broadband connection.
+
+  NFR-PER-003                    Performance          Payroll for 1,000 employees completes within 5 minutes.
+
+  NFR-CAP-001                    Capacity             Support 1,000 employees and 200 concurrent users on one server; design
+                                                      allows 10,000 employees without redesign.
+
+  NFR-SEC-001                    Security             Meet OWASP ASVS 4.0 Level 2 for authentication, session, access control and
+                                                      input handling.
+
+  NFR-SEC-002                    Security             TLS 1.2+ in transit; disk encryption at rest; field encryption for bank and ID
+                                                      numbers.
+
+  NFR-SEC-003                    Security             A user can never read or change a record outside their scope, verified by
+                                                      automated negative tests.
+
+  NFR-SEC-004                    Security             Pass a vulnerability assessment and penetration test before go-live.
+
+  NFR-REL-001                    Availability         99.5% monthly availability during business hours.
+
+  NFR-REL-002                    Backup               Daily database and file backups, 30-day retention, encrypted and stored off-
+                                                      server; restore tested monthly.
+
+  NFR-REL-003                    Recovery             Recovery point objective 24 h; recovery time objective 4 h.
+
+  NFR-INT-001                    Integrity            Multi-record changes are atomic; database constraints prevent invalid states.
+
+  NFR-USA-001                    Usability            A new employee can check in and apply for leave without training.
+
+  NFR-USA-002                    Usability            Responsive from 360 px; WCAG 2.1 AA.
+
+  NFR-MNT-001                    Maintainability      Modular structure (4.3); linted, typed code; every change reviewed through a
+                                                      pull request.
+
+  NFR-MNT-002                    Maintainability      At least 80% unit test coverage on business rules (leave, attendance, payroll,
+                                                      permissions).
+
+  NFR-OBS-001                    Observability        Structured logs with request ID; health endpoints; error alerts to the team.
+
+  NFR-PRV-001                    Privacy              Follow the Digital Personal Data Protection Act 2023 principles: purpose
+                                                      limitation, minimal data, access logging, retention rules agreed with the client.
+
+  NFR-PRT-001                    Portability          Runs anywhere Docker runs; no vendor-specific managed service is
+                                                      mandatory.
+
+  NFR-SEC-005                    Security             CORS shall allow only the configured frontend origins; credentials are sent only
+                                                      to those origins.
+
+  NFR-SEC-006                    Security             Security headers on every response: Content-Security-Policy, HSTS, X-
+                                                      Content-Type-Options, frame-ancestors none, Referrer-Policy.
+
+
+
+GM IT Solutions · Confidential                                                                                                   Page 26 of 54
+         HRMS · Software Requirements Specification                                                                                 v0.2 · Draft
+
+
+
+
+  ID                             Category             Requirement
+
+  NFR-SEC-007                    Security             Uploaded files shall be checked by extension, MIME type and magic bytes,
+                                                      scanned for malware, and renamed to random keys.
+
+  NFR-SEC-008                    Security             Secrets shall live in a secret manager or protected environment variables; no
+                                                      secret in code, Git history, logs or images.
+
+  NFR-SEC-009                    Security             Credentials and signing keys shall be rotated at least every 90 days and
+                                                      immediately after any suspected exposure.
+
+  NFR-SEC-010                    Security             Error responses shall never contain stack traces, SQL, file paths or internal
+                                                      identifiers; details go to logs with a request ID.
+
+  NFR-DB-001                     Database             A connection pool (size per instance, timeout, max lifetime) shall be configured;
+                                                      connections are released on every code path.
+
+  NFR-DB-002                     Database             Slow queries over 500 ms shall be logged and reviewed weekly;
+                                                      pg_stat_statements enabled.
+
+  NFR-DB-003                     Database             Multi-row transactions shall lock rows in a fixed order and be retried on
+                                                      deadlock or serialization failure (max 3 attempts).
+
+  NFR-DB-004                     Database             Every migration shall be reviewed, tested on a copy of production schema in
+                                                      staging, and reversible or backed by a pre-migration backup.
+
+  NFR-PERF-004                   Performance          Frontend: initial JS bundle under 250 KB gzipped via route-level code splitting;
+                                                      images in WebP/AVIF and lazy-loaded; LCP < 2.5 s, INP < 200 ms, CLS < 0.1.
+
+  NFR-PERF-005                   Performance          Outbound calls (email, storage) shall have timeouts, retries with exponential
+                                                      backoff and a circuit breaker; failures must not crash requests.
+
+  NFR-SCL-001                    Scalability          The API shall be stateless so more instances can run behind a load balancer;
+                                                      sessions, rate-limit counters and jobs live in PostgreSQL or Redis.
+
+  NFR-SCL-002                    Scalability          Static assets shall be served through a CDN or the reverse proxy cache with
+                                                      long-lived hashed filenames.
+
+  NFR-SCL-003                    Scalability          The database design shall allow a read replica for reports when measured load
+                                                      requires it.
+
+  NFR-OPS-001                    Operations           Containers shall have CPU and memory limits; the API restarts automatically on
+                                                      crash; memory and CPU are monitored with alerts at 80%.
+
+  NFR-OPS-002                    Operations           Uptime monitoring every minute with alerts; application, access and database
+                                                      logs rotated and kept 90 days.
+
+  NFR-OPS-003                    Operations           Security monitoring shall alert on repeated failed logins, permission-denied
+                                                      spikes, logins from new countries and mass exports.
+
+  NFR-OPS-004                    Operations           Backups shall be encrypted, stored off-server with restricted access, and
+                                                      restored in a test environment every month.
+
+
+
+
+GM IT Solutions · Confidential                                                                                                    Page 27 of 54
+         HRMS · Software Requirements Specification                                                                                  v0.2 · Draft
+
+
+
+
+11. Data Requirements
+The table below is the target logical model. It keeps the strengths of the draft ERD (separate users and
+employees, dated shift assignments, leave history) and adds what that ERD was missing. Physical design
+(indexes, partitions, migrations) is owned by the database design team.
+
+  Area                 Entity                         Key attributes and rules
+  Identity             users                          id, email (unique), password_hash, is_active, mfa_secret (encrypted),
+                                                      failed_attempts, locked_until, must_change_password, last_login_at
+
+  Identity             sessions                       id, user_id, refresh_hash, family_id, ip, user_agent, expires_at, revoked_at
+
+  Identity             password_reset_tokens          id, user_id, token_hash, expires_at, used_at
+
+  Access               roles / permissions /          role name; resource, action; role–permission with scope
+                       role_permissions
+
+  Access               user_roles /                   many roles per user; grant or deny overrides
+                       user_permission_overrides
+
+  Org                  departments                    name, code (unique), parent_id, head_employee_id (deferrable FK), is_active
+
+  Org                  designations                   name, code, grade, is_active
+
+  Org                  locations                      name, address, time_zone, geo_lat, geo_lng, geo_radius_m
+
+  Employee             employees                      user_id (unique, nullable), employee_code (unique), names, dob, gender,
+                                                      joining_date, employment_type, status, department_id, designation_id,
+                                                      location_id, manager_id, deleted_at
+
+  Employee             employee_addresses             employee_id, type (current/permanent), lines, city, state, postal_code, country
+
+  Employee             emergency_contacts             employee_id, name, relation, phone
+
+  Employee             employment_history             employee_id, field, old_value, new_value, effective_from, changed_by
+
+  Employee             bank_accounts                  employee_id, account_no (encrypted), ifsc, is_primary
+
+  Employee             documents                      employee_id, type, storage_key, mime, size, expiry_date, uploaded_by
+
+  Time                 shifts                         name, start_time, end_time, break_minutes, grace_minutes, crosses_midnight
+
+  Time                 employee_shifts                employee_id, shift_id, effective_from, effective_to (no overlap: exclusion
+                                                      constraint)
+
+  Time                 holidays                       location_id, date, name, is_optional (unique per location and date)
+
+  Time                 weekly_off_rules               location_id or shift_id, weekday, week_of_month
+
+  Time                 attendance_events              employee_id, punched_at, type (in/out), source, ip, device_hash, geo_lat,
+                                                      geo_lng
+
+  Time                 attendance_days                employee_id, date, shift_id, first_in, last_out, worked_minutes, late_minutes,
+                                                      overtime_minutes, status, is_locked
+
+  Time                 attendance_regularisations     employee_id, date, requested_in/out, reason, status
+
+  Time                 attendance_anomalies           event_id, employee_id, rule_code, score, status, reviewer_id, outcome, notes
+
+
+
+
+GM IT Solutions · Confidential                                                                                                  Page 28 of 54
+         HRMS · Software Requirements Specification                                                                                        v0.2 · Draft
+
+
+
+
+  Area                 Entity                                 Key attributes and rules
+
+  Leave                leave_types                            code, name, is_paid, annual_quota, accrual, carry_forward_limit, encashable,
+                                                              eligibility
+
+  Leave                leave_ledger                           employee_id, leave_type_id, year, entry_type
+                                                              (credit/debit/reserve/release/lapse), days, ref_request_id
+
+  Leave                leave_balances                         employee_id, leave_type_id, year, allocated, used, pending, carried (derived
+                                                              from ledger)
+
+  Leave                leave_requests                         employee_id, leave_type_id, start_date, end_date, is_half_day, total_days,
+                                                              reason, status (no overlap: exclusion constraint)
+
+  Leave                leave_request_history                  leave_request_id, from_status, to_status, changed_by, remarks
+
+  Access               user_permission_overrides              user_id, permission_id, effect (grant/deny), scope, expires_at
+
+  Employee             profile_change_requests                employee_id, field, new_value (encrypted), status
+
+  Anomaly              anomaly_rules                          code, params (JSONB), location_id, is_enabled
+
+  Workflow             approval_flows / approval_steps        request type; level, approver rule (manager, dept head, role, user), escalation
+                                                              hours
+
+  Workflow             approval_requests                      flow_id, one typed FK per request type (exactly one set), current_level, status
+
+  Workflow             approval_actions                       approval_request_id, step_id, actor_id, decision, comment
+
+  Platform             notification_templates                 code, channel, subject, body
+
+  Payroll              salary_components                      name, kind (earning/deduction), calc (fixed/formula), taxable
+
+  Payroll              salary_structures /                    employee_id, effective_from, effective_to; component_id, amount Decimal(12,2)
+                       salary_structure_lines
+
+  Payroll              statutory_configs / tax_slabs /        PF, ESI, PT by state, income-tax by regime and year
+                       pt_slabs
+
+  Payroll              payroll_runs                           period, status, processed_by, finalised_by, finalised_at
+
+  Payroll              payslips / payslip_lines /             run_id, employee_id, gross, deductions, net, pdf_key; component lines; one-
+                       payroll_adjustments                    time adjustments
+
+  Platform             notifications                          user_id, type, title, link, read_at
+
+  Platform             audit_logs                             actor_id, role, action, module, entity_id, old_value, new_value, ip, user_agent,
+                                                              request_id, result, created_at (partitioned, append-only)
+
+  Platform             settings                               key, value (JSONB), effective_from, updated_by
+
+
+11.1 Changes from the draft ERD
+  Draft ERD                               Problem                                              Change
+
+  roles only                              No permissions; RBAC cannot be enforced              Add permissions, role_permissions, user_roles,
+                                                                                               overrides
+
+  No audit, session, reset                Phase 1 security requirements cannot be met          Add audit_logs, sessions, password_reset_tokens
+  tables
+
+  attendance_records                      No punch log; anomaly detection impossible;          Split into attendance_events (raw) and
+  unique per day                          night shifts break                                   attendance_days (summary)
+
+
+GM IT Solutions · Confidential                                                                                                          Page 29 of 54
+         HRMS · Software Requirements Specification                                                                                              v0.2 · Draft
+
+
+
+
+  Draft ERD                               Problem                                                  Change
+
+  Wide employees table                    One emergency contact; duplicated address                Separate addresses and emergency_contacts
+                                          columns
+
+  leave_balances.used_days                Can drift; no pending days                               Append-only leave_ledger; pending column
+  counter
+
+  leave_requests                          Overlaps allowed; no half-day; single reviewer           Exclusion constraint; is_half_day; approval tables
+
+  holidays.holiday_date                   One holiday list for all locations                       Add locations; unique per location and date
+  unique
+
+  shifts                                  No grace period; overlap allowed                         grace_minutes; exclusion constraint on
+                                                                                                   employee_shifts
+
+  varchar status fields                   Invalid values possible                                  CHECK constraints or enums
+
+  No history                              Transfers and promotions lost                            employment_history
+
+
+11.2 Data rules
+     All money: numeric(12,2) ; all timestamps: timestamptz ; dates in the location time zone.
+     Primary keys: bigint identity internally; public IDs are UUIDs in URLs.
+     No hard deletes for employees, payroll or audit data; ON DELETE RESTRICT on business foreign keys.
+     Department head and manager links are deferrable to allow creation order; cycles are blocked by triggers.
+
+11.3 How to read the diagrams
+There is one diagram per module (11.5 to 11.13). Each shows the module’s own tables in full; tables owned by
+other modules appear as dashed boxes so links across modules are visible without repeating columns. Lines
+run from the one side (bar) to the many side (crow’s foot).
+
+11.4 Module to table map
+  Module                                              Tables
+  Authentication and Access                           users, sessions, password_reset_tokens, roles, permissions, role_permissions, user_roles,
+  Control                                             user_permission_overrides
+
+  Organisation Setup                                  departments, designations, locations, weekly_off_rules, holidays
+
+  Employee Management                                 employees, employee_addresses, emergency_contacts, employment_history,
+                                                      bank_accounts, documents, profile_change_requests
+
+  Attendance and Shifts                               shifts, employee_shifts, attendance_events, attendance_days, attendance_regularisations
+
+  Attendance Anomaly Detection                        anomaly_rules, attendance_anomalies
+
+  Leave Management                                    leave_types, leave_requests, leave_ledger, leave_balances, leave_request_history
+
+  Approval Workflows                                  approval_flows, approval_steps, approval_requests, approval_actions
+
+  Payroll                                             salary_components, salary_structures, salary_structure_lines, statutory_configs, pt_slabs,
+                                                      tax_slabs, payroll_runs, payslips, payslip_lines, payroll_adjustments
+
+  Notifications, Audit and Settings                   notifications, notification_templates, audit_logs, settings
+
+
+
+
+GM IT Solutions · Confidential                                                                                                               Page 30 of 54
+         HRMS · Software Requirements Specification                                                                               v0.2 · Draft
+
+
+
+
+11.5 ER Diagram · Authentication and Access Control
+A login (users) is optional for an employee and is linked by employees.user_id (unique). Scope on role_permissions decides
+own, team, department or all records. Overrides grant or deny one permission to one user, optionally until a date.
+PK primary key FK foreign key UQ unique (UQ* with other columns)         EX exclusion constraint      CK check constraint   IX indexed
+Dashed box = table owned by another module
+
+
+                                                                              sessions
+                                                                              PK id              uuid
+                                                                              FK user_id         bigint
+                                                                              IX family_id       uuid
+                                                                              UQ refresh_hash text
+                                                                                 ip / user_agent text
+                                                                                 expires_at      timestamptz
+                                                                                 revoked_at      timestamptz
+
+
+
+                                                                                 password_reset_tokens
+                                                                                 PK    id         bigint
+                                                                                 FK    user_id    bigint
+                                                                                 UQ    token_hash text
+                                 users
+                                                                                       expires_at timestamptz
+                                 PK   id                   bigint
+                                                                                       used_at    timestamptz
+                                 UQ   email                citext
+                                      password_hash        text
+                                      is_active            bool                             employees
+                                      mfa_secret           text enc                      Employee module
+                                      failed_attempts      int
+                                      locked_until         timestamptz
+                                                                                       user_roles
+                                      must_change_password bool
+                                                                                       FK   user_id bigint
+                                      last_login_at        timestamptz
+                                                                                       FK   role_id bigint
+
+
+                                            roles                            user_permission_overrides
+                                            PK id        bigint
+                                                                             PK       id                bigint
+
+                                            UQ name      varchar
+                                                                             FK       user_id           bigint
+
+                                               is_system bool                FK       permission_id     bigint
+                                                                             CK       effect            grant|deny
+                                                                                      scope             enum
+                                                                                      expires_at        timestamptz
+
+                                             permissions
+                                             PK  id       bigint            role_permissions
+                                             UQ* resource varchar           FK role_id       bigint
+                                             UQ* action   varchar           FK permission_id bigint
+                                                                            CK scope         own|team|dept|all
+
+
+
+
+GM IT Solutions · Confidential                                                                                                  Page 31 of 54
+         HRMS · Software Requirements Specification                                                                         v0.2 · Draft
+
+
+
+
+11.6 ER Diagram · Organisation Setup
+Departments form a tree (parent_id) and have a head employee (deferrable FK). Each location has its own time zone, geo-
+fence, holiday list and weekly-off rules; a weekly-off rule can also be tied to a shift.
+PK primary key FK foreign key UQ unique (UQ* with other columns)      EX exclusion constraint   CK check constraint   IX indexed
+Dashed box = table owned by another module
+
+
+
+
+                                    departments
+                                    PK id               bigint
+                                    UQ code             varchar
+                                       name             varchar
+                                    FK parent_id        bigint
+                                    FK head_employee_id bigint
+                                       is_active        bool
+                                                                                        employees
+                                                                                      Employee module
+                                            designations
+                                            PK id        bigint
+                                            UQ code      varchar
+                                               name      varchar
+                                               grade     varchar
+                                               is_active bool
+
+
+                                  locations                                     holidays
+                                  PK id                bigint
+                                                                                PK  id          bigint
+
+                                  UQ name                                       FK location_id bigint
+                                                       varchar
+                                                                                UQ* date        date
+                                     state             varchar
+                                     time_zone         varchar                      name        varchar
+
+                                     geo_lat / geo_lng numeric(9,6)                 is_optional bool
+                                     geo_radius_m      int
+
+                                                                              weekly_off_rules
+                                                                              PK id            bigint
+                                                        shifts                FK location_id   bigint
+                                                      Time module             FK shift_id      bigint
+                                                                              CK weekday       smallint
+                                                                                 week_of_month smallint
+
+
+
+
+GM IT Solutions · Confidential                                                                                            Page 32 of 54
+         HRMS · Software Requirements Specification                                                                                                      v0.2 · Draft
+
+
+
+
+11.7 ER Diagram · Employee Management
+employees.manager_id is a self-reference forming the reporting chain (cycles blocked by trigger). Sensitive edits by the
+employee become profile_change_requests that go through approval. Bank numbers and pending sensitive values are
+encrypted.
+PK primary key FK foreign key UQ unique (UQ* with other columns)                            EX exclusion constraint         CK check constraint    IX indexed
+Dashed box = table owned by another module
+
+
+                                                                                                      employee_addresses
+                                                                                                      PK id                    bigint
+                                                                                                      FK employee_id           bigint
+                                                                                                      CK type                  current|permanent
+                                                                                                         line1 / line2         varchar
+                                                                                                         city / state / postal varchar
+                                                                                                         country               varchar
+
+
+
+                                                                                                                emergency_contacts
+                                                                                                                PK   id          bigint
+                                                                                                                FK   employee_id bigint
+                                                                                                                     name        varchar
+                                                                                                                     relation    varchar
+                                                                                                                     phone       varchar
+
+
+
+                                                                                                           employment_history
+                                                      employees
+                                     users                                                                 PK id                    bigint
+                                                      PK    id                     bigint
+                                 Identity module                                                           FK employee_id           bigint
+                                                      FK UQ user_id                bigint
+                                                                                                              field                 varchar
+                                                      UQ    employee_code          varchar
+                                                                                                              old_value / new_value text
+                             departments                    first_name / last_name varchar
+                                                                                                              effective_from        date
+                                  Org module                date_of_birth          date
+                                                                                                           FK changed_by            bigint
+                                                            joining_date           date
+                                                      CK    employment_type        enum
+                             designations             CK    status                 enum                         bank_accounts
+                                  Org module          FK    department_id          bigint                       PK   id          bigint
+                                                      FK    designation_id         bigint                       FK   employee_id bigint
+                                  locations
+                                                      FK    location_id            bigint                            account_no text enc
+                                                      FK    manager_id             bigint                            ifsc        varchar
+                                  Org module
+                                                            deleted_at             timestamptz                       is_primary bool
+
+
+                                                                                                                documents
+                                                                                                                PK id          bigint
+                                                                                                                FK employee_id bigint
+                                                                                                                   type        varchar
+                                                                                                                UQ storage_key text
+                                                                                                                   mime / size text / int
+                                                                                                                   expiry_date date
+                                                                                                                FK uploaded_by bigint
+
+
+
+                                                                                                             profile_change_requests
+                                                                                                             PK      id            bigint
+                                                                                                             FK      employee_id   bigint
+                                                                                                                     field         varchar
+                                                                                                                     new_value     text enc
+                                                                                                             CK      status        enum
+
+
+
+
+GM IT Solutions · Confidential                                                                                                                         Page 33 of 54
+         HRMS · Software Requirements Specification                                                                               v0.2 · Draft
+
+
+
+
+11.8 ER Diagram · Attendance and Shifts
+Every punch is stored in attendance_events (partitioned by month). attendance_days is the calculated daily summary, unique
+per employee and date, and is locked when payroll is finalised. employee_shifts uses a daterange with an exclusion
+constraint so assignments never overlap.
+PK primary key FK foreign key UQ unique (UQ* with other columns)          EX exclusion constraint   CK check constraint   IX indexed
+Dashed box = table owned by another module
+
+
+
+                                                                employee_shifts
+                                                                PK id           bigint
+                                                                FK employee_id bigint
+                                                                FK shift_id     bigint
+       shifts
+                                                                EX valid_during daterange
+       PK     id                    bigint
+       UQ     name                  varchar
+              start_time / end_time time              attendance_days
+              break_minutes         int               PK  id                     bigint
+              grace_minutes         int               FK  employee_id            bigint
+              crosses_midnight      bool              UQ* date                   date
+                                                      FK shift_id                bigint
+                                                          first_in / last_out    timestamptz
+                                                          worked / late / ot_min int
+                                                      CK status                  enum
+                        employees
+                                                          is_locked              bool
+                      Employee module
+
+
+                                                      attendance_events
+                                                      PK id                bigint
+                                                      FK employee_id       bigint
+                                                      IX punched_at        timestamptz
+                                                      CK type              in|out
+                                                         source            web|mobile|device
+                                                         ip / device_hash text
+                                                         geo_lat / geo_lng numeric
+
+
+                                                           attendance_regularisations
+                                                           PK id                 bigint
+                                                           FK employee_id        bigint
+                                                                                                              approval_requests
+                                                              date               date
+                                                                                                                Workflow module
+                                                              requested_in / out timestamptz
+                                                              reason             text
+                                                           CK status             enum
+
+
+
+
+GM IT Solutions · Confidential                                                                                                Page 34 of 54
+         HRMS · Software Requirements Specification                                                                              v0.2 · Draft
+
+
+
+
+11.9 ER Diagram · Attendance Anomaly Detection
+Rules are data (code + JSON parameters) and can be enabled per location. A flag links to the exact punch that triggered it
+and is closed only by a reviewer with an outcome. Flags never change attendance or pay.
+PK primary key FK foreign key UQ unique (UQ* with other columns)           EX exclusion constraint   CK check constraint   IX indexed
+Dashed box = table owned by another module
+
+
+
+
+                                                      attendance_events
+                                                          Time module
+                                                                                         attendance_anomalies
+                                                                                         PK id              bigint
+                                                         employees                       FK event_id        bigint
+                                                        Employee module                  FK employee_id     bigint
+                                                                                         FK rule_id         bigint
+
+                                                            users                           score           numeric
+                                                                                         CK status          enum
+                                                        Identity module
+                                                                                         FK reviewer_id     bigint
+                                                                                            outcome / notes text
+                                                  anomaly_rules
+                                                  PK id          bigint
+          locations                               UQ code        varchar
+          Org module                                 params      jsonb
+                                                  FK location_id bigint
+                                                     is_enabled bool
+
+
+
+
+GM IT Solutions · Confidential                                                                                                 Page 35 of 54
+         HRMS · Software Requirements Specification                                                                                                  v0.2 · Draft
+
+
+
+
+11.10 ER Diagram · Leave Management
+leave_ledger is the source of truth. leave_balances is a cached total updated in the same transaction as each ledger row,
+with a version column for optimistic locking and a nightly check that it equals the ledger sum. leave_requests.period has an
+exclusion constraint for pending and approved rows.
+PK primary key FK foreign key UQ unique (UQ* with other columns)                       EX exclusion constraint     CK check constraint         IX indexed
+Dashed box = table owned by another module
+
+
+
+
+                                                                         leave_types
+                                                                         PK id                  bigint
+                                                                         UQ code                varchar
+                                                                            name                varchar
+                                                                                                                          employees
+                                                                            is_paid             bool
+                                                                                                                        Employee module
+                                                                            annual_quota        numeric(5,2)
+                                                                         CK accrual             yearly|monthly
+                                                                            carry_forward_limit numeric(5,2)
+                                                                            eligibility         jsonb
+
+
+
+
+                                                      leave_requests
+                                                      PK id            bigint
+                                                                                                       leave_balances
+                                                      FK employee_id bigint
+                                                                                                       FK  employee_id                bigint
+                                                      FK leave_type_id bigint
+                                                                                                       FK  leave_type_id              bigint
+                                                      EX period        daterange
+                                                                                                       UQ* year                       smallint
+                                                         is_half_day bool
+                                                                                                           allocated / used / pending numeric(5,2)
+                                                      CK total_days    numeric(5,2)
+                                                                                                           version                    int
+                                                         reason        text
+                                                      CK status        enum
+
+
+
+
+                                                                                      leave_ledger
+       leave_request_history                                                          PK id               bigint
+       PK id                      bigint                                              FK employee_id      bigint
+       FK leave_request_id        bigint                   approval_requests          FK leave_type_id    bigint
+          from_status / to_status enum                       Workflow module             year             smallint
+       FK changed_by              bigint                                              CK entry_type       credit|debit|reserve|release|lapse
+          remarks                 text                                                   days             numeric(5,2)
+                                                                                      FK leave_request_id bigint
+
+
+
+
+GM IT Solutions · Confidential                                                                                                                     Page 36 of 54
+         HRMS · Software Requirements Specification                                                                                                v0.2 · Draft
+
+
+
+
+11.11 ER Diagram · Approval Workflows
+Replaces the polymorphic request_type + request_id design. approval_requests has one nullable FK per request type and a
+CHECK that exactly one is set (num_nonnulls = 1), so every approval has a real foreign key.
+PK primary key FK foreign key UQ unique (UQ* with other columns)                        EX exclusion constraint        CK check constraint   IX indexed
+Dashed box = table owned by another module
+
+
+
+
+                      roles
+                 Access module                        approval_steps
+                                                      PK  id               bigint
+                                                      FK  flow_id          bigint
+          approval_flows                              UQ* level            smallint
+          PK   id           bigint                        approver_rule manager|dept_head|role|user
+          UQ   request_type enum                      FK role_id / user_id bigint
+               is_active    bool                          escalate_after_h int
+
+
+               leave_requests                                 approval_requests
+                  Leave module                                PK id                bigint                         approval_actions
+                                                              FK flow_id           bigint                         PK id                  bigint
+                                                              FK leave_request_id bigint                          FK approval_request_id bigint
+       attendance_regularisations
+                                                              FK regularisation_id bigint                         FK step_id             bigint
+                  Time module
+                                                              FK profile_change_id bigint                         FK actor_id            bigint
+                                                              FK payroll_run_id    bigint                         CK decision            approve|reject
+         profile_change_requests                                 current_level     smallint                          comment             text
+                Employee module                               CK status            enum
+
+
+
+                 payroll_runs                                             users
+                 Payroll module                                       Identity module
+
+
+
+
+GM IT Solutions · Confidential                                                                                                                   Page 37 of 54
+           HRMS · Software Requirements Specification                                                                                                                             v0.2 · Draft
+
+
+
+
+11.12 ER Diagram · Payroll
+Salary structures are dated versions (no overlap). payslip_lines copy the component code and name on purpose, as a frozen
+snapshot, so later component changes never alter an issued payslip. Finalised runs are protected by a trigger that rejects
+UPDATE and DELETE.
+PK primary key FK foreign key UQ unique (UQ* with other columns)                                            EX exclusion constraint           CK check constraint         IX indexed
+Dashed box = table owned by another module
+
+
+
+
+                                                                                                                                                      tax_slabs
+                                                                                statutory_configs            pt_slabs
+                                                                                                                                                      PK id               bigint
+                                                                                PK id         bigint         PK   id               bigint
+                                                            users                                                                                        fy               varchar
+                                                                                CK type       PF|ESI              state            varchar
+                                                        Identity module                                                                               CK regime           old|new
+                                                                                   valid_from date                min / max_salary numeric(12,2)
+                                                                                                                                                         min / max_income numeric(14,2)
+                                                                                   rates      jsonb               amount           numeric(12,2)
+                                                                                                                                                         rate             numeric(5,2)
+
+
+
+
+      salary_components                       payroll_runs
+      PK id         bigint                    PK id           bigint
+      UQ code       varchar                   UQ period       date
+                                                                                            employees
+      CK kind       earning|deduction         CK status       enum
+                                                                                          Employee module
+         calc       fixed|formula             FK processed_by bigint
+         formula text                         FK finalised_by bigint
+         is_taxable bool                         finalised_at timestamptz
+
+
+
+                                 payroll_adjustments                      payslips
+                                 PK id           bigint                   PK id                       bigint                salary_structures
+                                 FK employee_id bigint                    FK run_id                   bigint                PK id           bigint
+                                 FK run_id       bigint                   FK employee_id              bigint                FK employee_id bigint
+                                 FK component_id bigint                      lop_days                 numeric(5,2)          EX valid_during daterange
+                                    amount       numeric(12,2)               gross / deductions / net numeric(12,2)            ctc          numeric(12,2)
+                                    reason       text                        pdf_key                  text
+
+
+
+
+                                                                               payslip_lines
+                                                                               PK    id             bigint                salary_structure_lines
+                                                                               FK    payslip_id     bigint                FK   structure_id bigint
+                                                                                     component_code varchar               FK   component_id bigint
+                                                                                     component_name varchar                    amount       numeric(12,2)
+                                                                                     amount         numeric(12,2)
+
+
+
+
+GM IT Solutions · Confidential                                                                                                                                                 Page 38 of 54
+         HRMS · Software Requirements Specification                                                                       v0.2 · Draft
+
+
+
+
+11.13 ER Diagram · Notifications, Audit and Settings
+audit_logs is append-only and range-partitioned by created_at (monthly), so its key is (id, created_at). The application role
+has INSERT and SELECT only. Settings are versioned by valid_from so policy changes apply from a stated date.
+PK primary key FK foreign key UQ unique (UQ* with other columns)    EX exclusion constraint   CK check constraint   IX indexed
+Dashed box = table owned by another module
+
+
+
+                                                                          notifications
+          notification_templates                                          PK id                     bigint
+          PK id             bigint                                        FK user_id     bigint
+          UQ code           varchar                                       FK template_id bigint
+          CK channel        in_app|email                                     title       varchar
+             subject / body text                                             link        text
+                                                                             read_at     timestamptz
+
+
+
+                                                                   audit_logs
+                                                                   PK* id                    bigint
+                                                                   PK* created_at            timestamptz
+                                                                   FK actor_id               bigint
+                                 users
+                                                                       action / module       varchar
+                            Identity module
+                                                                   IX entity_id              varchar
+                                                                       old_value / new_value jsonb
+                                                                       ip / request_id       text
+                                                                       result                enum
+
+
+
+                                                                             settings
+                                                                             PK key                    varchar
+                                                                                value      jsonb
+                                                                                valid_from date
+                                                                             FK updated_by bigint
+
+
+
+
+GM IT Solutions · Confidential                                                                                          Page 39 of 54
+         HRMS · Software Requirements Specification                                                                                         v0.2 · Draft
+
+
+
+
+11.14 Indexes and Key Constraints
+Physical design guidance for the database team. Exclusion constraints need the btree_gist extension.
+
+  Table                             Index / constraint                                                     Purpose
+  users                             UNIQUE (lower(email))                                                  Case-insensitive login lookup
+
+  sessions                          INDEX (user_id) WHERE revoked_at IS NULL; INDEX (family_id)            List and revoke active sessions
+
+  employees                         UNIQUE (employee_code); UNIQUE (user_id); INDEX                        Team scope, filters
+                                    (manager_id); INDEX (department_id, status)
+
+  employee_shifts                   EXCLUDE USING gist (employee_id WITH =, valid_during WITH              No overlapping shift assignment
+                                    &&)
+
+  attendance_events                 INDEX (employee_id, punched_at DESC); INDEX (device_hash,              Daily calculation; shared-device
+                                    punched_at)                                                            anomaly rule
+
+  attendance_days                   UNIQUE (employee_id, date); INDEX (date, status)                       One row per day; dashboard
+                                                                                                           counts
+
+  leave_requests                    EXCLUDE USING gist (employee_id WITH =, period WITH &&)                No overlapping leave; approval
+                                    WHERE status IN (pending, approved); INDEX (status,                    queues
+                                    employee_id)
+
+  leave_ledger                      INDEX (employee_id, leave_type_id, year)                               Balance recalculation
+
+  leave_balances                    PRIMARY KEY (employee_id, leave_type_id, year)                         Row lock during approval
+
+  approval_requests                 CHECK (num_nonnulls(leave_request_id, regularisation_id,               Real FKs; pending queues
+                                    profile_change_id, payroll_run_id) = 1); INDEX (status,
+                                    current_level)
+
+  attendance_anomalies              INDEX (status, created_at); INDEX (employee_id)                        Review queue
+
+  payslips                          UNIQUE (run_id, employee_id); INDEX (employee_id)                      One payslip per run; self-service
+                                                                                                           history
+
+  salary_structures                 EXCLUDE USING gist (employee_id WITH =, valid_during WITH              One active structure at a time
+                                    &&)
+
+  audit_logs                        PRIMARY KEY (id, created_at); INDEX (module, entity_id); INDEX         Record history; user activity
+                                    (actor_id, created_at)
+
+  notifications                     INDEX (user_id) WHERE read_at IS NULL                                  Unread badge
+
+
+11.15 Partitioning and Retention
+  Table                                  Strategy                                                         Retention
+
+  audit_logs                             Range partition by created_at, monthly; partitions created       7 years (configurable), older
+                                         ahead by a scheduled job                                         partitions archived
+
+  attendance_events                      Range partition by punched_at, monthly                           3 years raw; attendance_days kept
+                                                                                                          permanently
+
+  notifications                          No partition; nightly delete of read items older than 180 days   180 days
+
+  sessions /                             Nightly delete of expired rows                                   30 days after expiry
+  password_reset_tokens
+
+
+
+GM IT Solutions · Confidential                                                                                                            Page 40 of 54
+         HRMS · Software Requirements Specification                                                       v0.2 · Draft
+
+
+
+
+11.16 Integrity Triggers
+     Finalised payroll lock: rejects UPDATE/DELETE on payroll_runs, payslips and payslip_lines once the run is
+     Finalised.
+     Attendance lock: rejects changes to attendance_days rows where is_locked = true.
+     Hierarchy guard: rejects a department parent or employee manager change that would create a cycle.
+     Ledger check: nightly job compares leave_balances with the leave_ledger sum and raises an alert on any
+     difference.
+     Audit protection: no UPDATE/DELETE grant on audit_logs for the application role.
+
+11.17 Open data decision
+The model is single-company. If multi-company is confirmed (Section 15, item 1), every business table gains
+company_id , unique keys become (company_id, …), and PostgreSQL row-level security enforces isolation. This
+must be decided before the first production migration.
+
+
+
+
+GM IT Solutions · Confidential                                                                          Page 41 of 54
+         HRMS · Software Requirements Specification                                                                                v0.2 · Draft
+
+
+
+
+12. Security Design
+12.1 Controls by layer
+  Layer                          Controls
+
+  Browser                        No tokens in localStorage; Content-Security-Policy; output encoding by React; no sensitive data
+                                 cached offline
+
+  Edge                           HTTPS only, HSTS, TLS 1.2+, request size limits, IP rate limits, security headers (Helmet)
+
+  Session                        Rotating refresh cookie (httpOnly, Secure, SameSite=Lax), 15-min access token, CSRF double-
+                                 submit token, session list and revoke
+
+  Access                         Permission + scope check on every endpoint; deny by default; negative tests for every module
+
+  Input                          Zod validation on every body, query and param; file type checked by content; size limits
+
+  Data                           Prisma parameterised queries; least-privilege DB roles (app, migrator, read-only report); field
+                                 encryption with key in a secret store
+
+  Files                          Private bucket; signed links (5 min); malware scan on upload
+
+  Audit                          Append-only table; INSERT/SELECT only for the app role; monthly partitions; no secrets logged
+
+  Ops                            Secrets in environment / secret manager, never in Git; separate dev, staging and production;
+                                 synthetic data outside production; dependency scanning in CI
+
+
+12.2 Threat model summary (STRIDE)
+  Threat                             Example                                     Mitigation
+
+  Spoofing                           Stolen password                             Argon2id, lockout, MFA for privileged roles, login
+                                                                                 alerts
+
+  Tampering                          Employee edits own attendance via API       Scope checks; corrections only through audited HR
+                                                                                 workflow
+
+  Repudiation                        Manager denies approving leave              Approval actions and audit entries with request ID
+                                                                                 and IP
+
+  Information                        Employee changes ID in URL to see           Record scope enforced server-side; sensitive fields
+  disclosure                         salary                                      masked
+
+  Denial of service                  Login flood                                 Rate limits at proxy and per account; request size
+                                                                                 limits
+
+  Elevation of privilege             User grants self Admin role                 Only Super Admin edits roles; self-grant blocked;
+                                                                                 change audited
+
+
+12.3 Hardening items carried from the reference implementation
+ 1. Move the access token from localStorage to memory plus httpOnly refresh cookie; add CSRF protection.
+ 2. Replace bcrypt with Argon2id with transparent rehash.
+ 3. Replace every floating-point money field with Decimal(12,2) .
+
+GM IT Solutions · Confidential                                                                                                Page 42 of 54
+         HRMS · Software Requirements Specification                                        v0.2 · Draft
+
+
+
+
+ 4. Replace the default “created by me” scope with own / team / department / all.
+ 5. Write old and new values for every HR and payroll change, not only selected flows.
+ 6. Separate login accounts from employee records.
+ 7. Remove modules unrelated to HR from the codebase and schema.
+
+
+
+
+GM IT Solutions · Confidential                                                           Page 43 of 54
+         HRMS · Software Requirements Specification                                                                           v0.2 · Draft
+
+
+
+
+13. Production Readiness and Code Review
+This section adopts the team’s Complete Development, Security and Production Code Review Checklist (150
+items in 13 categories) as a mandatory standard for the HRMS. Every item has been checked against this SRS;
+each one maps to at least one requirement or rule. The item-by-item mapping is in Appendix D.
+
+13.1 Coverage summary
+  #        Checklist category                                            Items           Count       Status in v0.1
+
+  1        Authentication & Security                                     1–17            17          Covered
+
+  2        Backend Validation & Data Handling                            18–30           13          Covered
+
+  3        Database Management & Optimization                            31–47           17          Covered
+
+  4        Pagination, Search & Data Loading                             48–58           11          Covered
+
+  5        Backend Development & Performance                             59–73           15          Covered
+
+  6        API & Third-Party Integration                                 74–82           9           Covered
+
+  7        Server Scaling & Infrastructure                               83–92           10          Covered
+
+  8        Environment, Git & Configuration                              93–104          12          Covered
+
+  9        Production Data Protection & Privacy                          105–114         10          Covered
+
+  10       Frontend & Application Performance                            115–125         11          Covered
+
+  11       Testing & Quality Assurance                                   126–135         10          Covered
+
+  12       Monitoring & Maintenance                                      136–140         5           Covered
+
+  13       AI-Generated Code Review                                      141–150         10          Covered
+
+
+      Items that were missing in earlier planning documents and are now added in this SRS: mass-assignment protection,
+      output DTOs, idempotency keys, optimistic locking, request and query timeouts, payload limits, keyset pagination,
+      sort whitelists, N+1 rules, connection pooling, deadlock retry, CORS, malware scanning, credential rotation, CDN,
+      stateless scaling, resource limits, security monitoring, backup encryption, data masking, anonymisation, frontend
+      performance budgets and AI-generated code rules.
+
+
+13.2 Secure development rules
+  Area                           Rule
+
+  Repository                     Protected main branch; no direct pushes; at least one approving review; signed commits for
+                                 release tags; least-privilege repository access, removed on exit.
+
+  Secrets                         .env* , keys, certificates, logs and dumps in .gitignore ; Gitleaks pre-commit hook and CI scan
+                                 of full history; any leaked secret is rotated, not just deleted.
+
+  Dependencies                   Lock files committed; npm audit and Dependabot in CI; no package added without checking
+                                 maintainer, licence and known vulnerabilities.
+
+
+
+
+GM IT Solutions · Confidential                                                                                            Page 44 of 54
+         HRMS · Software Requirements Specification                                                                                v0.2 · Draft
+
+
+
+
+  Area                           Rule
+
+  Code structure                 Module rules from §4.3; shared utilities in one place; no duplicated business rules between
+                                 modules.
+
+  Resources                      No unbounded in-memory caches or arrays; streams for large files; event listeners and timers
+                                 cleaned up (backend and React effects); pooled connections always released.
+
+  Cache                          Cache keys are deleted on every write to the underlying record (write-through invalidation);
+                                 permission cache cleared on role change.
+
+  Production                     Direct production database access limited to two named DBAs via bastion and MFA; every session
+  access                         logged; read-only role for support queries.
+
+  Integrations                   Future inbound webhooks (biometric, accounting) must verify an HMAC signature and timestamp
+                                 and be idempotent.
+
+
+13.3 Testing and infrastructure plan
+  Type                                   Scope and target
+
+  Unit                                   Business rules (leave, attendance, payroll, permissions); ≥ 80% coverage on these
+                                         modules.
+
+  Integration / API                      Every endpoint × every role, including 401/403/409 paths, against a real PostgreSQL in CI.
+
+  End-to-end                             Login + MFA, check-in, apply and approve leave, payroll run, payslip download (Playwright).
+
+  Regression                             Full automated suite on every pull request; nightly full run on staging.
+
+  Cross-browser /                        Chrome, Edge, Firefox, Safari; 360 px, 768 px, 1280 px widths.
+  responsive
+
+  Load                                   200 concurrent users, 1,000 employees, month-end payroll; targets from §10.
+
+  Stress / soak                          Ramp to failure to find the breaking point; 8-hour soak for memory leaks.
+
+  Security                               OWASP ZAP in CI; external penetration test before go-live; tests for every STRIDE item in
+                                         §12.2.
+
+  Backup restore                         Monthly restore into an isolated environment, timed against RTO.
+
+  Scaling                                Vertical first (bigger VM); two stateless API instances behind the proxy for high availability;
+                                         auto-scaling only when traffic is measured to need it; managed PostgreSQL with standby
+                                         when availability target rises.
+
+
+13.4 AI-assisted development policy
+     AI coding assistants may be used, but every AI-generated change is reviewed line by line by a developer
+     who did not generate it before merge.
+     Authentication, authorization, payroll, migrations, deletes and raw SQL written with AI help need a second
+     reviewer from the platform or database stream.
+     AI-suggested packages are verified to exist, be maintained and be free of known vulnerabilities before
+     installation.
+     No production data, real employee records, credentials, .env files or private keys are ever pasted into an AI
+     tool. Use synthetic samples.
+
+
+GM IT Solutions · Confidential                                                                                                   Page 45 of 54
+         HRMS · Software Requirements Specification                                                                                    v0.2 · Draft
+
+
+
+
+     AI tools get no access to production servers, production databases or secret stores; repository access is
+     read/write on feature branches only.
+     Generated code must follow the module rules, pass all tests, and be checked against the actual requirement
+     IDs it claims to implement.
+     Pull requests state whether AI assistance was used so reviewers apply this policy.
+
+13.5 Mandatory production approval gate
+No release goes to production until every row below is signed off with evidence. A successful development test
+does not mean the release is production-ready.
+  Gate                                            Evidence required                                              Owner          Sign-off
+
+  Authentication and authorization                Automated tests for every role, including denied access        QA lead        ☐
+                                                  (403) on every endpoint
+
+  Backend field validation and                    Schema tests; rule tests for leave, attendance, payroll        Backend lead   ☐
+  business logic
+
+  Database security, indexing and                 Index review against §11.14; slow-query report; least-         DB lead        ☐
+  optimization                                    privilege roles verified
+
+  Backend pagination and large-                   Load test on lists with 100k+ rows; exports run as jobs        Backend lead   ☐
+  data handling
+
+  Memory leaks and CPU                            8-hour soak test with flat memory; CPU under 70% at            DevOps         ☐
+  consumption                                     target load
+
+  API security and rate limiting                  OWASP ZAP scan clean of high findings; rate limits             Security       ☐
+                                                  verified                                                       reviewer
+
+  Load balancing and scaling                      Two API instances behind proxy pass the load test              DevOps         ☐
+  readiness
+
+  .env, Git and credential                        Secret scan of full Git history clean; .env not served;        DevOps         ☐
+  protection                                      production secrets only in secret store
+
+  No real customer data exposed                   Lower environments contain synthetic data only; logs           QA lead        ☐
+                                                  masked
+
+  Backup and recovery verified                    Restore drill completed within RTO; backup encrypted           DB lead        ☐
+
+  Security and load testing                       Pen-test report with all high/critical findings closed; load   Security       ☐
+  completed                                       test report                                                    reviewer
+
+  AI-generated code reviewed                      Every PR with AI-assisted changes reviewed by a                Tech lead      ☐
+                                                  second developer per §13.4
+
+  Production logs and monitoring                  Sentry, uptime, resource and security alerts firing to the     DevOps         ☐
+  enabled                                         team channel
+
+After deployment: production smoke test (login, check-in, leave apply, payslip download, audit entry written)
+within 15 minutes, with a rollback to the previous image if any step fails.
+
+
+
+
+GM IT Solutions · Confidential                                                                                                       Page 46 of 54
+         HRMS · Software Requirements Specification                                                                                v0.2 · Draft
+
+
+
+
+14. Delivery Plan
+13.1 Phases
+  Phase                             Scope                                                            Exit criteria
+
+  1 · Foundation                    Repo split from reference code, module structure, auth +         Login, roles and audit pass
+                                    MFA, RBAC + scopes, dashboard shell, sidebar, top bar,           security tests; permission matrix
+                                    profile, audit log, notifications, settings, CI/CD, staging      approved
+
+  2 · Core HR                       Employees, org setup, locations, shifts, holidays,               HR can run a full month of
+                                    attendance events and days, regularisation, leave with           attendance and leave in staging
+                                    ledger, approval workflows, anomaly detection, documents,
+                                    reports
+
+  3 · Payroll                       Components, structures, statutory config, payroll runs,          Parallel run matches client’s
+                                    payslips, bank file, statutory reports                           existing payroll for one month
+
+  4 · Hardening and                 Penetration test, load test, backup/restore drill, data          Sign-off from client; RTO/RPO
+  go-live                           migration, training, production deployment                       demonstrated
+
+  Later                             Recruitment, onboarding/exit, performance, expenses,             Separate change request per
+                                    assets, training, mobile apps, integrations, multi-company       module
+
+
+13.2 Team responsibilities (8 members)
+  Stream                                                 Members         Owns
+
+  System design and backend platform                     2               Architecture, auth, RBAC, audit, workflow engine, API
+                                                                         contract
+
+  Database design                                        1               Schema, constraints, migrations, query performance,
+                                                                         backups
+
+  HR modules backend                                     2               Employees, attendance, leave, anomaly, payroll services
+
+  Frontend                                               2               Layout, dashboards, forms, tables, accessibility
+
+  QA and DevOps                                          1               Test plan, automation, CI/CD, environments, monitoring
+
+
+13.3 Engineering workflow
+  Feature branch                 → Pull request → Review + CI (lint, types, tests) → Docker image → Staging →
+
+  Client UAT           → Tagged release
+
+     Definition of Done: code reviewed, tests passing including permission-denied cases, OpenAPI updated,
+     audit entries verified, no new high-severity dependency alerts.
+     Testing: unit tests for rules, API tests per endpoint and role, end-to-end tests for login, leave, attendance
+     and payroll, security tests from the threat model.
+     Environments: local (Docker Compose), staging (synthetic data), production; separate secrets per
+     environment.
+
+
+
+GM IT Solutions · Confidential                                                                                                   Page 47 of 54
+         HRMS · Software Requirements Specification                                                                              v0.2 · Draft
+
+
+
+
+15. Open Issues and Client Decisions
+  #        Question                                   Why it matters                           Proposed default
+  1        Single company or multiple companies?      Tenant isolation must be built in from   Single company
+                                                      the start
+
+  2        Number of employees and locations at       Sizing, holiday lists, time zones        1,000 employees, up to 10 locations
+           go-live and in 3 years?
+
+  3        Is payroll in scope for v1.0?              Phase 3 effort and statutory sign-off    Yes, India statutory
+
+  4        Approval levels for leave and              Workflow configuration                   Manager, then HR for leave over 5
+           regularisation?                                                                     days
+
+  5        Is geo-location capture acceptable to      Privacy and consent                      Optional, per location, with notice
+           employees?
+
+  6        Native mobile app needed in v1.0?          Auth flow and budget                     Responsive web only
+
+  7        Hosting: client server, cloud VM or        Deployment and backups                   Cloud VM in India region
+           managed?
+
+  8        Data retention periods?                    Audit and DPDP compliance                7 years for payroll and audit
+
+  9        Biometric devices in use?                  Punch import integration                 Later phase
+
+  10       Existing data to migrate?                  Migration effort and validation          Excel import of employees and
+                                                                                               opening balances
+
+
+
+
+GM IT Solutions · Confidential                                                                                                 Page 48 of 54
+         HRMS · Software Requirements Specification                                                                                    v0.2 · Draft
+
+
+
+
+16. Appendices
+Appendix A · Requirements Traceability (sample)
+  Business need                                       Requirement IDs                                  Test cases
+
+  Secure sign-in                                      FR-AUTH-001 to 012                               TC-AUTH-01 to 12
+
+  Only see allowed data                               FR-RBAC-001 to 009, NFR-SEC-003                  TC-RBAC-01 to 20
+
+  Role-based home                                     FR-DSH-001 to 008                                TC-DSH-01 to 08
+
+  Accurate employee records                           FR-EMP-001 to 010, FR-ORG-001 to 005             TC-EMP-01 to 15
+
+  Reliable attendance                                 FR-ATT-001 to 013                                TC-ATT-01 to 13
+
+  Correct leave balances                              FR-LEV-001 to 011                                TC-LEV-01 to 11
+
+  Detect attendance misuse                            FR-ANO-001 to 006                                TC-ANO-01 to 06
+
+  Correct salaries                                    FR-PAY-001 to 011                                TC-PAY-01 to 11
+
+  Traceable changes                                   FR-AUD-001 to 006                                TC-AUD-01 to 06
+
+  Employee self-service                               FR-ESS-001 to 006                                TC-ESS-01 to 06
+
+  Overtime and comp-off                               FR-OTC-001 to 003                                TC-OTC-01 to 03
+
+  Policies and announcements                          FR-ANN-001 to 003                                TC-ANN-01 to 03
+
+  Probation and separation                            FR-SEP-001 to 004                                TC-SEP-01 to 04
+
+  Safe bulk data                                      FR-DIM-001 to 004                                TC-DIM-01 to 04
+
+  Robust input handling                               FR-VAL-001 to 009                                TC-VAL-01 to 09
+
+  Fast large lists                                    FR-DLD-001 to 006                                TC-DLD-01 to 06
+
+  Personal data protection                            FR-PRV-001 to 006                                TC-PRV-01 to 06
+
+
+Appendix B · Source document reconciliation
+  Topic                    Source A                              Source B                          Resolution in this SRS
+
+  Backend                  Node + Express (architecture,         Python + FastAPI (design guide)   Node + Express 5 + Prisma (ADR-001)
+                           roadmap)
+
+  Roles                    4 roles (roadmap)                     6 roles (design guide)            6 roles, extensible
+
+  Phase 1                  Design stage (roadmap)                Application foundation (design    Phase 1 = foundation; core HR = Phase 2
+                                                                 guide)
+
+  Modules                  12 functional areas (brief)           12 sidebar modules (guide)        Core HR and payroll in v1.0; others later
+
+  Schema                   Draft ERD (14 tables)                 Guide claims payroll, audit,      Target model in Section 11
+                                                                 documents exist
+
+
+
+
+GM IT Solutions · Confidential                                                                                                      Page 49 of 54
+         HRMS · Software Requirements Specification                                                                                v0.2 · Draft
+
+
+
+
+  Topic                    Source A                             Source B                          Resolution in this SRS
+
+  Auth                     JWT or sessions (roadmap)            Sessions + refresh rotation       Rotating refresh cookie + in-memory
+                                                                (guide)                           access token
+
+
+Appendix C · Glossary of statuses
+  Object                                      Statuses
+
+  Employee                                    Active, On notice, Inactive, Terminated
+
+  Leave request                               Draft, Pending, Approved, Rejected, Cancel requested, Cancelled
+
+  Attendance day                              Present, Absent, Half-day, On leave, Holiday, Weekly off, On duty
+
+  Anomaly                                     Open, Under review, Dismissed, Confirmed
+
+  Payroll run                                 Draft, Processing, Review, Finalised, Paid
+
+
+Appendix D · Code Review Checklist Traceability (150 items)
+  #          Checklist item                                          Where covered in this SRS
+  1          Authentication & Security
+  1          Authentication                                          FR-AUTH-001–012                                             ✓
+  2          Authorization                                           FR-RBAC-005, NFR-SEC-003                                    ✓
+  3          Password hashing                                        FR-AUTH-002 (Argon2id)                                      ✓
+  4          Password validation                                     FR-AUTH-003, 009                                            ✓
+  5          RBAC                                                    FR-RBAC-001–009, §7                                         ✓
+  6          API authentication                                      FR-AUTH-006, §12.1                                          ✓
+  7          Session management                                      FR-AUTH-006–008, 011                                        ✓
+  8          SQL injection                                           §12.1 Data, NFR-SEC-002                                     ✓
+  9          XSS                                                     §12.1 Browser, NFR-SEC-006                                  ✓
+  10         CSRF                                                    FR-AUTH-006, §12.1 Session                                  ✓
+  11         CORS                                                    NFR-SEC-005                                                 ✓
+  12         Brute force                                             FR-AUTH-004                                                 ✓
+  13         Rate limiting                                           §12.1 Edge, §9.2                                            ✓
+  14         File upload security                                    FR-DOC-002, NFR-SEC-007                                     ✓
+  15         Sensitive data protection                               FR-RBAC-007, FR-AUD-004, NFR-SEC-008                        ✓
+  16         Data leakage prevention                                 FR-RBAC-005, NFR-SEC-003                                    ✓
+  17         Encryption                                              NFR-SEC-002, FR-EMP-007                                     ✓
+  2          Backend Validation & Data Handling
+  18         Backend field validation                                FR-VAL-001                                                  ✓
+  19         Input length                                            FR-VAL-001                                                  ✓
+  20         Data type validation                                    FR-VAL-001                                                  ✓
+  21         File validation                                         FR-DOC-002, NFR-SEC-007                                     ✓
+  22         Request validation                                      FR-VAL-001                                                  ✓
+
+
+
+GM IT Solutions · Confidential                                                                                                  Page 50 of 54
+         HRMS · Software Requirements Specification                                  v0.2 · Draft
+
+
+
+
+  #          Checklist item                           Where covered in this SRS
+  23         Business logic validation                FR-LEV-005–007, FR-ATT-004   ✓
+  24         Mass assignment                          FR-VAL-002                   ✓
+  25         Output validation                        FR-VAL-006                   ✓
+  26         Null / empty handling                    FR-VAL-005                   ✓
+  27         Server-side filtering                    FR-DLD-003                   ✓
+  28         Duplicate submission                     FR-VAL-007                   ✓
+  29         Boundary validation                      FR-VAL-004                   ✓
+  30         Cross-field validation                   FR-VAL-003                   ✓
+  3          Database Management & Optimization
+  31         Query optimization                       §11.14, NFR-DB-002           ✓
+  32         Indexing                                 §11.14                       ✓
+  33         DB pagination                            FR-DLD-001–002               ✓
+  34         N+1 prevention                           FR-DLD-005                   ✓
+  35         Connection pooling                       NFR-DB-001                   ✓
+  36         Connection management                    NFR-DB-001                   ✓
+  37         Avoid SELECT *                           FR-DLD-005                   ✓
+  38         Data integrity                           §11.2, §11.16, NFR-INT-001   ✓
+  39         Duplicate data                           §11.14 unique keys           ✓
+  40         Backup                                   NFR-REL-002, NFR-OPS-004     ✓
+  41         Recovery                                 NFR-REL-003, §13.4           ✓
+  42         Migration                                NFR-DB-004                   ✓
+  43         DB scaling                               §11.15, NFR-SCL-003          ✓
+  44         Transactions                             FR-LEV-007, NFR-INT-001      ✓
+  45         Deadlock prevention                      NFR-DB-003                   ✓
+  46         DB monitoring                            NFR-DB-002                   ✓
+  47         Archiving                                §11.15                       ✓
+  4          Pagination, Search & Data Loading
+  48         Backend pagination                       FR-DLD-001                   ✓
+  49         Pagination validation                    FR-DLD-001, FR-VAL-004       ✓
+  50         Large datasets                           FR-DLD-002, §11.15           ✓
+  51         Search optimization                      FR-DLD-004                   ✓
+  52         Sorting                                  FR-DLD-003                   ✓
+  53         Filtering                                FR-DLD-003                   ✓
+  54         Infinite scroll                          FR-DLD-002 (cursor)          ✓
+  55         Bulk processing                          FR-DIM-001–003               ✓
+  56         Export optimization                      FR-DLD-006, FR-RPT-003       ✓
+  57         Data loading                             FR-DLD-005                   ✓
+  58         Pagination consistency                   FR-DLD-002                   ✓
+  5          Backend Development & Performance
+  59         Architecture / separation                §4.2–4.3                     ✓
+
+
+
+GM IT Solutions · Confidential                                                     Page 51 of 54
+         HRMS · Software Requirements Specification                                            v0.2 · Draft
+
+
+
+
+  #          Checklist item                           Where covered in this SRS
+  60         Code reuse                               §4.3, §13.2                            ✓
+  61         Error handling                           NFR-SEC-010                            ✓
+  62         Memory management                        NFR-OPS-001, §13.2                     ✓
+  63         CPU optimization                         NFR-OPS-001                            ✓
+  64         Background jobs                          §4, FR-NOT-002                         ✓
+  65         Queue management                         §13.2, NFR-OPS-001                     ✓
+  66         Caching                                  §5.2 Redis                             ✓
+  67         Cache invalidation                       §13.2                                  ✓
+  68         Response optimization                    FR-VAL-006, FR-DLD-005                 ✓
+  69         Request timeout                          FR-VAL-009, NFR-PERF-005               ✓
+  70         Concurrency                              FR-VAL-008, FR-LEV-007                 ✓
+  71         Scalability                              NFR-SCL-001–003                        ✓
+  72         Resource cleanup                         NFR-DB-001, §13.2                      ✓
+  73         Async processing                         §4, FR-DLD-006                         ✓
+  6          API & Third-Party Integration
+  74         API validation                           FR-VAL-001                             ✓
+  75         API versioning                           §9.2 (/api/v1)                         ✓
+  76         Webhook security                         §13.2 (HMAC for future integrations)   ✓
+  77         Third-party failure                      NFR-PERF-005, §9.4                     ✓
+  78         Retry with backoff                       NFR-PERF-005                           ✓
+  79         Idempotency                              FR-VAL-007                             ✓
+  80         API documentation                        §9.2 OpenAPI                           ✓
+  81         Per-endpoint access control              FR-RBAC-005                            ✓
+  82         Payload limits                           FR-VAL-009                             ✓
+  7          Server Scaling & Infrastructure
+  83         Load balancing                           NFR-SCL-001                            ✓
+  84         Horizontal scaling                       NFR-SCL-001                            ✓
+  85         Vertical scaling                         §13.3                                  ✓
+  86         Auto scaling                             §13.3 (later, when measured)           ✓
+  87         DB scaling                               NFR-SCL-003                            ✓
+  88         Redis management                         §5.2                                   ✓
+  89         Resource limits                          NFR-OPS-001                            ✓
+  90         High availability                        §13.3                                  ✓
+  91         Server monitoring                        NFR-OPS-001                            ✓
+  92         CDN                                      NFR-SCL-002                            ✓
+  8          Environment, Git & Configuration
+  93         .env exposure                            §13.2                                  ✓
+  94         .gitignore                               §13.2                                  ✓
+  95         Secret scanning                          §13.2                                  ✓
+  96         Git history                              §13.2                                  ✓
+
+
+
+GM IT Solutions · Confidential                                                               Page 52 of 54
+         HRMS · Software Requirements Specification                                 v0.2 · Draft
+
+
+
+
+  #          Checklist item                           Where covered in this SRS
+  97         Environment separation                   §14.3                       ✓
+  98         Production credentials                   NFR-SEC-008, §13.2          ✓
+  99         Secret management                        NFR-SEC-008                 ✓
+  100        Git access control                       §13.2                       ✓
+  101        Lock files                               §13.2                       ✓
+  102        Configuration security                   NFR-SEC-010                 ✓
+  103        Deployment security                      §13.5, §14.3                ✓
+  104        Credential rotation                      NFR-SEC-009                 ✓
+  9          Production Data Protection & Privacy
+  105        Live data exposure                       FR-PRV-005                  ✓
+  106        Production DB access                     §13.2                       ✓
+  107        Data masking                             FR-PRV-004                  ✓
+  108        Test data separation                     FR-PRV-005                  ✓
+  109        Backup encryption                        NFR-OPS-004                 ✓
+  110        Retention                                FR-PRV-006, §11.15          ✓
+  111        Data deletion                            FR-PRV-003                  ✓
+  112        Audit trail                              FR-AUD-001–006              ✓
+  113        Production debugging                     NFR-SEC-010                 ✓
+  114        AI data privacy                          FR-PRV-005, §13.4           ✓
+  10         Frontend & Application Performance
+  115        Frontend validation                      §9.1                        ✓
+  116        Lazy loading                             NFR-PERF-004                ✓
+  117        Code splitting                           NFR-PERF-004                ✓
+  118        Frontend memory leaks                    §13.2                       ✓
+  119        API call optimization                    §5.2 TanStack Query         ✓
+  120        Responsive testing                       NFR-USA-002, §13.3          ✓
+  121        Browser compatibility                    §3.4                        ✓
+  122        Page speed                               NFR-PERF-004                ✓
+  123        Image optimization                       NFR-PERF-004                ✓
+  124        Route protection                         FR-RBAC-008                 ✓
+  125        Frontend error handling                  §9.1                        ✓
+  11         Testing & Quality Assurance
+  126        Unit testing                             NFR-MNT-002, §13.3          ✓
+  127        Integration testing                      §13.3                       ✓
+  128        Load testing                             §13.3                       ✓
+  129        Stress testing                           §13.3                       ✓
+  130        Security testing                         NFR-SEC-004, §13.3          ✓
+  131        Regression testing                       §13.3                       ✓
+  132        Dependency audit                         §13.2                       ✓
+  133        Cross-browser                            §13.3                       ✓
+
+
+
+GM IT Solutions · Confidential                                                    Page 53 of 54
+         HRMS · Software Requirements Specification                                      v0.2 · Draft
+
+
+
+
+  #          Checklist item                                Where covered in this SRS
+  134        Backup restore test                          NFR-OPS-004                  ✓
+  135        Smoke testing                                §13.5                        ✓
+  12         Monitoring & Maintenance
+  136        Error monitoring                             NFR-OBS-001                  ✓
+  137        Uptime monitoring                            NFR-OPS-002                  ✓
+  138        Performance monitoring                       NFR-OBS-001, NFR-DB-002      ✓
+  139        Security monitoring                          NFR-OPS-003                  ✓
+  140        Log management                               NFR-OPS-002                  ✓
+  13         AI-Generated Code Review
+  141        AI code validation                           §13.4                        ✓
+  142        AI security review                           §13.4                        ✓
+  143        Code duplication                             §13.4                        ✓
+  144        AI dependency review                         §13.4                        ✓
+  145        Logic verification                           §13.4                        ✓
+  146        Credential exposure                          §13.4, §13.2                 ✓
+  147        Production readiness                         §13.4–13.5                   ✓
+  148        AI tool permissions                          §13.4                        ✓
+  149        Generated SQL review                         §13.4                        ✓
+  150        AI change review                             §13.4                        ✓
+
+
+                                                      — End of document —
+
+
+
+
+GM IT Solutions · Confidential                                                         Page 54 of 54
+
