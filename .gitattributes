@@ -1,0 +1,4 @@
+# Generated graph output and docs: exclude from GitHub language stats
+**/graphify-out/** linguist-generated
+hrms-backend/docs/** linguist-documentation
+docs/** linguist-documentation
