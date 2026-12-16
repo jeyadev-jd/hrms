@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { api, qs } from '../lib/api';
 import { date, today } from '../lib/format';
-import { Button, Card, ErrorText, Field, Input, Modal, PageHeader, Pager, Select, Status, Table, Textarea } from '../components/ui';
+import { Button, Input, Select, Textarea, Field, Card, Status, PageHeader, Table, Pager, Modal, ErrorText } from '../components/ui';
 import { toast } from '../components/toast';
 
 type Bal = { leaveType: { id: string; code: string; name: string }; allocated: number; used: number; pending: number; available: number };
@@ -25,7 +25,7 @@ export default function Leave() {
   return (
     <>
       <PageHeader title="Leave" actions={<Button variant="primary" onClick={() => setOpen(true)}><Plus className="size-4" />Apply</Button>} />
-      <div className="mb-5 grid gap-3 sm:grid-cols-3">
+      <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {bal.data?.items.map((b) => (
           <div key={b.leaveType.id} className="rounded-[var(--radius-card)] border border-line bg-white px-4 py-3">
             <div className="flex items-baseline justify-between">
@@ -41,7 +41,7 @@ export default function Leave() {
         ))}
       </div>
       <Card title="My requests" pad={false} action={
-        <Select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="h-7 w-36 text-[12.5px]">
+        <Select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="h-9 w-auto min-w-40 text-[13px]">
           <option value="">All</option>{['pending', 'approved', 'rejected', 'cancelled'].map((s) => <option key={s} value={s}>{s}</option>)}
         </Select>}>
         <Table head={['Type', 'Dates', 'Days', 'Reason', 'Status', '']} empty={reqs.data?.items.length === 0}>

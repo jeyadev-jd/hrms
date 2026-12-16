@@ -10,6 +10,7 @@ import { cursorQuery } from '../../lib/pagination';
 import { toDate } from '../../lib/dates';
 import { permit } from '../../middleware/core';
 import { can } from '../rbac/rbac.service';
+import { SETTINGS, SETTING_BY_KEY, getSetting, settingSchema } from '../../lib/settings';
 
 export const platformRouter = Router();
 
@@ -72,31 +73,22 @@ platformRouter.get('/audit-logs', permit('audit:read'), async (req, res) => {
 });
 
 // ---------- settings (FR-SET-001..003) ----------
-const SETTING_KEYS: Record<string, { area: 'system' | 'hr'; schema: z.ZodTypeAny }> = {
-  'company.profile': { area: 'system', schema: z.object({ name: z.string().max(200), logoUrl: z.string().url().optional(), financialYearStartMonth: z.number().int().min(1).max(12), timeZone: z.string().max(60) }).strict() },
-  'security.password': { area: 'system', schema: z.object({ minLength: z.number().int().min(10).max(64) }).strict() },
-  'employee.codePattern': { area: 'hr', schema: z.object({ prefix: z.string().regex(/^[A-Z]{1,6}$/), width: z.number().int().min(3).max(8) }).strict() },
-  'attendance.policy': { area: 'hr', schema: z.object({ presentRatio: z.number().min(0.1).max(1), halfDayRatio: z.number().min(0.1).max(1) }).strict() },
-  'attendance.overtime': { area: 'hr', schema: z.object({ rateMultiplier: z.number().min(1).max(3), hoursPerDay: z.number().min(4).max(12), daysPerMonth: z.number().int().min(20).max(31) }).strict() },
-  'attendance.compOff': { area: 'hr', schema: z.object({ claimWithinDays: z.number().int().min(1).max(365), expiryDays: z.number().int().min(7).max(365) }).strict() },
-  'payroll.lwf': { area: 'hr', schema: z.object({ rules: z.array(z.object({ state: z.string().max(60), months: z.array(z.number().int().min(1).max(12)).min(1), employee: z.number().min(0), employer: z.number().min(0) }).strict()).max(40) }).strict() },
-  'privacy.retention': { area: 'system', schema: z.object({ employeeRecordYears: z.number().int().min(1).max(20), geoDays: z.number().int().min(30).max(3650), deletedDocumentDays: z.number().int().min(1).max(365), auditYears: z.number().int().min(1).max(20) }).strict() },
-  'payroll.policy': { area: 'hr', schema: z.object({ missingAttendanceIsLop: z.boolean() }).strict() },
-  'company.gst': { area: 'system', schema: z.object({ gstin: z.string().length(15), legalName: z.string().max(200) }).strict() },
-  'leave.policy': { area: 'hr', schema: z.object({ allowBackdatedDays: z.number().int().min(0).max(90) }).strict() },
-};
-
+// CR-04/05: declarations live in lib/settings.ts; GET returns them with the effective value of each key.
 platformRouter.get('/settings', permit('settings:read'), async (_req, res) => {
-  const rows = await prisma.setting.findMany();
-  res.json({ items: rows.map((s) => ({ key: s.key, value: s.value, validFrom: s.validFrom, updatedAt: s.updatedAt })), keys: Object.keys(SETTING_KEYS) });
+  const rows = new Map((await prisma.setting.findMany()).map((s) => [s.key, s]));
+  const items = await Promise.all(SETTINGS.map(async (d) => {
+    const row = rows.get(d.key);
+    return { key: d.key, label: d.label, owner: d.owner, pack: d.pack, help: d.help, fields: d.fields, value: await getSetting(d.key), saved: row?.value ?? null, isDefault: !row, validFrom: row?.validFrom ?? null, updatedAt: row?.updatedAt ?? null };
+  }));
+  res.json({ items, keys: SETTINGS.map((d) => d.key) });
 });
 
 platformRouter.put('/settings/:key', permit('settings:update'), async (req, res) => {
-  const { key } = parse(z.object({ key: z.enum(Object.keys(SETTING_KEYS) as [string, ...string[]]) }).strict(), req.params);
-  const def = SETTING_KEYS[key];
+  const { key } = parse(z.object({ key: z.enum(SETTINGS.map((d) => d.key) as [string, ...string[]]) }).strict(), req.params);
+  const def = SETTING_BY_KEY.get(key)!;
   // HR Admin may change HR-area settings only ("P" in the matrix); system settings need roles:update (Super Admin).
-  if (def.area === 'system' && !can(req.auth!, 'roles:update', 'all')) throw forbidden('Only Super Admin can change system settings');
-  const b = parse(z.object({ value: def.schema, validFrom: ymdStr.optional() }).strict(), req.body);
+  if (def.owner === 'system' && !can(req.auth!, 'roles:update', 'all')) throw forbidden('Only Super Admin can change system settings');
+  const b = parse(z.object({ value: settingSchema(def), validFrom: ymdStr.optional() }).strict(), req.body);
   await withTx(async (tx) => {
     const before = await tx.setting.findUnique({ where: { key } });
     const data = { value: b.value as Prisma.InputJsonValue, validFrom: b.validFrom ? toDate(b.validFrom) : new Date(), updatedBy: req.auth!.userId };

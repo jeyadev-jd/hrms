@@ -4,7 +4,7 @@ import { ArrowRight, Plus, Trash2 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useCan } from '../../lib/auth';
 import { titleCase } from '../../lib/format';
-import { Badge, Button, Card, ErrorText, Field, Input, Modal, Select } from '../../components/ui';
+import { Button, Input, Select, Field, Card, Badge, Modal, ErrorText } from '../../components/ui';
 import { toast } from '../../components/toast';
 
 type Step = { level?: number; approverRule: 'manager' | 'dept_head' | 'role' | 'user'; role?: string | null; minDays?: number | null; escalateAfterH?: number | null };
@@ -44,7 +44,9 @@ export default function Flows() {
               {f?.steps.length ? f.steps.map((s, i) => (
                 <span key={i} className="flex items-center gap-1.5">{i > 0 && <ArrowRight className="size-3 text-muted" />}
                   <Badge tone="green">{s.approverRule === 'role' ? s.role : RULE[s.approverRule]}</Badge>{s.minDays ? <span className="text-muted">if ≥ {s.minDays} days</span> : null}</span>
-              )) : <span className="text-muted">Not set — HR Admin approves</span>}
+              )) : t === 'payroll'
+                ? <span className="text-muted">Processed by one Payroll Officer, finalised by another (Settings → Payroll policy)</span> /* table 4.2a */
+                : <span className="text-muted">Not set — HR Admin approves</span>}
               {f && !f.isActive && <Badge tone="red">off</Badge>}
             </div>
             <Button size="sm" onClick={() => setEdit(f ? { ...f, steps: f.steps.map((s) => ({ ...s })) } : { requestType: t, isActive: true, steps: [{ approverRule: 'manager', escalateAfterH: 48 }] })}>Edit</Button>

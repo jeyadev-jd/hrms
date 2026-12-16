@@ -4,7 +4,7 @@ import { Plus } from 'lucide-react';
 import { api, qs } from '../lib/api';
 import { useCan } from '../lib/auth';
 import { date, titleCase } from '../lib/format';
-import { Badge, Button, Card, ErrorText, Field, Input, Modal, PageHeader, Pager, Status, Table, Textarea, cx } from '../components/ui';
+import { cx, Button, Input, Select, Textarea, Field, Card, Badge, Status, PageHeader, Table, Pager, Modal, ErrorText } from '../components/ui';
 import { toast } from '../components/toast';
 
 /* ---------------- Anomalies ---------------- */
@@ -108,11 +108,11 @@ export function Audit() {
 }
 
 /* ---------------- Org setup ---------------- */
-type Row = { id: string; code?: string; name: string; state?: string | null; grade?: string | null; isActive: boolean; head?: { name: string } | null };
+type Row = { id: string; code?: string; name: string; state?: string | null; zone?: string | null; legalEntity?: { code: string } | null; grade?: string | null; isActive: boolean; head?: { name: string } | null };
 const KINDS = {
   departments: { label: 'Departments', cols: ['Code', 'Name', 'Head'], fields: ['code', 'name'] },
   designations: { label: 'Designations', cols: ['Code', 'Name', 'Grade'], fields: ['code', 'name', 'grade'] },
-  locations: { label: 'Locations', cols: ['Name', 'State', 'Status'], fields: ['name', 'state', 'address'] },
+  locations: { label: 'Locations', cols: ['Name', 'State / emirate', 'Zone', 'Entity', 'Status'], fields: ['name', 'state', 'zone', 'address'] },
 } as const;
 type Kind = keyof typeof KINDS;
 
@@ -126,6 +126,7 @@ export function OrgSetup() {
   const [busy, setBusy] = useState(false);
   const { data } = useQuery({ queryKey: [kind], queryFn: () => api<{ items: Row[] }>(`/${kind}`) });
   const k = KINDS[kind];
+  const ents = useQuery({ queryKey: ['legal-entities'], enabled: open && kind === 'locations', queryFn: () => api<{ items: { id: string; code: string; name: string }[] }>('/legal-entities') });
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null);
     try { await api(`/${kind}`, { method: 'POST', body: Object.fromEntries(Object.entries(f).filter(([, v]) => v)) }); toast.ok('Added'); qc.invalidateQueries({ queryKey: [kind] }); setOpen(false); setF({}); }
@@ -141,7 +142,7 @@ export function OrgSetup() {
         <Table head={[...k.cols]} empty={data?.items.length === 0}>
           {data?.items.map((r) => (
             <tr key={r.id}>
-              {kind === 'locations' ? <><td className="font-semibold">{r.name}</td><td>{r.state ?? '—'}</td><td><Status value={r.isActive ? 'active' : 'inactive'} /></td></>
+              {kind === 'locations' ? <><td className="font-semibold">{r.name}</td><td>{r.state ?? '—'}</td><td>{r.zone ?? '—'}</td><td>{r.legalEntity?.code ?? '—'}</td><td><Status value={r.isActive ? 'active' : 'inactive'} /></td></>
                 : <><td className="font-mono text-[12.5px]">{r.code}</td><td className="font-semibold">{r.name}</td><td className="text-muted">{kind === 'departments' ? r.head?.name ?? '—' : r.grade ?? '—'}</td></>}
             </tr>
           ))}
@@ -149,7 +150,8 @@ export function OrgSetup() {
       </Card>
       <Modal open={open} onClose={() => setOpen(false)} title={`Add ${k.label.toLowerCase().slice(0, -1)}`}>
         <form onSubmit={save} className="space-y-3">
-          {k.fields.map((x) => <Field key={x} label={titleCase(x)}><Input required={x === 'name' || x === 'code'} value={f[x] ?? ''} onChange={(e) => setF({ ...f, [x]: e.target.value })} /></Field>)}
+          {k.fields.map((x) => <Field key={x} label={x === 'state' ? 'State / emirate' : x === 'zone' ? 'Free zone' : titleCase(x)} hint={x === 'zone' ? 'e.g. DIFC; empty for mainland' : undefined}><Input required={x === 'name' || x === 'code'} value={f[x] ?? ''} onChange={(e) => setF({ ...f, [x]: e.target.value })} /></Field>)}
+          {kind === 'locations' && <Field label="Legal entity"><Select value={f.legalEntityId ?? ''} onChange={(e) => setF({ ...f, legalEntityId: e.target.value })}><option value="">Default</option>{ents.data?.items.map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}</Select></Field>}
           <ErrorText error={err} />
           <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button><Button variant="primary" loading={busy}>Save</Button></div>
         </form>

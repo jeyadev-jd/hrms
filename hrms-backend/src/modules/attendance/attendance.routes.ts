@@ -103,7 +103,7 @@ attendanceRouter.post('/attendance/regularisations', permit('attendance:create')
   const r = await withTx(async (tx) => {
     const emp = await tx.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { locationId: true, location: { select: { timeZone: true } } } });
     const day = await tx.attendanceDay.findUnique({ where: { employeeId_date: { employeeId, date: toDate(b.date) } } });
-    if (day?.isLocked || (await svc.periodLocked(tx, b.date))) throw unprocessable('Attendance for this date is locked', 'LOCKED');
+    if (day?.isLocked || (await svc.periodLocked(tx, b.date, employeeId))) throw unprocessable('Attendance for this date is locked', 'LOCKED');
     const tz = emp.location?.timeZone ?? 'Asia/Kolkata';
     const row = await tx.attendanceRegularisation.create({
       data: { employeeId, date: toDate(b.date), reason: b.reason, requestedIn: b.inTime ? zonedInstant(b.date, b.inTime, tz) : null, requestedOut: b.outTime ? zonedInstant(b.date, b.outTime, tz) : null },

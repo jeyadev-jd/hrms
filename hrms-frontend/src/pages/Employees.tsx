@@ -6,7 +6,7 @@ import { api, qs } from '../lib/api';
 import { useAuth, useCan } from '../lib/auth';
 import { useOrg } from '../lib/org';
 import { date, inr, titleCase, today } from '../lib/format';
-import { Button, Card, ErrorText, Field, Input, Modal, PageHeader, Pager, Select, Spinner, Status, Table, cx } from '../components/ui';
+import { cx, Button, Input, Select, Field, Card, Status, Skeleton, PageLoader, Empty, PageHeader, Table, Pager, Modal, ErrorText } from '../components/ui';
 import { Avatar } from '../layout/Shell';
 import { toast } from '../components/toast';
 import Payslips from './Payslips';
@@ -38,10 +38,10 @@ export default function Employees() {
     <>
       <PageHeader title="Employees" sub={data ? `${data.total} ${status || 'total'}` : undefined} actions={can('employees:create', 'all') && <Button variant="primary" onClick={() => setOpen(true)}><Plus className="size-4" />Add</Button>} />
       <Card pad={false}>
-        <div className="flex flex-wrap gap-2 border-b border-line p-3">
+        <div className="flex flex-wrap items-center gap-2.5 border-b border-line px-5 py-3.5">
           <div className="relative min-w-52 flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, code or email" className="pl-8" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, code or email" className="w-full pl-9" />
           </div>
           <Select value={dept} onChange={(e) => { setDept(e.target.value); setPage(1); }} className="w-44"><option value="">All departments</option>{org.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select>
           <Select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="w-36"><option value="">Any status</option>{['active', 'on_notice', 'inactive', 'terminated'].map((s) => <option key={s} value={s}>{titleCase(s)}</option>)}</Select>
@@ -70,7 +70,7 @@ function NewEmployee({ open, onClose }: { open: boolean; onClose: () => void }) 
   const org = useOrg(open);
   const qc = useQueryClient();
   const nav = useNavigate();
-  const blank = { firstName: '', lastName: '', workEmail: '', phone: '', joiningDate: today(), employmentType: 'full_time', departmentId: '', designationId: '', locationId: '', panNumber: '' };
+  const blank = { firstName: '', lastName: '', workEmail: '', phone: '', joiningDate: today(), employmentType: 'full_time', departmentId: '', designationId: '', locationId: '', panNumber: '', nationality: '' };
   const [f, setF] = useState(blank);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
@@ -96,7 +96,8 @@ function NewEmployee({ open, onClose }: { open: boolean; onClose: () => void }) 
         <Field label="Department"><Select value={f.departmentId} onChange={set('departmentId')}><option value="">—</option>{org.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select></Field>
         <Field label="Designation"><Select value={f.designationId} onChange={set('designationId')}><option value="">—</option>{org.designations.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select></Field>
         <Field label="Location"><Select value={f.locationId} onChange={set('locationId')}><option value="">—</option>{org.locations.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select></Field>
-        <Field label="PAN"><Input value={f.panNumber} onChange={set('panNumber')} maxLength={10} className="font-mono uppercase" /></Field>
+        <Field label="PAN" hint="India only"><Input value={f.panNumber} onChange={set('panNumber')} maxLength={10} className="font-mono uppercase" /></Field>
+        <Field label="Nationality" hint="Country code, e.g. IN, AE"><Input value={f.nationality} onChange={(e) => setF({ ...f, nationality: e.target.value.toUpperCase() })} maxLength={2} className="font-mono uppercase" /></Field>
         <div className="col-span-2"><ErrorText error={err} /></div>
         <div className="col-span-2 flex justify-end gap-2"><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy}>Create</Button></div>
       </form>
@@ -118,7 +119,7 @@ export function EmployeeDetail({ self }: { self?: boolean }) {
   const hist = useQuery({ queryKey: ['history', id], enabled: !!id && tab === 'history', queryFn: () => api<{ items: { field: string; oldValue: unknown; newValue: unknown; effectiveFrom: string }[] }>(`/employees/${id}/history`) });
 
   if (!id) return <Card>No employee record linked to this login.</Card>;
-  if (!e) return <Spinner />;
+  if (!e) return <PageLoader />;
   const tabs = [['overview', 'Overview'], ...(can('salary_structures:read') ? [['salary', 'Salary']] : []), ...(can('payslips:read') && (self || can('payslips:read', 'all')) ? [['payslips', 'Payslips']] : []), ...(can('documents:read') ? [['documents', 'Documents']] : []), ['history', 'History']];
   const kv = (rows: [string, React.ReactNode][]) => (
     <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">{rows.map(([k, v]) => <div key={k}><dt className="text-[12px] text-muted">{k}</dt><dd className="font-medium">{v || '—'}</dd></div>)}</dl>
@@ -156,7 +157,7 @@ export function EmployeeDetail({ self }: { self?: boolean }) {
           </div>
           <div className="mt-2 flex justify-end gap-2 font-semibold">Monthly gross <span className="num">{inr(s.monthlyGross)}</span></div>
         </Card>
-      )) : <Card>{salary.isLoading ? <Spinner /> : 'No salary structure.'}</Card>)}
+      )) : <Card>{salary.isLoading ? <div className="space-y-3"><Skeleton className="w-48" /><Skeleton /><Skeleton className="w-2/3" /></div> : <Empty text="No salary structure." />}</Card>)}
       {tab === 'payslips' && <Payslips employeeId={self ? undefined : id} />}
       {tab === 'documents' && <DocumentsTab employeeId={id} />}
       {tab === 'history' && (

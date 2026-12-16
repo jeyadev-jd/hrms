@@ -1,9 +1,9 @@
 import { NavLink, Navigate, Outlet } from 'react-router';
 import { useCan } from '../../lib/auth';
-import { PageHeader, cx } from '../../components/ui';
+import { cx, PageHeader } from '../../components/ui';
 
 const TABS: [string, string, string][] = [
-  ['leave-types', 'Leave types', 'leave_policies:read'], ['shifts', 'Shifts & holidays', 'shifts:read'], ['approval-flows', 'Approval flows', 'approval_flows:read'],
+  ['entities', 'Entities', 'org:update'], ['leave-types', 'Leave types', 'leave_policies:read'], ['shifts', 'Shifts & holidays', 'shifts:read'], ['approval-flows', 'Approval flows', 'approval_flows:read'],
   ['statutory', 'Statutory', 'payroll_config:read'], ['roles', 'Roles & users', 'roles:read'], ['settings', 'Settings', 'settings:read'],
 ];
 

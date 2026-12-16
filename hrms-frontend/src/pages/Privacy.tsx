@@ -4,7 +4,7 @@ import { Download } from 'lucide-react';
 import { api, download } from '../lib/api';
 import { useCan } from '../lib/auth';
 import { date, titleCase } from '../lib/format';
-import { Button, Card, Empty, ErrorText, Field, Modal, PageHeader, Status, Table, Textarea, cx } from '../components/ui';
+import { cx, Button, Textarea, Field, Card, Status, Empty, PageHeader, Table, Modal, ErrorText } from '../components/ui';
 import { toast } from '../components/toast';
 
 const LABEL: Record<string, string> = { geo_location: 'Location at check-in', birthday_display: 'Show my birthday to colleagues', photo: 'Profile photo', marketing: 'Company newsletters' };

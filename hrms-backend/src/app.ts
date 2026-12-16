@@ -12,6 +12,7 @@ import { AppError } from './lib/errors';
 import { authRouter } from './modules/auth/auth.routes';
 import { rbacRouter } from './modules/rbac/rbac.routes';
 import { orgRouter } from './modules/org/org.routes';
+import { entitiesRouter } from './modules/org/entities.routes';
 import { employeesRouter } from './modules/employees/employees.routes';
 import { profileChangeRouter } from './modules/employees/profile-change.routes';
 import { attendanceRouter } from './modules/attendance/attendance.routes';
@@ -23,6 +24,7 @@ import { dashboardRouter } from './modules/dashboard/dashboard.routes';
 import { payrollRouter } from './modules/payroll/payroll.routes';
 import { payrollFilesRouter } from './modules/payroll/payroll-files.routes';
 import { reimbursementRouter } from './modules/payroll/reimbursement.routes';
+import { declarationRouter } from './modules/payroll/declaration.routes';
 import { documentsRouter, fileRouter } from './modules/documents/documents.routes';
 import { commsRouter } from './modules/comms/comms.routes';
 import { workforceRouter } from './modules/workforce/workforce.routes';
@@ -55,7 +57,7 @@ export function createApp() {
   api.use('/auth', authRouter);
   api.use(fileRouter); // signed, short-lived download links carry their own authorisation
   api.use(authenticate); // everything below needs a session
-  for (const r of [platformRouter, dashboardRouter, rbacRouter, orgRouter, employeesRouter, profileChangeRouter, attendanceRouter, leaveRouter, approvalsRouter, anomalyRouter, payrollRouter, payrollFilesRouter, reimbursementRouter, documentsRouter, commsRouter, workforceRouter, reportsRouter, importsRouter, privacyRouter]) api.use(r);
+  for (const r of [platformRouter, dashboardRouter, rbacRouter, orgRouter, entitiesRouter, employeesRouter, profileChangeRouter, attendanceRouter, leaveRouter, approvalsRouter, anomalyRouter, payrollRouter, payrollFilesRouter, reimbursementRouter, declarationRouter, documentsRouter, commsRouter, workforceRouter, reportsRouter, importsRouter, privacyRouter]) api.use(r);
   app.use('/api/v1', api);
 
   app.use((_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'Route not found')));

@@ -7,8 +7,16 @@ import { audit, diff } from '../../lib/audit';
 import { notFound, badRequest } from '../../lib/errors';
 import { toDate, ymd } from '../../lib/dates';
 import { permit } from '../../middleware/core';
+import { defaultEntity } from './entities';
 
 export const orgRouter = Router();
+
+async function entityIdFor(tx: Tx, publicId: string | null | undefined) {
+  if (publicId === undefined || publicId === null) return publicId;
+  const e = await tx.legalEntity.findUnique({ where: { publicId }, select: { id: true } });
+  if (!e) throw notFound('Legal entity');
+  return e.id;
+}
 
 async function idOf(tx: Tx, model: 'department' | 'employee' | 'location' | 'shift', publicId: string | null | undefined) {
   if (publicId === undefined) return undefined;
@@ -97,27 +105,27 @@ orgRouter.patch('/designations/:id', permit('org:update'), async (req, res) => {
 });
 
 // ---------- locations (FR-ORG-003) ----------
-type Loc = { publicId: string; name: string; address: string | null; state: string | null; timeZone: string; geoLat: unknown; geoLng: unknown; geoRadiusM: number | null; geoBlock: boolean; isActive: boolean };
+type Loc = { publicId: string; name: string; address: string | null; state: string | null; zone?: string | null; legalEntity?: { publicId: string; code: string } | null; timeZone: string; geoLat: unknown; geoLng: unknown; geoRadiusM: number | null; geoBlock: boolean; isActive: boolean };
 const locDto = (l: Loc) => ({
-  id: l.publicId, name: l.name, address: l.address, state: l.state, timeZone: l.timeZone,
+  id: l.publicId, name: l.name, address: l.address, state: l.state, zone: l.zone ?? null, legalEntity: l.legalEntity ? { id: l.legalEntity.publicId, code: l.legalEntity.code } : null, timeZone: l.timeZone,
   geoFence: l.geoLat != null ? { lat: Number(l.geoLat), lng: Number(l.geoLng), radiusM: l.geoRadiusM, block: l.geoBlock } : null,
   isActive: l.isActive,
 });
 const tz = z.string().max(60).refine((t) => { try { new Intl.DateTimeFormat('en', { timeZone: t }); return true; } catch { return false; } }, 'unknown time zone');
 const locBody = z.object({
-  name: reqStr(120), address: optStr(500), state: optStr(60), timeZone: tz.default('Asia/Kolkata'),
+  name: reqStr(120), address: optStr(500), state: optStr(60), zone: optStr(40), legalEntityId: z.string().uuid().nullable().optional(), timeZone: tz.default('Asia/Kolkata'),
   geoFence: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), radiusM: z.number().int().min(10).max(50_000), block: z.boolean().default(false) }).strict().nullable().optional(),
 }).strict();
 const geoData = (g: z.infer<typeof locBody>['geoFence']) =>
   g === undefined ? {} : g === null ? { geoLat: null, geoLng: null, geoRadiusM: null, geoBlock: false } : { geoLat: g.lat, geoLng: g.lng, geoRadiusM: g.radiusM, geoBlock: g.block };
 
 orgRouter.get('/locations', permit('org:read'), async (_req, res) => {
-  res.json({ items: (await prisma.location.findMany({ orderBy: { name: 'asc' }, take: 1000 })).map(locDto) });
+  res.json({ items: (await prisma.location.findMany({ orderBy: { name: 'asc' }, take: 1000, include: { legalEntity: { select: { publicId: true, code: true } } } })).map(locDto) });
 });
 orgRouter.post('/locations', permit('org:create'), async (req, res) => {
-  const { geoFence, ...b } = parse(locBody, req.body);
+  const { geoFence, legalEntityId, ...b } = parse(locBody, req.body);
   const l = await withTx(async (tx) => {
-    const row = await tx.location.create({ data: { ...b, ...geoData(geoFence) } });
+    const row = await tx.location.create({ data: { ...b, ...geoData(geoFence), legalEntityId: (await entityIdFor(tx, legalEntityId)) ?? (await defaultEntity(tx)).id }, include: { legalEntity: { select: { publicId: true, code: true } } } });
     await audit(tx, req.auth!, meta(req), { action: 'create', module: 'org.location', entityId: row.publicId, newValue: { ...b, geoFence } });
     return row;
   });
@@ -125,12 +133,13 @@ orgRouter.post('/locations', permit('org:create'), async (req, res) => {
 });
 orgRouter.patch('/locations/:id', permit('org:update'), async (req, res) => {
   const { id } = parse(idParam, req.params);
-  const { geoFence, ...b } = parse(locBody.partial().extend({ isActive: z.boolean().optional() }).strict(), req.body);
+  const { geoFence, legalEntityId, ...b } = parse(locBody.partial().extend({ isActive: z.boolean().optional() }).strict(), req.body);
   const l = await withTx(async (tx) => {
     const before = await tx.location.findUnique({ where: { publicId: id } });
     if (!before) throw notFound('Location');
-    const data = { ...b, ...geoData(geoFence) };
-    const row = await tx.location.update({ where: { id: before.id }, data });
+    const entityId = await entityIdFor(tx, legalEntityId);
+    const data = { ...b, ...geoData(geoFence), ...(entityId !== undefined ? { legalEntityId: entityId } : {}) };
+    const row = await tx.location.update({ where: { id: before.id }, data, include: { legalEntity: { select: { publicId: true, code: true } } } });
     await audit(tx, req.auth!, meta(req), { action: 'update', module: 'org.location', entityId: id, ...diff(before, data) });
     return row;
   });

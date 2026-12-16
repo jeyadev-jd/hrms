@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { packCodeFor, regularRunFor } from '../org/entities';
+import { getPack } from '../../packs/registry';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
 import { prisma, withTx } from '../../lib/prisma';
@@ -12,7 +14,7 @@ import { permit } from '../../middleware/core';
 import { idempotent } from '../../middleware/idempotency';
 import { assertEmployeeInScope, can, employeeScopeWhere } from '../rbac/rbac.service';
 import { calculate } from './engine';
-import { DEFAULT_RATES, ratesFor } from './statutory';
+import { DEFAULT_RATES, ptOverlap, ratesFor } from './statutory';
 import { BUILT_IN_REGIMES, financialYearOf, pickRegime, slabError } from './tds';
 import * as svc from './payroll.service';
 
@@ -76,6 +78,8 @@ payrollRouter.put('/payroll/statutory/rates', permit('payroll_config:update'), a
 payrollRouter.put('/payroll/statutory/pt/:state', permit('payroll_config:update'), async (req, res) => {
   const { state } = parse(z.object({ state: reqStr(60) }).strict(), req.params);
   const slabs = parse(z.array(z.object({ minSalary: money, maxSalary: money.nullable(), amount: money, month: z.number().int().min(1).max(12).nullable().default(null), gender: optStr(20) }).strict()).max(50), req.body);
+  const overlap = ptOverlap(slabs.map((x) => ({ ...x, state }))); // D31
+  if (overlap) throw badRequest(overlap);
   await withTx(async (tx) => {
     const before = await tx.ptSlab.findMany({ where: { state } });
     await tx.ptSlab.deleteMany({ where: { state } });
@@ -195,7 +199,7 @@ payrollRouter.post('/payroll/adjustments', permit('payroll_runs:create'), idempo
   const a = await withTx(async (tx) => {
     const e = await tx.employee.findUnique({ where: { publicId: b.employeeId }, select: { id: true } });
     if (!e) throw notFound('Employee');
-    const run = await tx.payrollRun.findUnique({ where: { period: toDate(b.period) } });
+    const run = await regularRunFor(tx, e.id, toDate(b.period));
     if (run && ['finalised', 'paid'].includes(run.status)) throw conflict('That month is finalised; add the correction to the next month');
     const row = await tx.payrollAdjustment.create({ data: { employeeId: e.id, period: toDate(b.period), code: b.code.toUpperCase(), label: b.label, kind: b.kind, amount: b.amount, isTaxable: b.isTaxable, reason: b.reason, createdBy: req.auth!.userId } });
     await audit(tx, req.auth!, meta(req), { action: 'create', module: 'payroll.adjustment', entityId: row.publicId, newValue: b });
@@ -205,22 +209,30 @@ payrollRouter.post('/payroll/adjustments', permit('payroll_runs:create'), idempo
 });
 
 // ---------- runs (FR-PAY-004..007) ----------
-const runDto = (r: Prisma.PayrollRunGetPayload<object>) => ({ id: r.publicId, period: ymd(r.period).slice(0, 7), status: r.status, totals: r.totals, processedAt: r.processedAt, finalisedAt: r.finalisedAt, paidAt: r.paidAt, paymentRef: r.paymentRef });
+const runDto = (r: Prisma.PayrollRunGetPayload<object> & { legalEntity?: { publicId: string; code: string; name: string; packCode: string } | null }) => ({
+  id: r.publicId, currency: r.currency, entity: r.legalEntity ? { id: r.legalEntity.publicId, code: r.legalEntity.code, name: r.legalEntity.name, pack: r.legalEntity.packCode } : null, period: ymd(r.period).slice(0, 7), kind: r.kind, reason: r.reason, dueDate: r.dueDate ? ymd(r.dueDate) : null, employeeCount: r.employeeIds.length || null,
+  status: r.status, totals: r.totals, processedAt: r.processedAt, finalisedAt: r.finalisedAt, paidAt: r.paidAt, paymentRef: r.paymentRef,
+});
 
 payrollRouter.get('/payroll-runs', permit('payroll_runs:read'), async (req, res) => {
   const q = parse(z.object({ ...pageQuery }).strict(), req.query);
-  const [rows, total] = await Promise.all([prisma.payrollRun.findMany({ orderBy: { period: 'desc' }, ...pageArgs(q) }), prisma.payrollRun.count()]);
+  const [rows, total] = await Promise.all([prisma.payrollRun.findMany({ orderBy: { period: 'desc' }, include: { legalEntity: { select: { publicId: true, code: true, name: true, packCode: true } } }, ...pageArgs(q) }), prisma.payrollRun.count()]);
   res.json(pageResult(rows.map(runDto), total, q));
 });
 payrollRouter.post('/payroll-runs', permit('payroll_runs:create'), idempotent, async (req, res) => {
-  const b = parse(z.object({ period: periodStr }).strict(), req.body);
-  res.status(201).json(runDto(await svc.createRun(req.auth!, meta(req), b.period)));
+  const b = parse(z.object({ period: periodStr, legalEntityId: z.string().uuid().optional() }).strict(), req.body);
+  res.status(201).json(runDto(await svc.createRun(req.auth!, meta(req), b.period, b.legalEntityId)));
+});
+// CR-06: off-cycle final settlement / correction run for named employees.
+payrollRouter.post('/payroll-runs/off-cycle', permit('payroll_runs:create'), idempotent, async (req, res) => {
+  const b = parse(z.object({ employeeIds: z.array(z.string().uuid()).min(1).max(50), reason: z.enum(['final_settlement', 'correction']) }).strict(), req.body);
+  res.status(201).json(runDto(await svc.createOffCycleRun(req.auth!, meta(req), [...new Set(b.employeeIds)], b.reason)));
 });
 payrollRouter.get('/payroll-runs/:id', permit('payroll_runs:read'), async (req, res) => {
   const { id } = parse(idParam, req.params);
-  const r = await prisma.payrollRun.findUnique({ where: { publicId: id } });
+  const r = await prisma.payrollRun.findUnique({ where: { publicId: id }, include: { legalEntity: { select: { publicId: true, code: true, name: true, packCode: true, packFrom: true, packHistory: true } } } });
   if (!r) throw notFound('Payroll run');
-  res.json(runDto(r));
+  res.json({ ...runDto(r), files: r.legalEntity ? getPack(packCodeFor(r.legalEntity, r.period)).files.map((f) => ({ code: f.code, label: f.label })) : [] });
 });
 payrollRouter.put('/payroll-runs/:id/lop', permit('payroll_runs:update'), async (req, res) => {
   const { id } = parse(idParam, req.params);
@@ -244,7 +256,8 @@ payrollRouter.post('/payroll-runs/:id/process', permit('payroll_runs:update'), a
 });
 payrollRouter.post('/payroll-runs/:id/finalise', permit('payroll_runs:approve'), async (req, res) => {
   const { id } = parse(idParam, req.params);
-  await svc.finaliseRun(req.auth!, meta(req), id);
+  const b = parse(z.object({ selfReason: optStr(500) }).strict(), req.body ?? {});
+  await svc.finaliseRun(req.auth!, meta(req), id, b.selfReason ?? undefined);
   res.status(204).end();
 });
 payrollRouter.post('/payroll-runs/:id/mark-paid', permit('payroll_runs:approve'), async (req, res) => {
@@ -259,7 +272,7 @@ type PS = Prisma.PayslipGetPayload<{ include: { run: true; lines: true; employee
 export const payslipDto = (p: PS, withLines = true) => ({
   id: p.publicId, period: ymd(p.run.period).slice(0, 7), runStatus: p.run.status, employeeId: p.employee.publicId,
   employee: (p.snapshot as { employee: Record<string, unknown> }).employee ? { ...(p.snapshot as { employee: Record<string, unknown> }).employee, bank: undefined } : null,
-  days: (p.snapshot as { days: unknown }).days, gross: Number(p.gross), deductions: Number(p.deductions), net: Number(p.net), employerCost: Number(p.employerCost),
+  days: (p.snapshot as { days: unknown }).days, gross: Number(p.gross), deductions: Number(p.deductions), net: Number(p.net), employerCost: Number(p.employerCost), currency: p.currency,
   ...(withLines ? { lines: p.lines.sort((a, b) => a.sortOrder - b.sortOrder).map((l) => ({ code: l.componentCode, name: l.componentName, kind: l.kind, amount: Number(l.amount) })) } : {}),
 });
 const psInclude = { run: true, lines: true, employee: { select: { publicId: true } } } as const;

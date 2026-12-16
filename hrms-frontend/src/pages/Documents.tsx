@@ -4,7 +4,7 @@ import { Download, FilePlus2, FileText, Trash2, Upload } from 'lucide-react';
 import { api, openSigned, uploadFile } from '../lib/api';
 import { useCan } from '../lib/auth';
 import { date, titleCase } from '../lib/format';
-import { Badge, Button, Card, ErrorText, Field, Input, Modal, Select, Spinner, Table, Textarea } from '../components/ui';
+import { Button, Input, Select, Textarea, Field, Card, Badge, Skeleton, Table, Modal, ErrorText } from '../components/ui';
 import { toast } from '../components/toast';
 
 const KINDS = ['id_proof', 'address_proof', 'pan', 'aadhaar', 'offer_letter', 'appointment_letter', 'experience_letter', 'relieving_letter', 'confirmation_letter', 'education', 'other'];
@@ -28,7 +28,7 @@ export function DocumentsTab({ employeeId }: { employeeId: string }) {
       {can('letters:create', 'all') && <Button size="sm" onClick={() => setLetter(true)}><FilePlus2 className="size-3.5" />Letter</Button>}
       {can('documents:create') && <Button size="sm" variant="primary" onClick={() => setUp(true)}><Upload className="size-3.5" />Upload</Button>}
     </div>}>
-      {isLoading ? <div className="p-4"><Spinner /></div> : (
+      {isLoading ? <div className="space-y-4 p-5">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-4" />)}</div> : (
         <Table head={['Type', 'File', 'Expiry', 'Added', '']} empty={data?.items.length === 0}>
           {data?.items.map((d) => (
             <tr key={d.id}>
@@ -54,6 +54,9 @@ function UploadModal({ open, onClose, employeeId, onDone }: { open: boolean; onC
   const ref = useRef<HTMLInputElement>(null);
   const [type, setType] = useState('id_proof');
   const [expiry, setExpiry] = useState('');
+  // FR-DOC-008: allowed types come from the employee's jurisdiction pack.
+  const types = useQuery({ queryKey: ['doc-types', employeeId], enabled: open, queryFn: () => api<{ items: { code: string; label: string; expiryRequired: boolean; pack: string | null }[] }>(`/employees/${employeeId}/document-types`) });
+  const kind = types.data?.items.find((k) => k.code === type);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const submit = async (e: React.FormEvent) => {
@@ -71,9 +74,12 @@ function UploadModal({ open, onClose, employeeId, onDone }: { open: boolean; onC
   return (
     <Modal open={open} onClose={onClose} title="Upload document">
       <form onSubmit={submit} className="space-y-3">
-        <Field label="Type"><Select value={type} onChange={(e) => setType(e.target.value)}>{KINDS.map((k) => <option key={k} value={k}>{titleCase(k)}</option>)}</Select></Field>
+        <Field label="Type"><Select value={type} onChange={(e) => setType(e.target.value)}>
+          {types.data && <optgroup label="Country">{types.data.items.filter((k) => k.pack).map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}</optgroup>}
+          <optgroup label="General">{(types.data?.items.filter((k) => !k.pack) ?? KINDS.map((k) => ({ code: k, label: titleCase(k) }))).map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}</optgroup>
+        </Select></Field>
         <Field label="File" hint="PDF, JPG, PNG or DOCX. Max 10 MB."><input ref={ref} type="file" accept=".pdf,.jpg,.jpeg,.png,.docx" className="block w-full text-[13px] file:mr-3 file:rounded-md file:border file:border-line file:bg-white file:px-3 file:py-1.5 file:font-semibold" /></Field>
-        <Field label="Expiry date (optional)"><Input type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></Field>
+        <Field label={kind?.expiryRequired ? 'Expiry date' : 'Expiry date (optional)'}><Input type="date" required={!!kind?.expiryRequired} value={expiry} onChange={(e) => setExpiry(e.target.value)} /></Field>
         <ErrorText error={err} />
         <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy}>Upload</Button></div>
       </form>

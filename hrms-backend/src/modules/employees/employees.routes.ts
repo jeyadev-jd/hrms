@@ -25,6 +25,8 @@ const empBody = z.object({
   employmentType: z.enum(['full_time', 'part_time', 'contract', 'intern']).optional(),
   departmentId: z.string().uuid().nullable().optional(), designationId: z.string().uuid().nullable().optional(),
   locationId: z.string().uuid().nullable().optional(), managerId: z.string().uuid().nullable().optional(),
+  statutoryIds: z.record(z.string().regex(/^[a-zA-Z0-9_]{1,40}$/), z.string().max(60)).optional(),
+  legalEntityId: z.string().uuid().nullable().optional(), nationality: z.string().regex(/^[A-Z]{2}$/, 'ISO country code').nullable().optional(),
   shiftId: z.string().uuid().optional(), panNumber: pan.optional(), aadhaarNumber: aadhaar.optional(),
   employeeCode: z.string().trim().regex(/^[A-Z0-9-]{2,30}$/i).optional(),
   uan: z.string().regex(/^\d{12}$/, 'UAN is 12 digits').optional(), esiNumber: z.string().regex(/^\d{10,17}$/, 'invalid ESI IP number').optional(),

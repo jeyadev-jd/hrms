@@ -4267,6 +4267,15 @@
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
+   "source": "srs_fr_rpt_003",
+   "target": "lib_csv",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/lib/csv.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
    "source": "srs_fr_not_002",
    "target": "lib_jobs",
    "weight": 1.0,
@@ -4879,6 +4888,15 @@
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
+   "source": "srs_fr_auth_005",
+   "target": "rbac_catalog",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/rbac/catalog.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
    "source": "srs_fr_ano_004",
    "target": "anomaly_anomaly_routes",
    "weight": 1.0,
@@ -5257,11 +5275,11 @@
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_pay_003",
-   "target": "payroll_statutory",
+   "source": "srs_fr_pay_011",
+   "target": "payroll_declaration_routes",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/payroll/statutory.ts"
+   "source_file": "src/modules/payroll/declaration.routes.ts"
   },
   {
    "relation": "implemented_by",
@@ -5500,6 +5518,24 @@
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_010",
+   "target": "in_files",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/packs/in/files.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_003",
+   "target": "in_statutory",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/packs/in/statutory.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
    "source": "srs_fr_prv_005",
    "target": "prisma_seed",
    "weight": 1.0,
@@ -5550,6 +5586,24 @@
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "tests/auth.test.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_att_010",
+   "target": "tests_entities_v2_test",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "tests/entities-v2.test.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_auth_004",
+   "target": "tests_review_v03_test",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "tests/review-v03.test.ts"
   },
   {
    "relation": "implemented_by",

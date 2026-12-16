@@ -1,7 +1,14 @@
-import { Router, type Response } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import PDFDocument from 'pdfkit';
-import { prisma } from '../../lib/prisma';
+import { prisma, withTx } from '../../lib/prisma';
+import { defaultEntity, packCodeFor } from '../org/entities';
+import { getPack } from '../../packs/registry';
+import { csv } from '../../lib/csv';
+import { join } from 'node:path';
+
+const ARABIC_FONT = join(__dirname, '../../../assets/fonts/NotoSansArabic-Regular.ttf');
+const ARABIC_FONT_BOLD = join(__dirname, '../../../assets/fonts/NotoSansArabic-Bold.ttf');
 import { parse, idParam } from '../../lib/validate';
 import { meta } from '../../lib/context';
 import { audit } from '../../lib/audit';
@@ -11,7 +18,7 @@ import { ymd } from '../../lib/dates';
 import { permit } from '../../middleware/core';
 import { assertEmployeeInScope, can } from '../rbac/rbac.service';
 import { amountInWords, inr } from '../gst/gst';
-import { pickRegime, taxBreakdown } from './tds';
+import { pickRegime, taxBreakdown, taxForms } from './tds';
 import { taxRegimes } from './payroll.service';
 
 export const payrollFilesRouter = Router();
@@ -22,13 +29,6 @@ type Snap = {
   statutory: { pfWage: number; epfWage: number; epsWage: number; edliWage: number; epfEmployee: number; epfEmployer: number; eps: number; esiWage: number; esiEmployee: number; esiEmployer: number; pt: number; tds: number; taxableThisMonth: number; ncpDays: number };
 };
 
-// CSV with spreadsheet formula-injection protection.
-const cell = (v: unknown) => {
-  let s = v == null ? '' : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
-const csv = (rows: unknown[][]) => rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
 const safe = (v: string | null | undefined) => { try { return v ? decrypt(v) : ''; } catch { return ''; } };
 
 async function loadRun(id: string, requireFinal: boolean) {
@@ -47,55 +47,26 @@ function send(res: Response, name: string, type: string, body: string) {
 }
 
 const FILES = ['register', 'bank', 'pf-ecr', 'esi', 'pt', 'tds'] as const;
+/** v0.3 file names kept for the frontend; each maps to a file of the run's pack. */
+const LEGACY_FILE: Record<string, string> = { bank: 'neft', 'pf-ecr': 'pf_ecr', esi: 'esi', pt: 'pt', tds: 'tds' };
 
-/** FR-PAY-010: payroll register, NEFT bank file and statutory returns (PF ECR, ESI, PT, TDS / 24Q data). Exports audited (FR-RPT-003). */
+/** FR-PAY-010: payroll register (core). Pack files (bank, statutory returns) come from buildPackFile. Exports audited (FR-RPT-003). */
 payrollFilesRouter.get('/payroll-runs/:id/files/:file', permit('payroll_runs:export'), async (req, res) => {
   const p = parse(z.object({ id: z.string().uuid(), file: z.enum(FILES) }).strict(), req.params);
-  const run = await loadRun(p.id, p.file !== 'register');
+  if (p.file !== 'register') return buildPackFile(req, res, p.id, LEGACY_FILE[p.file]);
+  const run = await loadRun(p.id, false);
   const period = ymd(run.period).slice(0, 7);
-  const slips = run.payslips.map((s) => ({ s, x: s.snapshot as unknown as Snap }));
-  let name = `${p.file}-${period}.csv`;
-  let body: string;
-
-  switch (p.file) {
-    case 'register':
-      body = csv([
-        ['Emp Code', 'Name', 'Department', 'Calendar Days', 'Payable Days', 'LOP', 'Gross', 'EPF', 'ESI', 'PT', 'TDS', 'Total Deductions', 'Net Pay', 'Employer EPF', 'Employer EPS', 'Employer ESI', 'CTC Cost'],
-        ...slips.map(({ s, x }) => [x.employee.code, x.employee.name, x.employee.department, x.days.calendar, x.days.payable, x.days.lop, Number(s.gross), x.statutory.epfEmployee, x.statutory.esiEmployee, x.statutory.pt, x.statutory.tds, Number(s.deductions), Number(s.net), x.statutory.epfEmployer, x.statutory.eps, x.statutory.esiEmployer, Number(s.employerCost)]),
-      ]);
-      break;
-    case 'bank': // NEFT bulk upload layout
-      body = csv([
-        ['Beneficiary Name', 'Beneficiary Account Number', 'IFSC', 'Amount', 'Transaction Type', 'Narration'],
-        ...slips.filter(({ s }) => Number(s.net) > 0).map(({ s, x }) => [x.employee.name, x.employee.bank ? safe(x.employee.bank.accountEnc) : 'MISSING', x.employee.bank?.ifsc ?? 'MISSING', Number(s.net).toFixed(2), 'NEFT', `SALARY ${period} ${x.employee.code}`]),
-      ]);
-      break;
-    case 'pf-ecr': // EPFO ECR 2.0 text format, #~# separated
-      name = `ECR-${period}.txt`;
-      body = slips.filter(({ x }) => x.statutory.epfWage > 0).map(({ s, x }) => [
-        x.employee.uan ?? 'UAN_MISSING', x.employee.name.toUpperCase(), Math.round(Number(s.gross)), Math.round(x.statutory.epfWage), Math.round(x.statutory.epsWage),
-        Math.round(x.statutory.edliWage), x.statutory.epfEmployee, x.statutory.eps, x.statutory.epfEmployer, Math.round(x.statutory.ncpDays), 0,
-      ].join('#~#')).join('\n') + '\n';
-      send(res, name, 'text/plain', body);
-      await audit(prisma, req.auth!, meta(req), { action: 'export', module: 'payroll.files', entityId: run.publicId, newValue: { file: p.file, rows: slips.length } });
-      return;
-    case 'esi': // ESIC monthly contribution upload
-      body = csv([
-        ['IP Number', 'IP Name', 'No of Days for which wages paid', 'Total Monthly Wages', 'Reason Code for Zero working days', 'Last Working Day', 'Employee Contribution', 'Employer Contribution'],
-        ...slips.filter(({ x }) => x.statutory.esiWage > 0).map(({ x }) => [x.employee.esiNumber ?? 'IP_MISSING', x.employee.name, x.days.forSalary, Math.round(x.statutory.esiWage), x.days.forSalary > 0 ? '' : 1, '', x.statutory.esiEmployee, x.statutory.esiEmployer]),
-      ]);
-      break;
-    case 'pt':
-      body = csv([['State', 'Emp Code', 'Name', 'Gross', 'Professional Tax'], ...slips.filter(({ x }) => x.statutory.pt > 0).map(({ s, x }) => [x.employee.state, x.employee.code, x.employee.name, Number(s.gross), x.statutory.pt])]);
-      break;
-    case 'tds': // Form 24Q annexure data for the quarter's return
-      body = csv([
-        ['Emp Code', 'Name', 'PAN', 'Tax Regime', 'Taxable Salary (month)', 'TDS Deducted', 'Section', 'Date of Payment'],
-        ...slips.map(({ s, x }) => [x.employee.code, x.employee.name, safe(s.employee.panNumber) || 'PANNOTAVBL', x.taxRegime === 'old' ? 'Old' : 'New (115BAC)', x.statutory.taxableThisMonth, x.statutory.tds, '192', run.paidAt ? ymd(run.paidAt) : '']),
-      ]);
-      break;
-  }
-  send(res, name, 'text/csv', body!);
+  const slips = run.payslips.map((s) => ({ s, x: s.snapshot as unknown as { employee: { code: string; name: string; department: string | null }; days: Snap['days']; statutory: Record<string, unknown>; pack?: { code: string } } }));
+  // Pack totals become extra columns (India: EPF, ESI, PT, TDS; UAE: pension).
+  const entity = run.legalEntityId ? await prisma.legalEntity.findUnique({ where: { id: run.legalEntityId } }) : await defaultEntity();
+  const pack = getPack(packCodeFor(entity!, run.period));
+  const cols = Object.entries(pack.totals);
+  const body = csv([
+    ['Emp Code', 'Name', 'Department', 'Calendar Days', 'Payable Days', 'LOP', 'Gross', ...cols.map(([k]) => k.toUpperCase()), 'Total Deductions', 'Net Pay', 'Employer Cost', 'Currency'],
+    ...slips.map(({ s, x }) => [x.employee.code, x.employee.name, x.employee.department, x.days.calendar, x.days.payable, x.days.lop, Number(s.gross),
+      ...cols.map(([, keys]) => keys.reduce((a, k) => a + Number(x.statutory[k] ?? 0), 0)), Number(s.deductions), Number(s.net), Number(s.employerCost), run.currency]),
+  ]);
+  send(res, `register-${period}.csv`, 'text/csv', body);
   await audit(prisma, req.auth!, meta(req), { action: 'export', module: 'payroll.files', entityId: run.publicId, newValue: { file: p.file, rows: slips.length } });
 });
 
@@ -103,6 +74,7 @@ payrollFilesRouter.get('/payroll-runs/:id/files/:file', permit('payroll_runs:exp
 payrollFilesRouter.get('/payslips/:id/download', permit('payslips:read'), async (req, res) => {
   const { id } = parse(idParam, req.params);
   const p = await prisma.payslip.findUnique({ where: { publicId: id }, include: { run: true, lines: true } });
+  // (pack and language resolved below from the run's entity and month)
   if (!p) throw notFound('Payslip');
   await assertEmployeeInScope(req.auth!, 'payslips:read', p.employeeId);
   if (!['finalised', 'paid'].includes(p.run.status) && !can(req.auth!, 'payroll_runs:read', 'all')) throw notFound('Payslip');
@@ -114,16 +86,26 @@ payrollFilesRouter.get('/payslips/:id/download', permit('payslips:read'), async 
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="payslip-${x.employee.code}-${ymd(p.run.period).slice(0, 7)}.pdf"`);
   res.setHeader('Cache-Control', 'no-store');
+  const ent = p.run.legalEntityId ? await prisma.legalEntity.findUnique({ where: { id: p.run.legalEntityId } }) : await defaultEntity();
+  const pack = getPack(packCodeFor(ent!, p.run.period));
+  const arabic = !!pack.documentLanguages?.includes('ar');
+  const t = (k: string) => pack.translations?.ar?.[k];
   const doc = new PDFDocument({ size: 'A4', margin: 40 });
+  if (arabic) { doc.registerFont('ar', ARABIC_FONT); doc.registerFont('ar-bold', ARABIC_FONT_BOLD); }
   doc.pipe(res);
-  doc.fontSize(16).font('Helvetica-Bold').text(company, { align: 'center' });
-  doc.fontSize(11).font('Helvetica').text(`Payslip for ${period}${p.run.status === 'review' ? '  (DRAFT)' : ''}`, { align: 'center' }).moveDown();
+  doc.fontSize(16).font('Helvetica-Bold').text(ent?.name ?? company, { align: 'center' }); // FR-JUR-001: the employing entity
+  doc.fontSize(11).font('Helvetica').text(`Payslip for ${period}${p.run.status === 'review' ? '  (DRAFT)' : ''}`, { align: 'center' });
+  if (arabic) doc.font('ar').fontSize(11).text(t('payslip')!, { align: 'center', features: ['rtla'] });
+  doc.moveDown();
 
   const info: [string, string][] = [
     ['Employee', `${x.employee.name} (${x.employee.code})`], ['Designation', x.employee.designation ?? '-'], ['Department', x.employee.department ?? '-'],
-    ['Date of Joining', x.employee.joiningDate], ['PAN', x.employee.pan ?? '-'], ['UAN', x.employee.uan ?? '-'], ['ESI No.', x.employee.esiNumber ?? '-'],
-    ['Bank A/c', x.employee.bank ? `XXXX${x.employee.bank.last4} / ${x.employee.bank.ifsc}` : '-'],
-    ['Days', `Calendar ${x.days.calendar} · Payable ${x.days.payable} · LOP ${x.days.lop} · Paid ${x.days.forSalary}`], ['Tax Regime', x.taxRegime === 'old' ? 'Old' : 'New (Sec 115BAC)'],
+    ['Date of Joining', x.employee.joiningDate],
+    // Country identifiers come from the pack: India shows its tax and social-security numbers; others do not.
+    ...(pack.code === 'IN' ? [['PAN', x.employee.pan ?? '-'], ['UAN', x.employee.uan ?? '-'], ['ESI No.', x.employee.esiNumber ?? '-']] as [string, string][] : []),
+    ['Bank A/c', x.employee.bank ? `XXXX${x.employee.bank.last4}${x.employee.bank.ifsc ? ` / ${x.employee.bank.ifsc}` : ''}` : '-'],
+    ['Days', `Calendar ${x.days.calendar} · Payable ${x.days.payable} · LOP ${x.days.lop} · Paid ${x.days.forSalary}`],
+    ...(pack.code === 'IN' ? [['Tax Regime', x.taxRegime === 'old' ? 'Old' : 'New (Sec 115BAC)']] as [string, string][] : []),
   ];
   doc.fontSize(9);
   for (const [k, v] of info) doc.font('Helvetica-Bold').text(`${k}: `, { continued: true }).font('Helvetica').text(v);
@@ -131,28 +113,35 @@ payrollFilesRouter.get('/payslips/:id/download', permit('payslips:read'), async 
 
   const earn = p.lines.filter((l) => l.kind === 'earning').sort((a, b) => a.sortOrder - b.sortOrder);
   const ded = p.lines.filter((l) => l.kind === 'deduction').sort((a, b) => a.sortOrder - b.sortOrder);
+  const cur = p.currency === 'INR' ? 'Rs' : p.currency;
   const top = doc.y;
-  const row = (y: number, x0: number, a: string, b: string, bold = false) => {
-    doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').text(a, x0, y, { width: 170 }).text(b, x0 + 170, y, { width: 80, align: 'right' });
+  // FR-LOC-001: Arabic labels sit right-aligned under the English ones; amounts stay in Latin digits.
+  const row = (y: number, x0: number, a: string, b: string, bold = false, ar?: string) => {
+    doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(9).text(a, x0, y, { width: 170 }).text(b, x0 + 170, y, { width: 80, align: 'right' });
+    if (arabic && ar) doc.font(bold ? 'ar-bold' : 'ar').fontSize(8).text(ar, x0, y + 10, { width: 165, align: 'right', features: ['rtla'] });
   };
-  row(top, 40, 'Earnings', 'Amount (₹)'.replace('₹', 'Rs'), true);
-  row(top, 300, 'Deductions', 'Amount (Rs)', true);
-  doc.moveTo(40, top + 14).lineTo(555, top + 14).stroke();
+  const step = arabic ? 24 : 15;
+  row(top, 40, 'Earnings', `Amount (${cur})`, true, t('earnings'));
+  row(top, 300, 'Deductions', `Amount (${cur})`, true, t('deductions'));
+  doc.moveTo(40, top + step - 1).lineTo(555, top + step - 1).stroke();
   const n = Math.max(earn.length, ded.length);
   for (let i = 0; i < n; i++) {
-    const y = top + 20 + i * 15;
-    if (earn[i]) row(y, 40, earn[i].componentName, inr(Number(earn[i].amount)));
-    if (ded[i]) row(y, 300, ded[i].componentName, inr(Number(ded[i].amount)));
+    const y = top + step + 5 + i * step;
+    if (earn[i]) row(y, 40, earn[i].componentName, inr(Number(earn[i].amount)), false, t(earn[i].componentCode));
+    if (ded[i]) row(y, 300, ded[i].componentName, inr(Number(ded[i].amount)), false, t(ded[i].componentCode));
   }
-  const yT = top + 25 + n * 15;
+  const yT = top + step + 10 + n * step;
   doc.moveTo(40, yT - 3).lineTo(555, yT - 3).stroke();
-  row(yT, 40, 'Gross Earnings', inr(Number(p.gross)), true);
-  row(yT, 300, 'Total Deductions', inr(Number(p.deductions)), true);
-  doc.fontSize(12).font('Helvetica-Bold').text(`Net Pay: Rs ${inr(Number(p.net))}`, 40, yT + 30);
-  doc.fontSize(9).font('Helvetica').text(amountInWords(Number(p.net)), 40, yT + 48);
+  row(yT, 40, 'Gross Earnings', inr(Number(p.gross)), true, t('gross'));
+  row(yT, 300, 'Total Deductions', inr(Number(p.deductions)), true, t('totalDeductions'));
+  const yN = yT + step + 12;
+  doc.fontSize(12).font('Helvetica-Bold').text(`Net Pay: ${cur} ${inr(Number(p.net))}`, 40, yN);
+  if (arabic) doc.font('ar-bold').fontSize(11).text(t('net')!, 300, yN, { width: 255, align: 'right', features: ['rtla'] });
+  doc.fontSize(9).font('Helvetica').text(pack.amountInWords(Number(p.net), p.currency), 40, yN + 18);
   const er = p.lines.filter((l) => l.kind === 'employer');
-  if (er.length) doc.moveDown().fontSize(8).fillColor('#555').text(`Employer contributions (not deducted): ${er.map((l) => `${l.componentName} Rs ${inr(Number(l.amount))}`).join(' · ')}`, 40);
+  if (er.length) doc.moveDown().fontSize(8).fillColor('#555').text(`Employer contributions (not deducted): ${er.map((l) => `${l.componentName} ${cur} ${inr(Number(l.amount))}`).join(' · ')}`, 40);
   doc.moveDown(2).fontSize(8).fillColor('#777').text('This is a computer-generated payslip and does not require a signature.', 40, undefined, { align: 'center' });
+  if (arabic) doc.font('ar').text(t('computer')!, 40, undefined, { align: 'center', features: ['rtla'] });
   doc.end();
 });
 
@@ -186,19 +175,22 @@ payrollFilesRouter.get('/form16/:fy', permit('payslips:read'), async (req, res) 
   const r = pickRegime(regimes, fy, regimeName);
   const t = taxBreakdown(taxable, r, Number(structure?.declaredDeductions ?? 0));
   const company = ((await prisma.setting.findUnique({ where: { key: 'company.profile' } }))?.value as { name?: string } | undefined)?.name ?? 'Company';
+  const forms = taxForms(fy); // D18: Form 130 under the Income-tax Act 2025 from tax year 2026-27
   await audit(prisma, req.auth!, meta(req), { action: 'download', module: 'payroll.form16', entityId: emp.publicId, newValue: { fy } });
 
   res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `attachment; filename="form16-partB-${emp.employeeCode}-FY${fy}-${String(fy + 1).slice(2)}.pdf"`);
+  res.setHeader('Content-Disposition', `attachment; filename="${forms.annualCertificate.replace(' ', '').toLowerCase()}-partB-${emp.employeeCode}-${fy}-${String(fy + 1).slice(2)}.pdf"`);
   const doc = new PDFDocument({ size: 'A4', margin: 48 });
   doc.pipe(res);
-  doc.font('Helvetica-Bold').fontSize(14).text('FORM No. 16 — PART B', { align: 'center' });
+  doc.font('Helvetica-Bold').fontSize(14).text(`${forms.annualCertificate.toUpperCase().replace('FORM', 'FORM No.')} — PART B`, { align: 'center' });
+  doc.font('Helvetica').fontSize(9).text(forms.act, { align: 'center' });
   doc.font('Helvetica').fontSize(9).text('Details of salary paid and tax deducted (Annexure). Part A must be generated from TRACES.', { align: 'center' }).moveDown();
   const kv = (k: string, v: string) => doc.font('Helvetica-Bold').text(`${k}: `, { continued: true }).font('Helvetica').text(v);
   doc.fontSize(10);
   kv('Employer', company); kv('Employee', `${[emp.firstName, emp.lastName].filter(Boolean).join(' ')} (${emp.employeeCode})`);
   kv('Designation', emp.designation?.name ?? '-'); kv('PAN of employee', snaps.at(-1)!.employee.pan ?? 'Not furnished');
-  kv('Financial year', `${fy}-${String(fy + 1).slice(2)}`); kv('Assessment year', `${fy + 1}-${String(fy + 2).slice(2)}`);
+  if (fy >= 2026) kv('Tax year', `${fy}-${String(fy + 1).slice(2)}`);
+  else { kv('Financial year', `${fy}-${String(fy + 1).slice(2)}`); kv('Assessment year', `${fy + 1}-${String(fy + 2).slice(2)}`); }
   kv('Tax regime', regimeName === 'new' ? 'New (s.115BAC)' : 'Old'); kv('Months covered', String(slips.length));
   doc.moveDown();
   const rows: [string, number][] = [
@@ -225,3 +217,35 @@ payrollFilesRouter.get('/form16/:fy', permit('payslips:read'), async (req, res) 
   doc.moveDown().fontSize(8).font('Helvetica').fillColor('#555').text('Generated from payroll records. Figures assume declarations as recorded in the salary structure; verify before issue.');
   doc.end();
 });
+
+/**
+ * FR-JUR-003 / review R5: files declared by the run's jurisdiction pack (e.g. UAE WPS SIF). Finalised runs only;
+ * bank numbers are decrypted only here, for the file, and the export is audited.
+ */
+payrollFilesRouter.get('/payroll-runs/:id/pack-files/:code', permit('payroll_runs:export'), async (req, res) => {
+  const p = parse(z.object({ id: z.string().uuid(), code: z.string().regex(/^[a-z0-9_]{1,40}$/) }).strict(), req.params);
+  await buildPackFile(req, res, p.id, p.code);
+});
+
+async function buildPackFile(req: Request, res: Response, runId: string, code: string) {
+  const p = { code };
+  const run = await loadRun(runId, true);
+  const entity = run.legalEntityId ? await prisma.legalEntity.findUnique({ where: { id: run.legalEntityId } }) : await defaultEntity();
+  const file = getPack(packCodeFor(entity!, run.period)).files.find((f) => f.code === p.code);
+  if (!file) throw notFound('File for this pack');
+  const lines = await prisma.payslipLine.findMany({ where: { payslipId: { in: run.payslips.map((s) => s.id) } } });
+  const out = file.build({
+    run: { publicId: run.publicId, period: run.period, paidAt: run.paidAt, currency: run.currency },
+    entity: { name: entity!.name, registrations: entity!.registrations as Record<string, unknown> },
+    slips: run.payslips.map((s) => {
+      const snap = s.snapshot as unknown as { employee: Record<string, unknown> & { bank?: { accountEnc?: string } | null } };
+      return {
+        gross: Number(s.gross), net: Number(s.net),
+        snapshot: { ...snap, employee: { ...snap.employee, iban: safe(snap.employee.bank?.accountEnc ?? null), ifsc: (snap.employee.bank as { ifsc?: string } | null)?.ifsc, panFull: safe(s.employee.panNumber), bank: undefined } },
+        lines: lines.filter((l) => l.payslipId === s.id).map((l) => ({ code: l.componentCode, kind: l.kind, amount: Number(l.amount) })),
+      };
+    }),
+  });
+  await withTx((tx) => audit(tx, req.auth!, meta(req), { action: 'export', module: 'payroll.files', entityId: run.publicId, newValue: { file: p.code, records: run.payslips.length } }));
+  send(res, out.name, out.mime, out.body);
+}

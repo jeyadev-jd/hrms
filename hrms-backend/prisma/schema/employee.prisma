@@ -43,6 +43,12 @@ model Employee {
   departmentId     BigInt?        @map("department_id")
   designationId    BigInt?        @map("designation_id")
   locationId       BigInt?        @map("location_id")
+  /// FR-JUR-002: employing legal entity; when null, the location's entity, then the default entity.
+  legalEntityId    BigInt?        @map("legal_entity_id")
+  /// ISO 3166-1 alpha-2. Packs use it where the law depends on it (UAE pension for nationals).
+  nationality      String?        @db.VarChar(2)
+  /// Pack-defined identifiers that are not secret, e.g. {"molPersonId": "..."} for UAE WPS.
+  statutoryIds     Json           @default("{}") @map("statutory_ids")
   managerId        BigInt?        @map("manager_id")
   panNumber        String?        @map("pan_number") // encrypted
   aadhaarNumber    String?        @map("aadhaar_number") // encrypted
@@ -59,6 +65,7 @@ model Employee {
   department  Department?  @relation("EmpDept", fields: [departmentId], references: [id], onDelete: Restrict)
   designation Designation? @relation(fields: [designationId], references: [id], onDelete: Restrict)
   location    Location?    @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  legalEntity LegalEntity? @relation(fields: [legalEntityId], references: [id], onDelete: Restrict)
   manager     Employee?    @relation("Reports", fields: [managerId], references: [id], onDelete: Restrict)
   reports     Employee[]   @relation("Reports")
   headOf      Department[] @relation("DeptHead")
@@ -88,6 +95,8 @@ model Employee {
   consents           Consent[]
   dataRequests       DataRequest[]
   anonymisedAt       DateTime?                  @map("anonymised_at") @db.Timestamptz
+
+  taxDeclarations TaxDeclaration[]
 
   @@index([managerId])
   @@index([departmentId, status])

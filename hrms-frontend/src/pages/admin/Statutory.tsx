@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { inr } from '../../lib/format';
-import { Button, Card, ErrorText, Field, Input, Select, Table } from '../../components/ui';
+import { Button, Input, Select, Field, Card, Table, ErrorText } from '../../components/ui';
 import { toast } from '../../components/toast';
 
 type Rates = Record<string, number | boolean>;

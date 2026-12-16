@@ -7,9 +7,9 @@ import { toDate, ymd } from '../../lib/dates';
 import type { AuthContext, RequestMeta } from '../../lib/context';
 import { creditOnJoin } from '../leave/leave.service';
 
-export const TRACKED = ['departmentId', 'designationId', 'managerId', 'locationId', 'employmentType', 'status'] as const;
+export const TRACKED = ['departmentId', 'designationId', 'managerId', 'locationId', 'legalEntityId', 'employmentType', 'status'] as const;
 
-async function ref(tx: Tx, model: 'department' | 'designation' | 'location' | 'employee' | 'shift', publicId: string | null | undefined) {
+async function ref(tx: Tx, model: 'department' | 'designation' | 'location' | 'employee' | 'shift' | 'legalEntity', publicId: string | null | undefined) {
   if (publicId === undefined) return undefined;
   if (publicId === null) return null;
   // @ts-expect-error - dynamic delegate
@@ -35,6 +35,7 @@ export interface EmployeeInput {
   joiningDate: string; probationEndDate?: string; employmentType?: 'full_time' | 'part_time' | 'contract' | 'intern';
   departmentId?: string | null; designationId?: string | null; locationId?: string | null; managerId?: string | null;
   shiftId?: string; panNumber?: string; aadhaarNumber?: string; employeeCode?: string; uan?: string; esiNumber?: string;
+  /** FR-JUR-002 */ legalEntityId?: string | null; nationality?: string | null; statutoryIds?: Record<string, string>;
 }
 
 export async function createEmployee(ctx: AuthContext, m: RequestMeta, b: EmployeeInput) {
@@ -47,6 +48,7 @@ export async function createEmployee(ctx: AuthContext, m: RequestMeta, b: Employ
         probationEndDate: b.probationEndDate ? toDate(b.probationEndDate) : undefined, employmentType: b.employmentType,
         departmentId: await ref(tx, 'department', b.departmentId), designationId: await ref(tx, 'designation', b.designationId),
         locationId: await ref(tx, 'location', b.locationId), managerId: await ref(tx, 'employee', b.managerId),
+        legalEntityId: await ref(tx, 'legalEntity', b.legalEntityId), nationality: b.nationality, statutoryIds: b.statutoryIds,
         panNumber: b.panNumber ? encrypt(b.panNumber) : undefined, aadhaarNumber: b.aadhaarNumber ? encrypt(b.aadhaarNumber) : undefined,
       },
     });
@@ -69,6 +71,7 @@ export async function updateEmployee(
       probationEndDate: b.probationEndDate ? toDate(b.probationEndDate) : undefined, employmentType: b.employmentType,
       departmentId: await ref(tx, 'department', b.departmentId), designationId: await ref(tx, 'designation', b.designationId),
       locationId: await ref(tx, 'location', b.locationId), managerId: await ref(tx, 'employee', b.managerId),
+      legalEntityId: await ref(tx, 'legalEntity', b.legalEntityId), nationality: b.nationality, statutoryIds: b.statutoryIds,
       panNumber: b.panNumber ? encrypt(b.panNumber) : undefined, aadhaarNumber: b.aadhaarNumber ? encrypt(b.aadhaarNumber) : undefined,
       version: { increment: 1 },
     };

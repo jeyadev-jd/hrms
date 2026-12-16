@@ -21,11 +21,13 @@ async function main() {
 
   // Default flows (Section 15 item 4): leave -> manager, then HR for > 5 days; regularisation -> manager; profile change -> HR.
   const hrRole = await prisma.role.findUniqueOrThrow({ where: { name: 'HR Admin' } });
+  const financeRole = await prisma.role.findUniqueOrThrow({ where: { name: 'Payroll Officer' } });
   const flows: [ 'leave' | 'regularisation' | 'profile_change' | 'reimbursement' | 'overtime' | 'comp_off' | 'probation', { approverRule: 'manager' | 'role'; roleId?: bigint; minDays?: number; escalateAfterH?: number }[]][] = [
     ['leave', [{ approverRule: 'manager', escalateAfterH: 48 }, { approverRule: 'role', roleId: hrRole.id, minDays: 5.5, escalateAfterH: 48 }]],
     ['regularisation', [{ approverRule: 'manager', escalateAfterH: 48 }]],
     ['profile_change', [{ approverRule: 'role', roleId: hrRole.id, escalateAfterH: 72 }]],
-    ['reimbursement', [{ approverRule: 'manager', escalateAfterH: 48 }]],
+    // D24: finance (Payroll Officer) approves after the manager and owns the input-tax-credit flag.
+    ['reimbursement', [{ approverRule: 'manager', escalateAfterH: 48 }, { approverRule: 'role', roleId: financeRole.id, escalateAfterH: 48 }]],
     ['overtime', [{ approverRule: 'manager', escalateAfterH: 48 }]],
     ['comp_off', [{ approverRule: 'manager', escalateAfterH: 48 }]],
     ['probation', [{ approverRule: 'role', roleId: hrRole.id, escalateAfterH: 72 }]],
@@ -136,7 +138,28 @@ async function main() {
       await prisma.leaveLedger.create({ data: { ...key, entryType: 'credit', days: t.annualQuota, note: 'opening balance (seed)' } });
     }
   }
+  await seedUae();
   console.log(`Seeded. Demo users (synthetic): ${people.map((p) => p.email).join(', ')}`);
+}
+
+/** FR-JUR-001 / CR-22 demo: a Dubai mainland and a DIFC entity, each with a location and one synthetic employee. */
+async function seedUae() {
+  const comp = async (code: string) => (await prisma.salaryComponent.findUniqueOrThrow({ where: { code } })).id;
+  const demo = [
+    { ent: { code: 'GM-DXB', name: 'GM Demo Trading LLC (Dubai)', packCode: 'AE', registrations: { molEstablishmentId: '1000000000001', bankRoutingCode: '803320101' } }, loc: { name: 'Dubai - Business Bay', state: 'Dubai', zone: null },
+      emp: { employeeCode: 'AE00001', firstName: 'Mariam', lastName: 'Demo', nationality: 'AE', statutoryIds: { molPersonId: '10000000000001', agentRoutingCode: '803320101' } } },
+    { ent: { code: 'GM-DIFC', name: 'GM Demo Advisory Ltd (DIFC)', packCode: 'AE-DIFC', registrations: { difcRegistration: 'CL0000', molEstablishmentId: '1000000000002', bankRoutingCode: '803320101' } }, loc: { name: 'Dubai - DIFC Gate', state: 'Dubai', zone: 'DIFC' },
+      emp: { employeeCode: 'AE00002', firstName: 'Arjun', lastName: 'Demo', nationality: 'IN', statutoryIds: { molPersonId: '10000000000002', agentRoutingCode: '803320101' } } },
+  ];
+  for (const d of demo) {
+    const ent = await prisma.legalEntity.upsert({ where: { code: d.ent.code }, update: {}, create: { ...d.ent, country: 'AE', currency: 'AED', locale: 'en-AE', timeZone: 'Asia/Dubai', weekendDays: [0, 6] } });
+    const loc = await prisma.location.upsert({ where: { name: d.loc.name }, update: {}, create: { ...d.loc, timeZone: 'Asia/Dubai', legalEntityId: ent.id } });
+    const exists = await prisma.employee.findUnique({ where: { employeeCode: d.emp.employeeCode } });
+    if (exists) continue;
+    const e = await prisma.employee.create({ data: { ...d.emp, joiningDate: new Date('2023-04-01'), locationId: loc.id, legalEntityId: ent.id } });
+    await prisma.salaryStructure.create({ data: { employeeId: e.id, effectiveFrom: new Date('2023-04-01'), ctcAnnual: 216000, pfApplicable: false, esiApplicable: false, ptApplicable: false,
+      lines: { create: [{ componentId: await comp('BASIC'), monthlyAmount: 12000 }, { componentId: await comp('HRA'), monthlyAmount: 6000 }] } } });
+  }
 }
 
 /** Synthetic GSTIN with a valid mod-36 check character (for demo data only). */

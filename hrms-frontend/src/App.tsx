@@ -3,7 +3,7 @@ import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } fr
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { api, ApiError, refreshSession } from './lib/api';
 import { useAuth, type Me } from './lib/auth';
-import { Spinner } from './components/ui';
+import {  } from './components/ui';
 import { Toasts } from './components/toast';
 import Shell from './layout/Shell';
 import Login from './pages/Login';
@@ -24,10 +24,12 @@ import Flows from './pages/admin/Flows';
 import Statutory from './pages/admin/Statutory';
 import Roles from './pages/admin/Roles';
 import Settings from './pages/admin/Settings';
+import Entities from './pages/admin/Entities';
 import Announcements from './pages/Announcements';
 import Reports from './pages/Reports';
 import Imports from './pages/Imports';
 import Privacy from './pages/Privacy';
+import TaxDeclaration from './pages/TaxDeclaration';
 
 const qc = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2 } },
@@ -44,7 +46,12 @@ function Boot() {
       useAuth.getState().setReady();
     })();
   }, []);
-  if (!ready) return <div className="flex h-screen items-center justify-center"><Spinner className="size-6" /></div>;
+  if (!ready) return (
+    <div className="flex h-screen flex-col items-center justify-center gap-4 bg-canvas">
+      <img src="/brand/gm-mark.png" alt="" className="h-9 animate-pulse" />
+      <div className="h-1 w-40 overflow-hidden rounded-full bg-line"><div className="h-full w-full origin-left animate-progress rounded-full bg-brand" /></div>
+    </div>
+  );
   return <Outlet />;
 }
 
@@ -80,6 +87,7 @@ const router = createBrowserRouter([
               { path: 'approvals', Component: Approvals },
               { path: 'payslips', Component: () => <Payslips /> },
               { path: 'reimbursements', Component: Claims },
+              { path: 'tax-declaration', Component: TaxDeclaration },
               { path: 'payroll', Component: PayrollRuns },
               { path: 'payroll/:id', Component: PayrollRun },
               { path: 'employees', Component: Employees },
@@ -88,6 +96,7 @@ const router = createBrowserRouter([
               { path: 'org', Component: OrgSetup },
               { path: 'config', Component: Configuration, children: [
                 { index: true, Component: ConfigIndex },
+                { path: 'entities', Component: Entities },
                 { path: 'leave-types', Component: LeaveTypes },
                 { path: 'shifts', Component: Shifts },
                 { path: 'approval-flows', Component: Flows },

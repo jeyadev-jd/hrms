@@ -1,3 +1,5 @@
+import { employeeEntityId } from '../org/entities';
+import { getPack } from '../../packs/registry';
 import express, { Router } from 'express';
 import { z } from 'zod';
 import { prisma, withTx } from '../../lib/prisma';
@@ -17,6 +19,21 @@ export const fileRouter = Router();
 
 export const DOC_KINDS = ['id_proof', 'address_proof', 'pan', 'aadhaar', 'offer_letter', 'appointment_letter', 'experience_letter', 'relieving_letter', 'confirmation_letter', 'education', 'payslip', 'policy', 'other'] as const;
 const NON_SENSITIVE = new Set(['offer_letter', 'appointment_letter', 'confirmation_letter', 'experience_letter', 'relieving_letter', 'policy']);
+/** Country-neutral kinds every pack accepts; country documents come from the pack (FR-DOC-008). */
+const CORE_KINDS = [
+  ['id_proof', 'ID proof'], ['address_proof', 'Address proof'], ['education', 'Education'], ['offer_letter', 'Offer letter'], ['appointment_letter', 'Appointment letter'],
+  ['experience_letter', 'Experience letter'], ['relieving_letter', 'Relieving letter'], ['confirmation_letter', 'Confirmation letter'], ['payslip', 'Payslip'], ['policy', 'Policy'], ['other', 'Other'],
+] as const;
+
+/** FR-DOC-008: document types allowed for an employee = core kinds + the employee's pack types. */
+async function documentTypesFor(employeeId: bigint) {
+  const ent = await prisma.legalEntity.findUniqueOrThrow({ where: { id: await employeeEntityId(prisma, employeeId) } });
+  const pack = getPack(ent.packCode);
+  return [
+    ...CORE_KINDS.map(([code, label]) => ({ code, label, sensitive: !NON_SENSITIVE.has(code), expiryRequired: false, pack: null as string | null })),
+    ...pack.documentTypes.map((d) => ({ code: d.code, label: d.label, sensitive: d.sensitive, expiryRequired: !!d.expiryRequired, pack: pack.code })),
+  ];
+}
 
 const docDto = (d: { publicId: string; type: string; fileName: string; mime: string; size: number; expiryDate: Date | null; isSensitive: boolean; createdAt: Date }) => ({
   id: d.publicId, type: d.type, fileName: d.fileName, mime: d.mime, size: d.size, expiryDate: d.expiryDate ? ymd(d.expiryDate) : null, isSensitive: d.isSensitive, createdAt: d.createdAt,
@@ -30,10 +47,19 @@ async function employeeFor(ctx: Express.Request['auth'], publicId: string, perm:
 }
 
 /** FR-DOC-001/002: raw body upload; metadata in the query string. */
+documentsRouter.get('/employees/:id/document-types', permit('documents:read'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const e = await employeeFor(req.auth, id, 'documents:read');
+  res.json({ items: await documentTypesFor(e.id) });
+});
+
 documentsRouter.post('/employees/:id/documents', permit('documents:create'), express.raw({ type: '*/*', limit: MAX_UPLOAD + 1 }), async (req, res) => {
   const { id } = parse(idParam, req.params);
-  const q = parse(z.object({ type: z.enum(DOC_KINDS), fileName: reqStr(200), expiryDate: ymdStr.optional() }).strict(), req.query);
+  const q = parse(z.object({ type: z.string().regex(/^[a-z0-9_]{2,40}$/), fileName: reqStr(200), expiryDate: ymdStr.optional() }).strict(), req.query);
   const e = await employeeFor(req.auth, id, 'documents:create');
+  const kind = (await documentTypesFor(e.id)).find((t) => t.code === q.type);
+  if (!kind) throw badRequest(`${q.type} is not a document type for this employee's country`, [{ path: 'type', message: 'not allowed for this pack' }]);
+  if (kind.expiryRequired && !q.expiryDate) throw badRequest(`${kind.label} needs an expiry date`, [{ path: 'expiryDate', message: 'required' }]);
   const data = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
   const fileName = safeName(q.fileName);
   const mime = sniff(data, fileName, DOC_TYPES);
@@ -41,7 +67,7 @@ documentsRouter.post('/employees/:id/documents', permit('documents:create'), exp
   try {
     const d = await withTx(async (tx) => {
       const row = await tx.document.create({
-        data: { employeeId: e.id, type: q.type, storageKey: key, fileName, mime, size: data.length, expiryDate: q.expiryDate ? toDate(q.expiryDate) : null, isSensitive: !NON_SENSITIVE.has(q.type), uploadedBy: req.auth!.userId },
+        data: { employeeId: e.id, type: q.type, storageKey: key, fileName, mime, size: data.length, expiryDate: q.expiryDate ? toDate(q.expiryDate) : null, isSensitive: kind.sensitive, uploadedBy: req.auth!.userId },
       });
       await audit(tx, req.auth!, meta(req), { action: 'upload', module: 'documents', entityId: row.publicId, newValue: { type: q.type, fileName, size: data.length } });
       return row;
@@ -66,6 +92,8 @@ documentsRouter.post('/documents/:id/link', permit('documents:read'), async (req
   const d = await prisma.document.findUnique({ where: { publicId: id } });
   if (!d || d.deletedAt) throw notFound('Document');
   await assertEmployeeInScope(req.auth!, 'documents:read', d.employeeId);
+  // CR-09 / D13: ID proofs and other sensitive files need the same right as the masked fields they contain.
+  if (d.isSensitive) await assertEmployeeInScope(req.auth!, 'employee_sensitive:read', d.employeeId);
   await audit(prisma, req.auth!, meta(req), { action: d.isSensitive ? 'view_sensitive' : 'view', module: 'documents', entityId: d.publicId });
   res.json({ url: `/api/v1/files/${signDownload(d.storageKey, d.fileName, d.mime)}`, expiresInSec: 300 });
 });

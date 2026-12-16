@@ -1,3 +1,4 @@
+import { getSetting } from '../../lib/settings';
 import type { ApprovalRequest, LeaveRequest, LeaveStatus } from '@prisma/client';
 import { prisma, withTx, type Tx } from '../../lib/prisma';
 import { audit } from '../../lib/audit';
@@ -26,6 +27,10 @@ export async function apply(ctx: AuthContext, m: RequestMeta, input: ApplyInput)
   if (input.endDate < input.startDate) throw badRequest('endDate must not be before startDate');
   if (input.isHalfDay && input.startDate !== input.endDate) throw badRequest('Half-day leave must be a single day');
   if (input.startDate.slice(0, 4) !== input.endDate.slice(0, 4)) throw badRequest('Split leave that crosses a year into two requests');
+  // D3: leave.policy.allowBackdatedDays was declared but never enforced.
+  const { allowBackdatedDays } = await getSetting<{ allowBackdatedDays: number }>('leave.policy');
+  const earliest = ymd(new Date(Date.now() - allowBackdatedDays * 86_400_000));
+  if (input.startDate < earliest) throw badRequest(`Leave can be applied at most ${allowBackdatedDays} days back; ask HR for a correction`);
 
   return withTx(async (tx) => {
     const [type, emp] = await Promise.all([

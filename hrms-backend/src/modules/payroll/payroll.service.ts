@@ -8,10 +8,14 @@ import { mask, decrypt } from '../../lib/crypto';
 import type { AuthContext, RequestMeta } from '../../lib/context';
 import { nonWorkingDays } from '../attendance/calendar.service';
 import { lockPeriod } from '../attendance/attendance.service';
-import { calculate, r2, type Adjustment } from './engine';
-import { lwfFor, lwfRules, ratesFor, type LwfRule, type StatutoryRates } from './statutory';
+import { r2 } from './engine';
+import { runPack } from '../../packs/engine';
+import type { Adjustment, JurisdictionPack } from '../../packs/types';
+import { defaultEntity, entityIdOf, jurisdictionOf, packCodeFor, packOf, runEntityWhere } from '../org/entities';
+import { getPack } from '../../packs/registry';
 import { lockBalance, post } from '../leave/ledger';
-import { BUILT_IN_REGIMES, financialYearOf, pickRegime, type TaxRegime } from './tds';
+import { getSetting } from '../../lib/settings';
+import { addWorkingDays } from './settlement';
 
 export function monthBounds(period: string) {
   const start = toDate(period);
@@ -19,14 +23,7 @@ export function monthBounds(period: string) {
   return { start, end, startS: ymd(start), endS: ymd(end), days: end.getUTCDate(), month: start.getUTCMonth() + 1, year: start.getUTCFullYear() };
 }
 
-export async function taxRegimes(): Promise<TaxRegime[]> {
-  const rows = await prisma.taxSlabConfig.findMany();
-  const db = rows.map((r) => ({
-    fyStartYear: r.fyStartYear, regime: r.regime, standardDeduction: Number(r.standardDeduction), rebateLimit: Number(r.rebateLimit),
-    rebateMax: Number(r.rebateMax), cessRate: Number(r.cessRate), slabs: r.slabs as unknown as TaxRegime['slabs'],
-  }));
-  return [...BUILT_IN_REGIMES.filter((b) => !db.some((d) => d.fyStartYear === b.fyStartYear && d.regime === b.regime)), ...db];
-}
+export { taxRegimes, gratuityAmount, type GratuityPolicy } from '../../packs/in';
 
 /** LOP days in the employment window from attendance (FR-PAY-005): absent 1, half-day 0.5, unpaid leave, missing days. */
 export async function lopDays(tx: Tx, employeeId: bigint, from: string, to: string, missingIsLop: boolean) {
@@ -51,20 +48,30 @@ export async function lopDays(tx: Tx, employeeId: bigint, from: string, to: stri
   return lop;
 }
 
-interface RunContext { period: string; rates: StatutoryRates; regimes: TaxRegime[]; missingIsLop: boolean; lopOverrides: Record<string, number>; lwf: LwfRule[] }
+export interface PayrollPolicy { payableDaysBasis: 'calendar' | 'fixed_30' | 'fixed_26'; missingAttendanceIsLop: boolean; encashmentDivisor: number; makerChecker: 'different_user' | 'self_with_reason' }
+interface RunContext {
+  period: string; missingIsLop: boolean; lopOverrides: Record<string, number>; policy: PayrollPolicy;
+  entity: Awaited<ReturnType<typeof defaultEntity>>; pack: JurisdictionPack; base: Record<string, unknown>;
+}
 
-/**
- * FR-SEP-004: in the month of the last working day, encash the available balance of encashable leave types
- * at (Basic + DA) / 26 per day. Taxable here; the s.10(10AA) exemption is claimed by the employee in their return.
- */
-async function encashment(tx: Tx, emp: { id: bigint; lastWorkingDate: Date | null }, mb: { start: Date; end: Date; year: number }, pfWageMonthly: number) {
-  if (!emp.lastWorkingDate || emp.lastWorkingDate < mb.start || emp.lastWorkingDate > mb.end) return null;
-  const year = emp.lastWorkingDate.getUTCFullYear();
-  const bals = await tx.leaveBalance.findMany({ where: { employeeId: emp.id, year, leaveType: { encashable: true } }, include: { leaveType: true } });
-  const items = bals.map((b) => ({ leaveTypeId: b.leaveTypeId.toString(), code: b.leaveType.code, days: Number(b.allocated) - Number(b.used) - Number(b.pending), year })).filter((b) => b.days > 0);
-  const days = items.reduce((a, b) => a + b.days, 0);
-  if (!days) return null;
-  return { items, days, amount: r2((pfWageMonthly / 26) * days) };
+/** Inputs for one run: company policy (core) + the entity's pack inputs for the period (FR-JUR-003). */
+export async function runContext(period: string, inputs: unknown, entity?: Awaited<ReturnType<typeof defaultEntity>>): Promise<RunContext> {
+  const policy = await getSetting<PayrollPolicy>('payroll.policy');
+  const ent = entity ?? await defaultEntity();
+  const pack = getPack(packCodeFor(ent, toDate(period))); // FR-JUR-003: the pack in force for this month
+  const mb = monthBounds(period);
+  return {
+    period, missingIsLop: policy.missingAttendanceIsLop, policy, entity: ent, pack,
+    lopOverrides: ((inputs as { lop?: Record<string, number> })?.lop) ?? {},
+    base: await pack.prepare({ period, month: mb.month, year: mb.year }),
+  };
+}
+
+/** FR-SEP-004: unused encashable leave in the month of the last working day (the pack prices it). */
+async function leaveToEncash(tx: Tx, emp: { id: bigint; lastWorkingDate: Date | null }, mb: { start: Date; end: Date }) {
+  if (!emp.lastWorkingDate || emp.lastWorkingDate < mb.start || emp.lastWorkingDate > mb.end) return 0;
+  const bals = await tx.leaveBalance.findMany({ where: { employeeId: emp.id, year: emp.lastWorkingDate.getUTCFullYear(), leaveType: { encashable: true } } });
+  return bals.reduce((a, b) => a + Math.max(0, Number(b.allocated) - Number(b.used) - Number(b.pending)), 0);
 }
 
 async function payslipFor(tx: Tx, runId: bigint, emp: Prisma.EmployeeGetPayload<{ include: typeof empInclude }>, rc: RunContext) {
@@ -81,36 +88,31 @@ async function payslipFor(tx: Tx, runId: bigint, emp: Prisma.EmployeeGetPayload<
 
   const payableDays = [...eachDay(from, to)].length;
   const lop = rc.lopOverrides[emp.publicId] ?? (await lopDays(tx, emp.id, from, to, rc.missingIsLop));
-
   const adjRows = await tx.payrollAdjustment.findMany({ where: { employeeId: emp.id, period: mb.start, OR: [{ runId: null }, { runId }] } });
   const adjustments: Adjustment[] = adjRows.map((a) => ({ code: a.code, label: a.label, kind: a.kind, amount: Number(a.amount), isTaxable: a.isTaxable }));
-  const pfWageMonthly = structure.lines.filter((l) => l.component.isPfWage).reduce((a, l) => a + Number(l.monthlyAmount), 0);
-  const enc = await encashment(tx, emp, mb, pfWageMonthly);
-  if (enc) adjustments.push({ code: 'LEAVE_ENC', label: `Leave encashment (${enc.days} days)`, kind: 'earning', amount: enc.amount, isTaxable: true });
 
-  // YTD for TDS: finalised payslips earlier in this financial year.
-  const fy = financialYearOf(mb.month, mb.year);
-  const ytd = await tx.payslip.findMany({
-    where: { employeeId: emp.id, run: { status: { in: ['finalised', 'paid'] }, period: { gte: toDate(`${fy}-04-01`), lt: mb.start } } },
-    select: { snapshot: true },
+  const pack = rc.pack;
+  const lines = structure.lines.map((l) => ({ code: l.component.code, name: l.component.name, monthly: Number(l.monthlyAmount), isTaxable: l.component.isTaxable, sortOrder: l.component.sortOrder, classes: pack.componentClasses(l.component) }));
+  const juris = jurisdictionOf(emp);
+  const leavesThisPeriod = !!emp.lastWorkingDate && emp.lastWorkingDate >= mb.start && emp.lastWorkingDate <= mb.end;
+  const inputs = await pack.employeeInputs(tx, {
+    employee: { id: emp.id, gender: emp.gender, dateOfBirth: emp.dateOfBirth, joiningDate: emp.joiningDate, lastWorkingDate: emp.lastWorkingDate, employmentType: emp.employmentType, region: juris.region },
+    period: rc.period, month: mb.month, year: mb.year, start: mb.start, end: mb.end, base: rc.base,
+    structure: { taxRegime: structure.taxRegime, declaredDeductions: Number(structure.declaredDeductions), lines },
+    leaveToEncash: await leaveToEncash(tx, emp, mb), leavesThisPeriod,
   });
-  const ytdTaxable = ytd.reduce((s, p) => s + Number((p.snapshot as { statutory?: { taxableThisMonth?: number } }).statutory?.taxableThisMonth ?? 0), 0);
-  const ytdTds = ytd.reduce((s, p) => s + Number((p.snapshot as { statutory?: { tds?: number } }).statutory?.tds ?? 0), 0);
-  const monthsLeft = 12 - ((mb.month - 4 + 12) % 12);
+  adjustments.push(...inputs.adjustments);
 
-  const ptSlabs = emp.location?.state ? await tx.ptSlab.findMany({ where: { state: emp.location.state, validFrom: { lte: mb.end } } }) : [];
   let res;
   try {
-    res = calculate({
-      month: mb.month, calendarDays: mb.days, payableDays, lopDays: Math.min(lop, payableDays),
-      structure: {
-        lines: structure.lines.map((l) => ({ code: l.component.code, name: l.component.name, monthly: Number(l.monthlyAmount), isTaxable: l.component.isTaxable, isPfWage: l.component.isPfWage, isEsiWage: l.component.isEsiWage, sortOrder: l.component.sortOrder })),
-        pfApplicable: structure.pfApplicable, esiApplicable: structure.esiApplicable, ptApplicable: structure.ptApplicable, declaredDeductions: Number(structure.declaredDeductions),
-      },
-      adjustments, rates: rc.rates, ptSlabs, gender: emp.gender,
-      tax: { regime: pickRegime(rc.regimes, fy, structure.taxRegime), ytdTaxableIncome: ytdTaxable, ytdTds, monthsLeftInclThis: monthsLeft },
-      lwf: lwfFor(rc.lwf, emp.location?.state, mb.month),
-    });
+    res = runPack(pack, {
+      month: mb.month, year: mb.year, calendarDays: mb.days, payableDays, lopDays: Math.min(lop, payableDays),
+      payDivisor: rc.policy.payableDaysBasis === 'fixed_30' ? 30 : rc.policy.payableDaysBasis === 'fixed_26' ? 26 : 'calendar',
+      structure: { lines, flags: { pfApplicable: structure.pfApplicable, esiApplicable: structure.esiApplicable, ptApplicable: structure.ptApplicable, declaredDeductions: Number(structure.declaredDeductions) } },
+      adjustments,
+      employee: { nationality: juris.nationality, dateOfBirth: emp.dateOfBirth, joiningDate: emp.joiningDate, lastWorkingDate: emp.lastWorkingDate, employmentType: emp.employmentType, gender: emp.gender, region: juris.region, zone: juris.zone, leavesThisPeriod },
+      params: inputs.params,
+    }, (rc.entity.calculatorChoices ?? {}) as Record<string, string>);
   } catch (e) {
     if ((e as Error).message === 'NEGATIVE_NET') return { skipped: 'deductions exceed earnings - review adjustments' };
     throw e;
@@ -121,18 +123,19 @@ async function payslipFor(tx: Tx, runId: bigint, emp: Prisma.EmployeeGetPayload<
     employee: {
       code: emp.employeeCode, name: [emp.firstName, emp.lastName].filter(Boolean).join(' '), designation: emp.designation?.name ?? null,
       department: emp.department?.name ?? null, location: emp.location?.name ?? null, state: emp.location?.state ?? null,
-      joiningDate: ymd(emp.joiningDate), uan: emp.uan, esiNumber: emp.esiNumber,
+      joiningDate: ymd(emp.joiningDate), uan: emp.uan, esiNumber: emp.esiNumber, statutoryIds: emp.statutoryIds,
       pan: emp.panNumber ? mask(safe(emp.panNumber)) : null,
       bank: bank ? { last4: bank.last4, ifsc: bank.ifsc, accountEnc: bank.accountNo } : null,
     },
-    taxRegime: structure.taxRegime, encashment: enc, structureId: structure.publicId, ctcAnnual: Number(structure.ctcAnnual),
+    pack: { code: pack.code, version: pack.version, entity: rc.entity.code }, currency: rc.entity.currency,
+    ...inputs.snapshot, structureId: structure.publicId, ctcAnnual: Number(structure.ctcAnnual),
     days: { calendar: mb.days, payable: payableDays, lop, forSalary: res.daysForSalary },
-    statutory: res.statutory,
+    statutory: res.statutory, accruals: res.accruals,
   };
   const slip = await tx.payslip.create({
     data: {
       runId, employeeId: emp.id, calendarDays: mb.days, payableDays, lopDays: lop, gross: res.gross, deductions: res.deductions, net: res.net,
-      employerCost: res.employerCost, snapshot: snapshot as Prisma.InputJsonValue,
+      employerCost: res.employerCost, currency: rc.entity.currency, snapshot: snapshot as unknown as Prisma.InputJsonValue,
       lines: { create: res.lines.map((l) => ({ componentCode: l.code, componentName: l.name, kind: l.kind, amount: l.amount, sortOrder: l.sortOrder })) },
     },
   });
@@ -142,10 +145,47 @@ async function payslipFor(tx: Tx, runId: bigint, emp: Prisma.EmployeeGetPayload<
 const safe = (v: string) => { try { return decrypt(v); } catch { return ''; } };
 const empInclude = { location: true, department: true, designation: true, bankAccounts: true } as const;
 
-export async function createRun(ctx: AuthContext, m: RequestMeta, period: string) {
+async function entityByPublicId(tx: Tx, publicId?: string) {
+  if (!publicId) return defaultEntity(tx);
+  const e = await tx.legalEntity.findUnique({ where: { publicId } });
+  if (!e || !e.isActive) throw notFound('Legal entity');
+  return e;
+}
+
+export async function createRun(ctx: AuthContext, m: RequestMeta, period: string, legalEntityId?: string) {
   return withTx(async (tx) => {
-    const run = await tx.payrollRun.create({ data: { period: toDate(period), createdBy: ctx.userId } });
-    await audit(tx, ctx, m, { action: 'create', module: 'payroll.run', entityId: run.publicId, newValue: { period } });
+    const ent = await entityByPublicId(tx, legalEntityId);
+    const run = await tx.payrollRun.create({ data: { period: toDate(period), createdBy: ctx.userId, legalEntityId: ent.id, currency: ent.currency } });
+    await audit(tx, ctx, m, { action: 'create', module: 'payroll.run', entityId: run.publicId, newValue: { period, entity: ent.code } });
+    return run;
+  });
+}
+
+/**
+ * CR-06 / FR-PEN-004: off-cycle final settlement for separated employees of one legal entity. The period is the
+ * month of the last working day; the due date comes from the entity's pack (India 2 working days, UAE 14 days).
+ */
+export async function createOffCycleRun(ctx: AuthContext, m: RequestMeta, employeePublicIds: string[], reason: 'final_settlement' | 'correction') {
+  return withTx(async (tx) => {
+    const emps = await tx.employee.findMany({ where: { publicId: { in: employeePublicIds }, deletedAt: null }, select: { id: true, publicId: true, lastWorkingDate: true, legalEntityId: true, location: { select: { legalEntityId: true } } } });
+    if (emps.length !== employeePublicIds.length) throw notFound('Employee');
+    if (reason === 'final_settlement' && emps.some((e) => !e.lastWorkingDate)) throw unprocessable('Record the separation (last working day) first', 'NO_SEPARATION');
+    const months = new Set(emps.map((e) => ymd(e.lastWorkingDate ?? new Date()).slice(0, 7)));
+    if (months.size > 1) throw unprocessable('All employees in one off-cycle run must leave in the same month');
+    const fallback = (await defaultEntity(tx)).id;
+    const entIds = new Set(emps.map((e) => entityIdOf(e, fallback)));
+    if (entIds.size > 1) throw unprocessable('All employees in one off-cycle run must belong to the same legal entity');
+    const ent = (await tx.legalEntity.findUnique({ where: { id: [...entIds][0] } }))!;
+    const pack = packOf(ent);
+    const period = `${[...months][0]}-01`;
+    const regular = await tx.payrollRun.findFirst({ where: { period: toDate(period), kind: 'regular', status: { in: ['finalised', 'paid'] }, ...(await runEntityWhere(tx, ent.id)) } });
+    if (regular) throw conflict('The regular run for that month is already finalised; settle through it or the next month');
+    const lastDay = emps.map((e) => e.lastWorkingDate!).sort((a, b) => b.getTime() - a.getTime())[0] ?? new Date();
+    // India keeps its company setting (payroll.settlement); other packs use their statutory deadline.
+    const due = pack.code === 'IN' ? { days: (await getSetting<{ dueWorkingDays: number }>('payroll.settlement')).dueWorkingDays, workingDays: true } : pack.settlementDue;
+    const dueDate = due.workingDays ? toDate(addWorkingDays(ymd(lastDay), due.days)) : new Date(lastDay.getTime() + due.days * 86_400_000);
+    const run = await tx.payrollRun.create({ data: { period: toDate(period), kind: 'off_cycle', employeeIds: emps.map((e) => e.id), reason, dueDate, createdBy: ctx.userId, legalEntityId: ent.id, currency: ent.currency } });
+    await audit(tx, ctx, m, { action: 'create', module: 'payroll.run', entityId: run.publicId, newValue: { period, kind: 'off_cycle', reason, employees: employeePublicIds, dueDate: ymd(dueDate), entity: ent.code } });
     return run;
   });
 }
@@ -161,34 +201,40 @@ export async function processRun(ctx: AuthContext, m: RequestMeta, publicId: str
   try {
     const period = ymd(run.period);
     const mb = monthBounds(period);
-    await lockPeriod(ctx, m, mb.startS, mb.endS); // FR-ATT-010
-    const policy = (await prisma.setting.findUnique({ where: { key: 'payroll.policy' } }))?.value as { missingAttendanceIsLop?: boolean } | undefined;
-    const rates = await ratesFor(period);
-    const rc: RunContext = {
-      period, rates, regimes: await taxRegimes(), missingIsLop: policy?.missingAttendanceIsLop ?? true,
-      lopOverrides: ((run.inputs as { lop?: Record<string, number> })?.lop) ?? {}, lwf: await lwfRules(),
-    };
-    const employees = await prisma.employee.findMany({
-      where: { deletedAt: null, joiningDate: { lte: mb.end }, OR: [{ lastWorkingDate: null }, { lastWorkingDate: { gte: mb.start } }] },
+    // FR-ATT-010: a regular run locks the month for everyone; an off-cycle run only reads attendance.
+    const entity = run.legalEntityId ? await prisma.legalEntity.findUnique({ where: { id: run.legalEntityId } }) : await defaultEntity();
+    const rc = await runContext(period, run.inputs, entity ?? undefined);
+    const isDefault = rc.entity.id === (await defaultEntity()).id;
+    // CR-06: employees already settled in an off-cycle run for this month are left out of the regular run.
+    const settled = run.kind === 'regular'
+      ? (await prisma.payrollRun.findMany({ where: { period: run.period, kind: 'off_cycle', status: { in: ['review', 'finalised', 'paid'] }, OR: [{ legalEntityId: rc.entity.id }, ...(isDefault ? [{ legalEntityId: null }] : [])] }, select: { employeeIds: true } })).flatMap((r) => r.employeeIds)
+      : [];
+    const employees = (await prisma.employee.findMany({
+      where: {
+        deletedAt: null, joiningDate: { lte: mb.end }, OR: [{ lastWorkingDate: null }, { lastWorkingDate: { gte: mb.start } }],
+        ...(run.kind === 'off_cycle' ? { id: { in: run.employeeIds } } : settled.length ? { id: { notIn: settled } } : {}),
+      },
       include: empInclude, orderBy: { employeeCode: 'asc' },
-    });
+    })).filter((e) => entityIdOf(e, isDefault ? rc.entity.id : -1n) === rc.entity.id); // one run = one legal entity
 
+    // FR-ATT-010: a regular run locks the month for its own entity's employees; an off-cycle run only reads.
+    if (run.kind === 'regular') await lockPeriod(ctx, m, mb.startS, mb.endS, employees.map((e) => e.id));
     return await withTx(async (tx) => {
       await tx.payrollAdjustment.updateMany({ where: { runId: run.id }, data: { runId: null } });
       await tx.payslip.deleteMany({ where: { runId: run.id } });
       const skipped: { employee: string; reason: string }[] = [];
-      const t = { employees: 0, gross: 0, deductions: 0, net: 0, employerCost: 0, epf: 0, eps: 0, esi: 0, pt: 0, tds: 0 };
+      const t: Record<string, number> = { employees: 0, gross: 0, deductions: 0, net: 0, employerCost: 0, ...Object.fromEntries(Object.keys(rc.pack.totals).map((k) => [k, 0])) };
       for (const e of employees) {
         const r = await payslipFor(tx, run.id, e, rc);
         if ('skipped' in r) { skipped.push({ employee: e.employeeCode, reason: r.skipped! }); continue; }
-        const s = r.res!.statutory;
+        const s = r.res!.statutory as Record<string, unknown>;
         t.employees++; t.gross += r.res!.gross; t.deductions += r.res!.deductions; t.net += r.res!.net; t.employerCost += r.res!.employerCost;
-        t.epf += s.epfEmployee + s.epfEmployer; t.eps += s.eps; t.esi += s.esiEmployee + s.esiEmployer; t.pt += s.pt; t.tds += s.tds;
+        for (const [k, keys] of Object.entries(rc.pack.totals)) t[k] += keys.reduce((a, key) => a + Number(s[key] ?? 0), 0); // pack-declared totals
       }
-      const totals = { ...Object.fromEntries(Object.entries(t).map(([k, v]) => [k, r2(v)])), skipped };
+      const totals = { ...Object.fromEntries(Object.entries(t).map(([k, v]) => [k, r2(v)])), currency: rc.entity.currency, pack: rc.pack.code, skipped };
       await tx.payrollRun.update({
         where: { id: run.id },
-        data: { status: 'review', totals: totals as Prisma.InputJsonValue, ratesSnapshot: rates as unknown as Prisma.InputJsonValue, processedBy: ctx.userId, processedAt: new Date() },
+        data: { status: 'review', totals: totals as Prisma.InputJsonValue, ratesSnapshot: { pack: rc.pack.code, version: rc.pack.version, ...rc.base } as unknown as Prisma.InputJsonValue, processedBy: ctx.userId, processedAt: new Date() },
       });
       await audit(tx, ctx, m, { action: 'process', module: 'payroll.run', entityId: publicId, newValue: totals });
       return totals;
@@ -200,12 +246,18 @@ export async function processRun(ctx: AuthContext, m: RequestMeta, publicId: str
 }
 
 /** FR-PAY-007: a second person finalises; afterwards run and payslips are immutable (DB trigger). */
-export async function finaliseRun(ctx: AuthContext, m: RequestMeta, publicId: string) {
+export async function finaliseRun(ctx: AuthContext, m: RequestMeta, publicId: string, selfReason?: string) {
+  const policy = await getSetting<PayrollPolicy>('payroll.policy');
   return withTx(async (tx) => {
     const run = await tx.payrollRun.findUnique({ where: { publicId } });
     if (!run) throw notFound('Payroll run');
     if (run.status !== 'review') throw conflict('Only a run in review can be finalised');
-    if (run.processedBy === ctx.userId) throw forbidden('A different person must finalise the run (maker-checker)');
+    // D27: one-person payroll teams may self-finalise only when the policy allows it, and must give a reason.
+    if (run.processedBy === ctx.userId) {
+      if (policy.makerChecker !== 'self_with_reason') throw forbidden('A different person must finalise the run (maker-checker)');
+      if (!selfReason || selfReason.trim().length < 10) throw unprocessable('Give a reason (10+ characters) to finalise a run you processed', 'REASON_REQUIRED');
+      await audit(tx, ctx, m, { action: 'self_finalise', module: 'payroll.run', entityId: publicId, newValue: { reason: selfReason } });
+    }
     await tx.payrollRun.update({ where: { id: run.id }, data: { status: 'finalised', finalisedBy: ctx.userId, finalisedAt: new Date() } });
     const claims = await tx.payrollAdjustment.findMany({ where: { runId: run.id, reimbursementId: { not: null } }, select: { reimbursementId: true } });
     if (claims.length) await tx.reimbursementClaim.updateMany({ where: { id: { in: claims.map((c) => c.reimbursementId!) } }, data: { status: 'paid' } });

@@ -1,3 +1,5 @@
+import { regularRunFor } from '../org/entities';
+import { getSetting } from '../../lib/settings';
 import type { AttendanceEvent, DayStatus, Shift } from '@prisma/client';
 import { prisma, withTx, type Tx } from '../../lib/prisma';
 import { audit } from '../../lib/audit';
@@ -8,8 +10,6 @@ import type { AuthContext, RequestMeta } from '../../lib/context';
 import { nonWorkingDays, shiftOn } from './calendar.service';
 import { evaluatePunch } from '../anomaly/anomaly.service';
 
-const PRESENT_RATIO = 0.75;
-const HALF_RATIO = 0.4;
 
 function shiftWindow(shift: Shift, date: string, tz: string) {
   const start = zonedInstant(date, shift.startTime, tz);
@@ -55,6 +55,8 @@ export async function recomputeDay(tx: Tx, employeeId: bigint, date: string) {
   const off = (await nonWorkingDays(tx, employeeId, date, date)).get(date);
   const onLeave = await tx.leaveRequest.findFirst({ where: { employeeId, status: { in: ['approved', 'cancel_requested'] }, startDate: { lte: toDate(date) }, endDate: { gte: toDate(date) } }, select: { isHalfDay: true } });
   const scheduled = win?.scheduled ?? 8 * 60;
+  // D3: thresholds come from the declared attendance.policy setting (defaults 0.75 / 0.4).
+  const { presentRatio: PRESENT_RATIO, halfDayRatio: HALF_RATIO } = await getSetting<{ presentRatio: number; halfDayRatio: number }>('attendance.policy', tx);
   let status: DayStatus;
   if (events.length && (p.open || worked >= scheduled * PRESENT_RATIO)) status = 'present';
   else if (events.length && worked >= scheduled * HALF_RATIO) status = 'half_day';
@@ -107,9 +109,9 @@ export async function punch(ctx: AuthContext, m: RequestMeta, input: PunchInput)
   });
 }
 
-/** True once payroll for the date's month has been processed (FR-ATT-010). */
-export async function periodLocked(tx: Tx, date: string) {
-  const run = await tx.payrollRun.findUnique({ where: { period: toDate(`${date.slice(0, 7)}-01`) }, select: { status: true } });
+/** True once payroll for the date's month has been processed for the employee's legal entity (FR-ATT-010). */
+export async function periodLocked(tx: Tx, date: string, employeeId: bigint) {
+  const run = await regularRunFor(tx, employeeId, toDate(`${date.slice(0, 7)}-01`));
   return !!run && run.status !== 'draft';
 }
 
@@ -117,7 +119,7 @@ export async function periodLocked(tx: Tx, date: string) {
 export async function correctDay(ctx: AuthContext, m: RequestMeta, employeeId: bigint, date: string, patch: { status?: DayStatus; firstIn?: Date; lastOut?: Date }, reason: string) {
   return withTx(async (tx) => {
     const before = await tx.attendanceDay.findUnique({ where: { employeeId_date: { employeeId, date: toDate(date) } } });
-    if (before?.isLocked || (await periodLocked(tx, date))) throw unprocessable('Attendance for this period is locked', 'LOCKED');
+    if (before?.isLocked || (await periodLocked(tx, date, employeeId))) throw unprocessable('Attendance for this period is locked', 'LOCKED');
     const worked = patch.firstIn && patch.lastOut ? minutesBetween(patch.firstIn, patch.lastOut) : undefined;
     const data = { ...patch, ...(worked !== undefined ? { workedMinutes: Math.max(0, worked) } : {}) };
     const row = await tx.attendanceDay.upsert({ where: { employeeId_date: { employeeId, date: toDate(date) } }, create: { employeeId, date: toDate(date), status: 'absent', ...data }, update: data });
@@ -126,10 +128,11 @@ export async function correctDay(ctx: AuthContext, m: RequestMeta, employeeId: b
   });
 }
 
-export async function lockPeriod(ctx: AuthContext, m: RequestMeta, from: string, to: string) {
+/** Locks the period's attendance; with employeeIds, only for those people (one legal entity's run). */
+export async function lockPeriod(ctx: AuthContext, m: RequestMeta, from: string, to: string, employeeIds?: bigint[]) {
   return withTx(async (tx) => {
-    const r = await tx.attendanceDay.updateMany({ where: { date: { gte: toDate(from), lte: toDate(to) }, isLocked: false }, data: { isLocked: true } });
-    await audit(tx, ctx, m, { action: 'lock', module: 'attendance', entityId: `${from}..${to}`, newValue: { rows: r.count } });
+    const r = await tx.attendanceDay.updateMany({ where: { date: { gte: toDate(from), lte: toDate(to) }, isLocked: false, ...(employeeIds ? { employeeId: { in: employeeIds } } : {}) }, data: { isLocked: true } });
+    await audit(tx, ctx, m, { action: 'lock', module: 'attendance', entityId: `${from}..${to}`, newValue: { rows: r.count, employees: employeeIds?.length ?? 'all' } });
     return r.count;
   });
 }

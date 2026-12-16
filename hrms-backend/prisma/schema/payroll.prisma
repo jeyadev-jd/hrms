@@ -22,6 +22,19 @@ enum PayrollStatus {
   paid
 }
 
+/// CR-06: regular monthly run, or an off-cycle run (final settlement, correction) for named employees.
+enum PayrollRunKind {
+  regular
+  off_cycle
+}
+
+enum DeclarationStatus {
+  draft
+  submitted
+  approved
+  rejected
+}
+
 enum ClaimStatus {
   pending
   approved
@@ -130,26 +143,37 @@ model TaxSlabConfig {
 }
 
 model PayrollRun {
-  id            BigInt        @id @default(autoincrement())
-  publicId      String        @unique @default(uuid()) @map("public_id") @db.Uuid
-  period        DateTime      @unique @db.Date // first day of the month
-  status        PayrollStatus @default(draft)
-  ratesSnapshot Json?         @map("rates_snapshot")
+  id            BigInt         @id @default(autoincrement())
+  publicId      String         @unique @default(uuid()) @map("public_id") @db.Uuid
+  /// First day of the month. Unique for regular runs only (partial index in SQL); off-cycle runs share the period.
+  period        DateTime       @db.Date
+  kind          PayrollRunKind @default(regular)
+  /// FR-JUR / CR-02: each run belongs to one legal entity (and so one pack and one currency).
+  legalEntityId BigInt?        @map("legal_entity_id")
+  currency      String         @default("INR") @db.VarChar(3)
+  /// Off-cycle only: employees in the run, why, and the legal due date supplied by the pack (FR-PEN-004).
+  employeeIds   BigInt[]       @default([]) @map("employee_ids")
+  reason        String?        @db.VarChar(40) // final_settlement | correction
+  dueDate       DateTime?      @map("due_date") @db.Date
+  status        PayrollStatus  @default(draft)
+  ratesSnapshot Json?          @map("rates_snapshot")
   totals        Json?
   /// HR corrections on a draft run: { lop: { "<employee public id>": days } }
-  inputs        Json          @default("{}")
-  processedBy   BigInt?       @map("processed_by")
-  processedAt   DateTime?     @map("processed_at") @db.Timestamptz
-  finalisedBy   BigInt?       @map("finalised_by")
-  finalisedAt   DateTime?     @map("finalised_at") @db.Timestamptz
-  paidAt        DateTime?     @map("paid_at") @db.Timestamptz
-  paymentRef    String?       @map("payment_ref") @db.VarChar(100)
-  createdBy     BigInt?       @map("created_by")
-  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  inputs        Json           @default("{}")
+  processedBy   BigInt?        @map("processed_by")
+  processedAt   DateTime?      @map("processed_at") @db.Timestamptz
+  finalisedBy   BigInt?        @map("finalised_by")
+  finalisedAt   DateTime?      @map("finalised_at") @db.Timestamptz
+  paidAt        DateTime?      @map("paid_at") @db.Timestamptz
+  paymentRef    String?        @map("payment_ref") @db.VarChar(100)
+  createdBy     BigInt?        @map("created_by")
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz
 
+  legalEntity LegalEntity?        @relation(fields: [legalEntityId], references: [id], onDelete: Restrict)
   payslips    Payslip[]
   adjustments PayrollAdjustment[]
 
+  @@index([period])
   @@map("payroll_runs")
 }
 
@@ -165,6 +189,8 @@ model Payslip {
   deductions   Decimal  @db.Decimal(12, 2)
   net          Decimal  @db.Decimal(12, 2)
   employerCost Decimal  @map("employer_cost") @db.Decimal(12, 2)
+  /// FR-PEN-005: every amount on the payslip is in this currency.
+  currency     String   @default("INR") @db.VarChar(3)
   /// Frozen copy of everything the payslip, statutory files and bank file need (name, UAN, bank last4, PF/ESI wages...).
   snapshot     Json
   pdfKey       String?  @map("pdf_key")
@@ -231,6 +257,16 @@ model ReimbursementClaim {
   billDate      DateTime    @map("bill_date") @db.Date
   vendorName    String      @map("vendor_name") @db.VarChar(200)
   vendorGstin   String?     @map("vendor_gstin") @db.VarChar(15)
+  /// CR-07: recipient GSTIN printed on the invoice (must be one of the company's registrations for credit).
+  buyerGstin    String?     @map("buyer_gstin") @db.VarChar(15)
+  /// FR-CLM-001: claim tax by pack - 'gst' (India), 'vat' (UAE) ... and the supplier's tax id (GSTIN, TRN ...).
+  taxKind       String      @default("gst") @map("tax_kind") @db.VarChar(10)
+  vendorTaxId   String?     @map("vendor_tax_id") @db.VarChar(20)
+  /// Tax lines as printed on the invoice, e.g. [{"code":"VAT","rate":5,"amount":12.5}].
+  taxLines      Json        @default("[]") @map("tax_lines")
+  currency      String      @default("INR") @db.VarChar(3)
+  /// goods | service | hotel | restaurant - decides the place-of-supply rule (IGST Act s.10 / s.12).
+  supplyKind    String      @default("service") @map("supply_kind") @db.VarChar(20)
   placeOfSupply String?     @map("place_of_supply") @db.VarChar(2) // GST state code
   hsnSac        String?     @map("hsn_sac") @db.VarChar(8)
   taxableValue  Decimal     @map("taxable_value") @db.Decimal(12, 2)
@@ -240,7 +276,10 @@ model ReimbursementClaim {
   sgst          Decimal     @default(0) @db.Decimal(12, 2)
   igst          Decimal     @default(0) @db.Decimal(12, 2)
   total         Decimal     @db.Decimal(12, 2)
-  itcEligible   Boolean     @default(false) @map("itc_eligible") // bill raised on company GSTIN
+  itcEligible   Boolean     @default(false) @map("itc_eligible") // set by the finance approval level, never the claimant
+  /// Why credit is not available (blocked s.17(5), no company GSTIN, not registered in that state...) - null if eligible.
+  itcReason     String?     @map("itc_reason") @db.VarChar(200)
+  itcDecidedBy  BigInt?     @map("itc_decided_by")
   description   String?
   status        ClaimStatus @default(pending)
   createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz
@@ -251,4 +290,33 @@ model ReimbursementClaim {
 
   @@index([employeeId, status])
   @@map("reimbursement_claims")
+}
+
+/// FR-PAY-011 / CR-11: the employee's own tax declaration per tax year, checked by payroll before it counts.
+model TaxDeclaration {
+  id                 BigInt            @id @default(autoincrement())
+  publicId           String            @unique @default(uuid()) @map("public_id") @db.Uuid
+  employeeId         BigInt            @map("employee_id")
+  taxYear            Int               @map("tax_year") @db.SmallInt // start year: 2026 = tax year 2026-27
+  regime             TaxRegimeType     @default(new)
+  /// Mid-year joiners: salary and TDS from earlier employers in the same tax year.
+  prevEmployerIncome Decimal           @default(0) @map("prev_employer_income") @db.Decimal(12, 2)
+  prevEmployerTds    Decimal           @default(0) @map("prev_employer_tds") @db.Decimal(12, 2)
+  /// HRA exemption inputs (old regime): annual rent paid and whether the city is a metro (50% vs 40% of basic).
+  rentPaidAnnual     Decimal           @default(0) @map("rent_paid_annual") @db.Decimal(12, 2)
+  metroCity          Boolean           @default(false) @map("metro_city")
+  /// Old-regime deductions by section, e.g. {"80C": 150000, "80D": 25000}. Capped by the pack's limits.
+  sections           Json              @default("{}")
+  status             DeclarationStatus @default(draft)
+  reviewNote         String?           @map("review_note")
+  reviewedBy         BigInt?           @map("reviewed_by")
+  reviewedAt         DateTime?         @map("reviewed_at") @db.Timestamptz
+  version            Int               @default(1)
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@unique([employeeId, taxYear])
+  @@map("tax_declarations")
 }

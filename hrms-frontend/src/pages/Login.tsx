@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { QRCodeSVG } from 'qrcode.react';
 import { api } from '../lib/api';
 import { useAuth, type Me } from '../lib/auth';
-import { Button, ErrorText, Field, Input, PasswordInput } from '../components/ui';
+import { Button, Input, Field, ErrorText, PasswordInput } from '../components/ui';
 import { GmLogo } from '../components/GmLogo';
 
 type Step = { kind: 'password' } | { kind: 'mfa'; ticket: string; setup: { secret: string; otpauthUri: string } | null } | { kind: 'forgot' };

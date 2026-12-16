@@ -4,7 +4,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { api, qs } from '../../lib/api';
 import { useOrg } from '../../lib/org';
 import { date } from '../../lib/format';
-import { Badge, Button, Card, ErrorText, Field, Input, Modal, Select, Status, Table } from '../../components/ui';
+import { Button, Input, Select, Field, Card, Badge, Status, Table, Modal, ErrorText } from '../../components/ui';
 import { toast } from '../../components/toast';
 
 type Shift = { id: string; name: string; startTime: string; endTime: string; breakMinutes: number; graceMinutes: number; otThresholdMin: number; crossesMidnight: boolean; isActive: boolean };
@@ -52,7 +52,7 @@ export default function Shifts() {
           </Table>
         </Card>
 
-        <Card pad={false} title={<span>Holidays · {locName(location)}</span>} action={<Input type="number" value={year} onChange={(e) => setYear(Number(e.target.value))} className="h-7 w-20 text-[12.5px]" aria-label="Year" />}>
+        <Card pad={false} title={<span>Holidays · {locName(location)}</span>} action={<Input type="number" value={year} onChange={(e) => setYear(Number(e.target.value))} className="h-9 w-auto min-w-40 text-[13px]" aria-label="Year" />}>
           <div className="flex flex-wrap items-end gap-2 border-b border-line p-3">
             <Field label="Date"><Input type="date" value={h.date} onChange={(e) => setH({ ...h, date: e.target.value })} /></Field>
             <Field label="Name" className="flex-1"><Input value={h.name} onChange={(e) => setH({ ...h, name: e.target.value })} placeholder="Pongal" /></Field>

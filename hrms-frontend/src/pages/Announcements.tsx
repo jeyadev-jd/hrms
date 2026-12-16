@@ -5,7 +5,7 @@ import { api } from '../lib/api';
 import { useCan } from '../lib/auth';
 import { useOrg } from '../lib/org';
 import { date } from '../lib/format';
-import { Badge, Button, Card, Empty, ErrorText, Field, Input, Modal, PageHeader, Table, Textarea, cx } from '../components/ui';
+import { cx, Button, Input, Textarea, Field, Card, Badge, Empty, PageHeader, Table, Modal, ErrorText } from '../components/ui';
 import { toast } from '../components/toast';
 
 type Ann = { id: string; title: string; body: string; createdAt: string; targeted: boolean };

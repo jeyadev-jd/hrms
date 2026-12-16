@@ -75,7 +75,8 @@ Each of these is deliberate and covered by the SRS:
 | Control | Where |
 |---|---|
 | Append-only `audit_logs`, `policy_acks`, `consents`, `policies` | DB triggers in migrations |
-| Payroll lock on finalised runs and payslips; maker-checker (processor ≠ finaliser) | triggers + `payroll.service.ts` |
+| Payroll lock on finalised runs and payslips; maker-checker (processor ≠ finaliser unless `payroll.policy.makerChecker = self_with_reason`, which demands an audited reason) | triggers + `payroll.service.ts` |
+| 2-step sign-in for any role with sensitive access at dept/all scope (`grantsNeedMfa`) | `rbac/catalog.ts`, `auth.service.ts` |
 | Attendance period lock after payroll processing | trigger + `lockPeriod()` |
 | Leave ledger is the source of truth; `leave_balances` is a cache, checked nightly | `leave.service.ts`, worker |
 | Field encryption (PAN, Aadhaar, bank account) and masking in output DTOs | `lib/crypto.ts`, `employees.dto.ts` |
@@ -84,6 +85,7 @@ Each of these is deliberate and covered by the SRS:
 | Uploads checked by magic bytes; downloads only via signed, expiring links | `lib/storage.ts`, `modules/documents` |
 | Idempotency keys on money-moving POSTs; optimistic locking (`version`, 409) | `middleware/idempotency.ts` |
 | Statutory values are data, never hard-coded in logic | `statutory_configs`, `pt_slabs`, `tax_slabs`, settings |
+| Every setting is declared in `lib/settings.ts` and read with `getSetting()`; never read `prisma.setting` with an inline default | `lib/settings.ts` |
 
 The rules for these controls:
 - New routes get `permit(...)` plus scope checks.
@@ -152,8 +154,13 @@ Modules:
   5. the flow enum in `approvals.routes.ts`;
   6. a seeded flow;
   7. the type in the frontend `pages/admin/Flows.tsx`.
+- **Core + jurisdiction packs (review CR-01..04, CR-22).** The core knows no country. Country law lives in `src/packs/<code>/` (India `in`, UAE mainland `ae`, DIFC `ae-difc`), each implementing `JurisdictionPack` (`src/packs/types.ts`): calculators, declared settings, document types, claim tax, files, settlement deadline.
+  - Each legal entity (`legal_entities`) runs one pack. Employee entity = own, else location's, else default (`modules/org/entities.ts`). One payroll run = one entity and one currency.
+  - Add a country: new folder under `src/packs/`, one line in `registry.ts`, its settings in `settings-index.ts`, tests. If the core must change, that is a core defect: fix the core generically.
+  - `tests/core-neutral.test.ts` fails if core code names a statutory scheme beyond the shrinking legacy list. Never raise a number there; lower it when you move code into a pack.
+  - `src/packs/in/reference-engine.ts` is the frozen v0.3 engine for `tests/pack-parity.test.ts`. Do not change or use it.
 - **Payroll.**
-  - `engine.ts` is pure (no I/O) and unit-tested in `payroll-engine.test.ts`; `payroll.service.ts` gathers its inputs.
+  - `src/packs/engine.ts` is pure (no I/O); `modules/payroll/engine.ts` is the v0.3 India adapter over it; `payroll.service.ts` gathers inputs and calls the entity's pack.
   - Run states: draft → processing → review → finalised → paid.
   - PF, ESI, PT, LWF, TDS (with surcharge), GST on reimbursements.
   - The finance team must confirm all statutory figures.
@@ -163,6 +170,8 @@ Modules:
   - Dev: Mailpit (`docker compose up -d mail`, inbox http://localhost:8025).
   - No `SMTP_HOST` set = log only.
   - Production requires TLS.
+- **Settings.** Add a new setting to `SETTINGS` in `lib/settings.ts` (fields, type, default, owner, pack). The API and the Settings screen pick it up; no other registration.
+- **Review of v0.3.** `../docs/REVIEW_v0.3_RESPONSE.md` tracks each drawback (D) and change (CR): done, partial, open.
 - **Requirement IDs.** Cite the ID in a comment where you implement it (`// FR-LEV-004: …`). The SRS map and the graph rely on it.
 
 ## 5. Project graph (graphify)

@@ -30,20 +30,57 @@ model Designation {
   @@map("designations")
 }
 
-model Location {
-  id         BigInt   @id @default(autoincrement())
-  publicId   String   @unique @default(uuid()) @map("public_id") @db.Uuid
-  name       String   @unique @db.VarChar(120)
-  address    String?
-  state      String?  @db.VarChar(60)
-  timeZone   String   @default("Asia/Kolkata") @map("time_zone") @db.VarChar(60)
-  geoLat     Decimal? @map("geo_lat") @db.Decimal(9, 6)
-  geoLng     Decimal? @map("geo_lng") @db.Decimal(9, 6)
-  geoRadiusM Int?     @map("geo_radius_m")
-  geoBlock   Boolean  @default(false) @map("geo_block")
-  isActive   Boolean  @default(true) @map("is_active")
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+/// FR-JUR-001 (review CR-02): a legal entity (company registration) in one country. Each runs one jurisdiction
+/// pack (FR-JUR-003) from packFrom. A client can have several, e.g. an Indian company and a Dubai branch.
+model LegalEntity {
+  id                BigInt   @id @default(autoincrement())
+  publicId          String   @unique @default(uuid()) @map("public_id") @db.Uuid
+  code              String   @unique @db.VarChar(20)
+  name              String   @db.VarChar(200)
+  country           String   @db.VarChar(2) // ISO 3166-1 alpha-2
+  packCode          String   @map("pack_code") @db.VarChar(20) // IN, AE, AE-DIFC ...
+  packFrom          DateTime @default(now()) @map("pack_from") @db.Date
+  /// FR-JUR-003: earlier packs, newest first: [{"pack": "IN", "from": "2026-04-01", "to": "2027-03-31"}].
+  packHistory       Json     @default("[]") @map("pack_history")
+  currency          String   @db.VarChar(3) // ISO 4217
+  locale            String   @default("en-IN") @db.VarChar(20)
+  timeZone          String   @default("Asia/Kolkata") @map("time_zone") @db.VarChar(60)
+  /// Weekend days, 0 = Sunday ... 6 = Saturday (FR-CAL-001).
+  weekendDays       Int[]    @default([0]) @map("weekend_days")
+  /// Tax, social-security and labour registrations, e.g. {"gstin": "...", "pfCode": "..."} or {"molEstablishmentId": "..."}.
+  registrations     Json     @default("{}")
+  /// FR-PEN-003: chosen alternative calculator per obligation, e.g. {"end_of_service": "ae.savings_scheme"}.
+  calculatorChoices Json     @default("{}") @map("calculator_choices")
+  /// Per-entity values for the pack's declared settings (override the company-wide value).
+  settings          Json     @default("{}")
+  isActive          Boolean  @default(true) @map("is_active")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
 
+  locations   Location[]
+  employees   Employee[]
+  payrollRuns PayrollRun[]
+
+  @@map("legal_entities")
+}
+
+model Location {
+  id            BigInt   @id @default(autoincrement())
+  publicId      String   @unique @default(uuid()) @map("public_id") @db.Uuid
+  name          String   @unique @db.VarChar(120)
+  address       String?
+  state         String?  @db.VarChar(60) // state (India), emirate (UAE), or other first-level region
+  /// FR-JUR-002: free zone or similar sub-jurisdiction inside the region, e.g. DIFC.
+  zone          String?  @db.VarChar(40)
+  legalEntityId BigInt?  @map("legal_entity_id")
+  timeZone      String   @default("Asia/Kolkata") @map("time_zone") @db.VarChar(60)
+  geoLat        Decimal? @map("geo_lat") @db.Decimal(9, 6)
+  geoLng        Decimal? @map("geo_lng") @db.Decimal(9, 6)
+  geoRadiusM    Int?     @map("geo_radius_m")
+  geoBlock      Boolean  @default(false) @map("geo_block")
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  legalEntity  LegalEntity?    @relation(fields: [legalEntityId], references: [id], onDelete: Restrict)
   employees    Employee[]
   holidays     Holiday[]
   weeklyOffs   WeeklyOffRule[]

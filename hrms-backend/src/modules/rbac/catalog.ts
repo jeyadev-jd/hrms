@@ -62,13 +62,28 @@ export const DEFAULT_ROLES: Record<string, { requiresMfa: boolean; description: 
     ],
   },
   Auditor: {
-    requiresMfa: false, description: 'Internal / external auditor (read-only)',
+    // CR-09 / D12-D13: no salary, payroll or claim data and no employee files; 2-step sign-in because the role
+    // reads users, roles, settings and the audit trail at scope "all".
+    requiresMfa: true, description: 'Internal / external auditor (read-only, no pay data)',
     grants: [
       ['users', R, 'all'], ['roles', R, 'all'], ['settings', R, 'all'], ['employees', R, 'all'], ['org', R, 'all'], ['attendance', R, 'all'],
-      ['shifts', R, 'all'], ['leave_requests', R, 'all'], ['leave_policies', R, 'all'], ['anomalies', R, 'all'], ['documents', R, 'all'],
+      ['shifts', R, 'all'], ['leave_requests', R, 'all'], ['leave_policies', R, 'all'], ['anomalies', R, 'all'],
       ['reports', R, 'all'], ['audit', R, 'all'], ['approval_flows', R, 'all'],
-      ['payroll_config', R, 'all'], ['salary_structures', R, 'all'], ['payroll_runs', R, 'all'], ['payslips', R, 'all'], ['reimbursements', R, 'all'],
       ['letters', R, 'all'], ['announcements', R, 'all'], ['imports', R, 'all'], ['overtime', R, 'all'], ['probation', R, 'all'], ['privacy', R, 'all'],
     ],
   },
 };
+
+/**
+ * FR-AUTH-005 / CR-09 (D14): resources whose read access at department or all scope forces 2-step sign-in,
+ * whatever the role is called. Custom roles such as "Finance Head" are covered automatically.
+ */
+export const SENSITIVE_RESOURCES = new Set([
+  'users', 'roles', 'settings', 'audit', 'employee_sensitive', 'documents', 'privacy',
+  'payroll_config', 'salary_structures', 'payroll_runs', 'payslips', 'reimbursements',
+]);
+export const BROAD_SCOPES = new Set<Scope>(['dept', 'all']);
+
+export function grantsNeedMfa(grants: { resource: string; scope: Scope }[]) {
+  return grants.some((g) => SENSITIVE_RESOURCES.has(g.resource) && BROAD_SCOPES.has(g.scope));
+}

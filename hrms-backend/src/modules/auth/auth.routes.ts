@@ -7,7 +7,7 @@ import { prisma } from '../../lib/prisma';
 import { notFound } from '../../lib/errors';
 import { audit } from '../../lib/audit';
 import { authenticate, csrf } from '../../middleware/core';
-import { passwordSchema } from './passwords';
+import { assertPasswordPolicy, passwordSchema } from './passwords';
 import { REFRESH_COOKIE, clearAuthCookies, setAuthCookies } from './sessions';
 import * as svc from './auth.service';
 
@@ -53,6 +53,7 @@ authRouter.post('/logout', csrf, async (req, res) => {
 
 authRouter.post('/change-password', authenticate, async (req, res) => {
   const b = parse(z.object({ currentPassword: z.string().min(1).max(128), newPassword: passwordSchema }).strict(), req.body);
+  await assertPasswordPolicy(b.newPassword);
   sendSession(res, await svc.changePassword(req.auth!, b.currentPassword, b.newPassword, meta(req)));
 });
 
@@ -64,6 +65,7 @@ authRouter.post('/forgot-password', loginLimiter, async (req, res) => {
 
 authRouter.post('/reset-password', loginLimiter, async (req, res) => {
   const b = parse(z.object({ token: z.string().min(20).max(200), newPassword: passwordSchema }).strict(), req.body);
+  await assertPasswordPolicy(b.newPassword);
   await svc.resetPassword(b.token, b.newPassword, meta(req));
   res.status(204).end();
 });

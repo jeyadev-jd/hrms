@@ -8,3 +8,6 @@ export const hm = (min: number) => `${Math.floor(min / 60)}h ${String(min % 60).
 export const today = () => new Date().toLocaleDateString('en-CA');
 export const monthLabel = (ym: string) => new Date(`${ym}-01T00:00:00`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
 export const titleCase = (s: string) => s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+/** FR-PEN-005 / FR-LOC-001: amount in its own currency; INR keeps lakh grouping. */
+export const money = (n: number | null | undefined, currency = 'INR') =>
+  n == null ? '—' : currency === 'INR' ? inr(n) : `${currency} ${Number(n).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { api } from '../../lib/api';
-import { Badge, Button, Card, ErrorText, Field, Input, Modal, Select, Status, Table } from '../../components/ui';
+import { Button, Input, Select, Field, Card, Badge, Status, Table, Modal, ErrorText } from '../../components/ui';
 import { toast } from '../../components/toast';
 
 type LT = { id: string; code: string; name: string; isPaid: boolean; annualQuota: number; accrual: 'yearly' | 'monthly'; carryForwardLimit: number; encashable: boolean; eligibility: { gender?: string; allowDuringProbation?: boolean }; isActive: boolean };

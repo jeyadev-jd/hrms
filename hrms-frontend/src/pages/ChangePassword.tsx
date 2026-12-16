@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { Button, ErrorText, Field, PasswordInput } from '../components/ui';
+import { Button, Field, ErrorText, PasswordInput } from '../components/ui';
 import { AuthFrame, finishLogin } from './Login';
 import { toast } from '../components/toast';
 

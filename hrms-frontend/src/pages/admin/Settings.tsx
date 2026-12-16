@@ -1,51 +1,89 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { date } from '../../lib/format';
-import { Button, Card, ErrorText, Textarea } from '../../components/ui';
+import { Button, Input, Select, Textarea, Field, Card, Badge, ErrorText } from '../../components/ui';
 import { toast } from '../../components/toast';
 
-type Setting = { key: string; value: unknown; validFrom: string; updatedAt: string };
-const LABEL: Record<string, string> = {
-  'company.profile': 'Company', 'company.gst': 'Company GST', 'security.password': 'Password policy', 'employee.codePattern': 'Employee code',
-  'attendance.policy': 'Attendance day rules', 'attendance.overtime': 'Overtime pay', 'attendance.compOff': 'Comp-off',
-  'leave.policy': 'Leave', 'payroll.policy': 'Payroll', 'payroll.lwf': 'Labour Welfare Fund', 'privacy.retention': 'Data retention',
-};
-const EXAMPLE: Record<string, unknown> = {
-  'company.profile': { name: 'GM IT Solutions', financialYearStartMonth: 4, timeZone: 'Asia/Kolkata' },
-  'company.gst': { gstin: '33AAAAA0000A1Z5', legalName: '' }, 'security.password': { minLength: 12 }, 'employee.codePattern': { prefix: 'EMP', width: 4 },
-  'attendance.policy': { presentRatio: 0.75, halfDayRatio: 0.4 }, 'attendance.overtime': { rateMultiplier: 2, hoursPerDay: 8, daysPerMonth: 26 },
-  'attendance.compOff': { claimWithinDays: 30, expiryDays: 90 }, 'leave.policy': { allowBackdatedDays: 30 }, 'payroll.policy': { missingAttendanceIsLop: false },
-  'payroll.lwf': { rules: [] }, 'privacy.retention': { employeeRecordYears: 8, geoDays: 365, deletedDocumentDays: 30, auditYears: 8 },
+type FieldDecl = { name: string; label: string; type: 'number' | 'integer' | 'boolean' | 'enum' | 'string' | 'json'; default: unknown; min?: number; max?: number; options?: string[]; help?: string };
+type Setting = { key: string; label: string; owner: 'system' | 'hr'; pack: string; help: string; fields: FieldDecl[]; value: Record<string, unknown>; isDefault: boolean; updatedAt: string | null };
+
+const OPTION_LABEL: Record<string, string> = {
+  calendar: 'Days in the month', fixed_30: 'Fixed 30 days', fixed_26: 'Fixed 26 days',
+  different_user: 'A second person', self_with_reason: 'Same person, with a reason',
 };
 
-/** FR-SET-001..003: system and HR settings. Each save is audited and validated by the API. */
+/**
+ * FR-SET-001..003, CR-04/05: forms are generated from the setting declarations the API returns
+ * (type, allowed values, default, owner). The API validates every save and audits it.
+ */
 export default function Settings() {
   const qc = useQueryClient();
-  const { data } = useQuery({ queryKey: ['settings'], queryFn: () => api<{ items: Setting[]; keys: string[] }>('/settings') });
+  const { data } = useQuery({ queryKey: ['settings'], queryFn: () => api<{ items: Setting[] }>('/settings') });
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      {data?.keys.map((k) => <SettingCard key={k} k={k} row={data.items.find((s) => s.key === k)} onSaved={() => qc.invalidateQueries({ queryKey: ['settings'] })} />)}
+      {data?.items.map((s) => <SettingCard key={s.key} s={s} onSaved={() => qc.invalidateQueries({ queryKey: ['settings'] })} />)}
     </div>
   );
 }
 
-function SettingCard({ k, row, onSaved }: { k: string; row?: Setting; onSaved: () => void }) {
-  const initial = JSON.stringify(row?.value ?? EXAMPLE[k] ?? {}, null, 2);
-  const [text, setText] = useState(initial);
+const toText = (f: FieldDecl, v: unknown) => (f.type === 'json' ? (v == null ? '' : JSON.stringify(v, null, 2)) : v == null ? '' : String(v));
+
+function SettingCard({ s, onSaved }: { s: Setting; onSaved: () => void }) {
+  const initial = useMemo(() => Object.fromEntries(s.fields.map((f) => [f.name, toText(f, s.value[f.name])])), [s]);
+  const [form, setForm] = useState<Record<string, string>>(initial);
   const [err, setErr] = useState<unknown>(null);
-  useEffect(() => setText(initial), [initial]);
+  useEffect(() => setForm(initial), [initial]);
+  const dirty = s.fields.some((f) => form[f.name] !== initial[f.name]);
+
   const save = async () => {
     setErr(null);
-    let value: unknown;
-    try { value = JSON.parse(text); } catch { setErr(new Error('Not valid JSON')); return; }
-    try { await api(`/settings/${k}`, { method: 'PUT', body: { value } }); toast.ok('Saved'); onSaved(); } catch (e) { setErr(e); }
+    const value: Record<string, unknown> = {};
+    for (const f of s.fields) {
+      const t = form[f.name];
+      if (f.type === 'boolean') value[f.name] = t === 'true';
+      else if (f.type === 'number' || f.type === 'integer') value[f.name] = Number(t);
+      else if (f.type === 'json') {
+        if (t.trim() === '') { value[f.name] = f.default; continue; }
+        try { value[f.name] = JSON.parse(t); } catch { setErr(new Error(`${f.label}: not valid JSON`)); return; }
+      } else value[f.name] = t;
+    }
+    try { await api(`/settings/${s.key}`, { method: 'PUT', body: { value } }); toast.ok('Saved'); onSaved(); } catch (e) { setErr(e); }
   };
+
   return (
-    <Card title={<span>{LABEL[k] ?? k} <span className="font-mono text-[11px] font-normal text-muted">{k}</span></span>}
-      action={<Button size="sm" variant="primary" disabled={text === initial} onClick={save}>Save</Button>}>
-      <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={Math.min(10, text.split('\n').length + 1)} spellCheck={false} className="font-mono text-[12px]" />
-      <div className="mt-1.5 text-[11.5px] text-muted">{row ? `Updated ${date(row.updatedAt)}` : 'Default in use'}</div>
+    <Card
+      title={<span className="flex items-center gap-2">{s.label} {s.pack !== 'core' && <Badge>{({ IN: 'India', AE: 'UAE', 'AE-DIFC': 'DIFC' } as Record<string, string>)[s.pack] ?? s.pack}</Badge>} {s.owner === 'system' && <Badge>Super Admin</Badge>}</span>}
+      action={<Button size="sm" variant="primary" disabled={!dirty} onClick={save}>Save</Button>}
+    >
+      <p className="mb-3 text-[12.5px] text-muted">{s.help}</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {s.fields.map((f) => {
+          const set = (v: string) => setForm((p) => ({ ...p, [f.name]: v }));
+          const hint = f.help ?? (f.min !== undefined ? `${f.min}–${f.max}` : undefined);
+          if (f.type === 'boolean') return (
+            <Field key={f.name} label={f.label} hint={f.help}>
+              <Select value={form[f.name]} onChange={(e) => set(e.target.value)}><option value="true">Yes</option><option value="false">No</option></Select>
+            </Field>
+          );
+          if (f.type === 'enum') return (
+            <Field key={f.name} label={f.label} hint={f.help}>
+              <Select value={form[f.name]} onChange={(e) => set(e.target.value)}>{f.options!.map((o) => <option key={o} value={o}>{OPTION_LABEL[o] ?? o}</option>)}</Select>
+            </Field>
+          );
+          if (f.type === 'json') return (
+            <Field key={f.name} label={f.label} hint={hint} className="sm:col-span-2">
+              <Textarea value={form[f.name]} onChange={(e) => set(e.target.value)} rows={Math.min(8, form[f.name].split('\n').length + 1)} spellCheck={false} className="font-mono text-[12px]" placeholder="Empty = built-in default" />
+            </Field>
+          );
+          return (
+            <Field key={f.name} label={f.label} hint={hint}>
+              <Input value={form[f.name]} onChange={(e) => set(e.target.value)} inputMode={f.type === 'string' ? undefined : 'decimal'} />
+            </Field>
+          );
+        })}
+      </div>
+      <div className="mt-2 text-[11.5px] text-muted"><span className="font-mono">{s.key}</span> · {s.isDefault ? 'Default in use' : `Updated ${date(s.updatedAt!)}`}</div>
       <ErrorText error={err} />
     </Card>
   );

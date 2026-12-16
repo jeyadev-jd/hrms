@@ -2,7 +2,7 @@
 
 A requirement counts as linked when its ID appears in a code comment. Unlinked does not always mean missing: some requirements are non-functional or covered without citing the ID.
 
-125 of 202 requirement IDs are cited in code.
+126 of 202 requirement IDs are cited in code.
 
 | Requirement | Code |
 |---|---|
@@ -30,7 +30,7 @@ A requirement counts as linked when its ID appears in a code comment. Unlinked d
 | FR-ATT-007: HR shall maintain holiday lists per location and year, with optional holidays,       M     | `src/modules/attendance/calendar.service.ts`, `src/modules/org/org.routes.ts` |
 | FR-ATT-008: Employees shall request attendance regularisation with reason; managers              M     | `src/modules/attendance/attendance.routes.ts` |
 | FR-ATT-009: Manual corrections by HR shall require a reason and be audited with old and          M     | `src/modules/attendance/attendance.service.ts` |
-| FR-ATT-010: Attendance for a payroll period shall be locked once payroll is finalised.           M     | `src/modules/attendance/attendance.routes.ts`, `src/modules/attendance/attendance.service.ts`, `src/modules/payroll/payroll.service.ts` |
+| FR-ATT-010: Attendance for a payroll period shall be locked once payroll is finalised.           M     | `src/modules/attendance/attendance.routes.ts`, `src/modules/attendance/attendance.service.ts`, `src/modules/payroll/payroll.service.ts`, `tests/entities-v2.test.ts` |
 | FR-ATT-011: Check-in outside the location geo-fence shall be allowed but flagged for             S     | `src/modules/attendance/attendance.service.ts` |
 | FR-ATT-012: Monthly attendance calendars shall be available for self, team and all, per          M     | `src/modules/attendance/attendance.routes.ts` |
 | FR-ATT-013: Biometric device integration through a punch import API.                             C     | — |
@@ -43,8 +43,8 @@ A requirement counts as linked when its ID appears in a code comment. Unlinked d
 | FR-AUTH-001: The system shall let users sign in with work email and password.                      M    | — |
 | FR-AUTH-002: Passwords shall be hashed with Argon2id; existing bcrypt hashes shall be              M    | — |
 | FR-AUTH-003: Passwords shall be at least 10 characters and checked against a list of               M    | — |
-| FR-AUTH-004: After 5 failed attempts an account shall be locked for 15 minutes; counters           M    | `src/modules/auth/auth.service.ts`, `tests/auth.test.ts` |
-| FR-AUTH-005: Super Admin, HR Admin and Payroll Officer accounts shall require TOTP multi-          M    | `src/modules/auth/auth.service.ts`, `tests/auth.test.ts` |
+| FR-AUTH-004: After 5 failed attempts an account shall be locked for 15 minutes; counters           M    | `src/modules/auth/auth.service.ts`, `tests/auth.test.ts`, `tests/review-v03.test.ts` |
+| FR-AUTH-005: Super Admin, HR Admin and Payroll Officer accounts shall require TOTP multi-          M    | `src/modules/auth/auth.service.ts`, `src/modules/rbac/catalog.ts`, `tests/auth.test.ts` |
 | FR-AUTH-006: Sessions shall use a short-lived access token held in memory and a rotating           M    | `src/modules/auth/auth.service.ts` |
 | FR-AUTH-007: Refresh token reuse shall revoke the whole session family; users shall be able        M    | `src/modules/auth/auth.routes.ts`, `tests/auth.test.ts` |
 | FR-AUTH-008: Password change, role change or deactivation shall end all existing sessions          M    | `src/modules/auth/sessions.ts`, `src/modules/rbac/rbac.routes.ts` |
@@ -139,15 +139,15 @@ A requirement counts as linked when its ID appears in a code comment. Unlinked d
 | FR-OTC-003: Compensatory off shall expire after a configurable number of days.                  S      | `src/modules/workforce/workforce.routes.ts`, `src/worker.ts` |
 | FR-PAY-001: Payroll Officers shall define salary components (earning or deduction, fixed or      M     | `src/modules/payroll/payroll.routes.ts`, `src/pages/admin/SalaryEditor.tsx` |
 | FR-PAY-002: Each employee shall have a dated salary structure; revisions shall create a          M     | `src/modules/payroll/payroll.routes.ts`, `src/pages/admin/Statutory.tsx` |
-| FR-PAY-003: Statutory settings (PF, ESI, PT by state, income-tax slabs by regime and year)       M     | `src/modules/payroll/payroll.routes.ts`, `src/modules/payroll/statutory.ts` |
+| FR-PAY-003: Statutory settings (PF, ESI, PT by state, income-tax slabs by regime and year)       M     | `src/modules/payroll/payroll.routes.ts`, `src/packs/in/statutory.ts` |
 | FR-PAY-004: A payroll run shall move through Draft, Processing, Review, Finalised, Paid.         M     | `src/modules/payroll/payroll.routes.ts` |
 | FR-PAY-005: Processing shall pull locked attendance, LOP days, overtime and adjustments          M     | `src/modules/payroll/payroll.routes.ts`, `src/modules/payroll/payroll.service.ts` |
 | FR-PAY-006: Payroll Officers shall add one-time adjustments (bonus, arrears, recovery)           M     | `src/modules/payroll/payroll.routes.ts` |
 | FR-PAY-007: Finalisation shall require a second approver; finalised runs and payslips shall      M     | `src/modules/payroll/payroll.routes.ts`, `src/modules/payroll/payroll.service.ts` |
 | FR-PAY-008: All amounts shall use fixed-point decimals with defined rounding rules.              M     | — |
 | FR-PAY-009: Payslips shall be generated as PDF, stored privately, and downloadable by the        M     | `src/modules/payroll/payroll.routes.ts` |
-| FR-PAY-010: The system shall produce payroll register, bank transfer file and statutory          S     | `src/modules/payroll/payroll-files.routes.ts` |
-| FR-PAY-011: Employees shall submit tax regime choice and investment declarations.                C     | — |
+| FR-PAY-010: The system shall produce payroll register, bank transfer file and statutory          S     | `src/modules/payroll/payroll-files.routes.ts`, `src/packs/in/files.ts` |
+| FR-PAY-011: Employees shall submit tax regime choice and investment declarations.                C     | `src/modules/payroll/declaration.routes.ts` |
 | FR-PER-001: Performance          95% of API reads respond within 500 ms and writes within 1 s at the t | — |
 | FR-PER-002: Performance          Pages become interactive within 3 s on a standard broadband connectio | — |
 | FR-PER-003: Performance          Payroll for 1,000 employees completes within 5 minutes. | — |
@@ -174,7 +174,7 @@ A requirement counts as linked when its ID appears in a code comment. Unlinked d
 | FR-REL-003: Recovery             Recovery point objective 24 h; recovery time objective 4 h. | — |
 | FR-RPT-001: The system shall provide headcount, joiners and leavers, attendance                  M     | `src/modules/reports/reports.routes.ts` |
 | FR-RPT-002: Reports shall respect the user’s scope.                                              M     | `src/modules/reports/reports.routes.ts` |
-| FR-RPT-003: Reports shall export to Excel and PDF; large exports run as background jobs;         M     | `src/modules/payroll/payroll-files.routes.ts`, `src/modules/reports/reports.routes.ts` |
+| FR-RPT-003: Reports shall export to Excel and PDF; large exports run as background jobs;         M     | `src/lib/csv.ts`, `src/modules/payroll/payroll-files.routes.ts`, `src/modules/reports/reports.routes.ts` |
 | FR-RPT-004: Turnover and absenteeism trends shall be shown as charts.                            S     | `src/modules/reports/reports.routes.ts`, `src/pages/Reports.tsx` |
 | FR-SCL-001: Scalability          The API shall be stateless so more instances can run behind a load ba | — |
 | FR-SCL-002: Scalability          Static assets shall be served through a CDN or the reverse proxy cach | — |

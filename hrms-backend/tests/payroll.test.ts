@@ -28,17 +28,32 @@ describe('payroll access', () => {
 });
 
 describe('reimbursement with GST bill', () => {
-  it('rejects a bad GSTIN, splits IGST for an inter-state bill, approval creates a payroll adjustment', async () => {
+  // CR-07 (review of v0.3, D22-D24): hotel stays are taxed where the hotel is, so a Mumbai hotel bill carries
+  // CGST + SGST of Maharashtra; finance approves after the manager and owns the credit flag.
+  it('rejects a bad GSTIN, taxes a hotel where it is, manager then finance approve, approval creates a payroll adjustment', async () => {
     const bad = await api(emp).post('/reimbursements', { category: 'lodging', billNumber: 'H-1', billDate: '2026-11-20', vendorName: 'Hotel', vendorGstin: '27AAPFU0939F1ZX', taxableValue: 4000, gstRate: 12 });
     expect(bad.status).toBe(400);
     const ok = await api(emp).post('/reimbursements', { category: 'lodging', billNumber: 'H-2', billDate: '2026-11-20', vendorName: 'Hotel Mumbai', vendorGstin: '27AAPFU0939F1ZV', taxableValue: 4000, gstRate: 12 });
     expect(ok.status).toBe(201);
-    expect(ok.body).toMatchObject({ taxType: 'InterState', igst: 480, cgst: 0, total: 4480, placeOfSupply: '33' });
+    expect(ok.body).toMatchObject({ taxType: 'IntraState', cgst: 240, sgst: 240, igst: 0, total: 4480, placeOfSupply: '27', supplyKind: 'hotel', itcEligible: false });
+    expect(ok.body.itcReason).toMatch(/company GSTIN/);
     expect((await api(emp).post(`/approvals/${(await prisma.approvalRequest.findFirstOrThrow({ where: { reimbursement: { publicId: ok.body.id } } })).publicId}/approve`)).status).toBe(403);
     const pend = (await api(mgr).get('/approvals/pending')).body.items.find((i: { type: string }) => i.type === 'reimbursement');
-    expect((await api(mgr).post(`/approvals/${pend.id}/approve`)).body.status).toBe('approved');
+    expect((await api(mgr).post(`/approvals/${pend.id}/approve`)).body.status).toBe('pending'); // waits for finance
+    const fin = (await api(pay1).get('/approvals/pending')).body.items.find((i: { type: string }) => i.type === 'reimbursement');
+    expect((await api(pay1).post(`/approvals/${fin.id}/approve`)).body.status).toBe('approved');
     const adj = await prisma.payrollAdjustment.findFirst({ where: { reimbursement: { publicId: ok.body.id } } });
     expect(adj).toMatchObject({ code: 'REIMB', isTaxable: false });
+  });
+
+  it('refuses printed IGST on a hotel bill, blocks credit on food, lets finance grant credit only when checks pass', async () => {
+    const wrong = await api(emp).post('/reimbursements', { category: 'lodging', billNumber: 'H-3', billDate: '2026-11-21', vendorName: 'Hotel Mumbai', vendorGstin: '27AAPFU0939F1ZV', taxableValue: 1000, gstRate: 12, printedTax: { cgst: 0, sgst: 0, igst: 120 } });
+    expect(wrong.status).toBe(400);
+    const food = await api(emp).post('/reimbursements', { category: 'food', billNumber: 'R-1', billDate: '2026-11-21', vendorName: 'Cafe', vendorGstin: '27AAPFU0939F1ZV', taxableValue: 500, gstRate: 5, buyerGstin: '27AAPFU0939F1ZV' });
+    expect(food.status).toBe(201);
+    expect(food.body.itcReason).toMatch(/17\(5\)/);
+    expect((await api(pay1).post(`/reimbursements/${food.body.id}/itc`, { eligible: true })).status).toBe(422);
+    expect((await api(mgr).post(`/reimbursements/${food.body.id}/itc`, { eligible: true })).status).toBe(403);
   });
 });
 

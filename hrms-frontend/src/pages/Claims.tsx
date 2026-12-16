@@ -3,14 +3,20 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Plus, XCircle } from 'lucide-react';
 import { api, qs } from '../lib/api';
 import { useCan } from '../lib/auth';
-import { date, inr, titleCase, today } from '../lib/format';
-import { Badge, Button, Card, ErrorText, Field, Input, Modal, PageHeader, Pager, Select, Status, Table, Textarea } from '../components/ui';
+import { date, inr, money, titleCase, today } from '../lib/format';
+import { Button, Input, Select, Textarea, Field, Card, Badge, Status, PageHeader, Table, Pager, Modal, ErrorText } from '../components/ui';
 import { toast } from '../components/toast';
 
 type Claim = {
   id: string; employee: { name: string; code: string }; category: string; billNumber: string; billDate: string; vendorName: string; vendorGstin: string | null;
   taxableValue: number; gstRate: number; taxType: string; cgst: number; sgst: number; igst: number; total: number; itcEligible: boolean; status: string;
+  supplyKind: string; buyerGstin: string | null; itcReason: string | null;
+  taxKind: string; vendorTaxId: string | null; taxLines: { code: string; rate: number; amount: number }[]; currency: string;
 };
+type Juris = { pack: string; currency: string; claimTax: { kind: string; label: string; rates: number[] } | null };
+const taxOf = (c: Claim) => c.taxKind === 'gst' ? { amount: c.cgst + c.sgst + c.igst, rate: c.gstRate, label: c.taxType === 'InterState' ? 'IGST' : 'CGST+SGST' } : { amount: c.taxLines[0]?.amount ?? 0, rate: c.taxLines[0]?.rate ?? 0, label: c.taxKind.toUpperCase() };
+const KINDS = [['service', 'Service'], ['goods', 'Goods'], ['hotel', 'Hotel stay'], ['restaurant', 'Restaurant']] as const;
+const kindFor = (cat: string) => (cat === 'lodging' ? 'hotel' : cat === 'food' ? 'restaurant' : 'service');
 const CATS = ['travel', 'local_conveyance', 'food', 'lodging', 'internet', 'mobile', 'medical', 'fuel', 'other'];
 const RATES = [0, 5, 12, 18, 28];
 
@@ -22,42 +28,52 @@ export default function Claims() {
   const [status, setStatus] = useState('');
   const { data } = useQuery({ queryKey: ['claims', page, status], queryFn: () => api<{ items: Claim[]; total: number; pageSize: number }>(`/reimbursements${qs({ page, status })}`) });
   const others = can('reimbursements:read', 'team');
+  const juris = useQuery({ queryKey: ['me-jurisdiction'], queryFn: () => api<Juris>('/me/jurisdiction') });
+  const finance = can('reimbursements:update', 'all'); // CR-07: finance owns the credit flag
+  const itc = async (id: string, eligible: boolean) => { try { await api(`/reimbursements/${id}/itc`, { method: 'POST', body: { eligible } }); qc.invalidateQueries({ queryKey: ['claims'] }); toast.ok(eligible ? 'Credit claimed' : 'Credit not claimed'); } catch (e) { toast.err(e); } };
   const cancel = async (id: string) => { try { await api(`/reimbursements/${id}/cancel`, { method: 'POST' }); qc.invalidateQueries({ queryKey: ['claims'] }); toast.ok('Cancelled'); } catch (e) { toast.err(e); } };
 
   return (
     <>
       <PageHeader title="Claims" sub="Paid with your next salary." actions={can('reimbursements:create') && <Button variant="primary" onClick={() => setOpen(true)}><Plus className="size-4" />New claim</Button>} />
       <Card pad={false} action={
-        <Select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="h-7 w-32 text-[12.5px]">
+        <Select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="h-9 w-auto min-w-40 text-[13px]">
           <option value="">All</option>{['pending', 'approved', 'paid', 'rejected', 'cancelled'].map((s) => <option key={s}>{s}</option>)}
         </Select>} title="Claims">
-        <Table head={[...(others ? ['Employee'] : []), 'Bill', 'Category', 'Taxable', 'GST', 'Total', 'Status', '']} empty={data?.items.length === 0}>
+        <Table head={[...(others ? ['Employee'] : []), 'Bill', 'Category', 'Taxable', 'Tax', 'Total', 'Status', '']} empty={data?.items.length === 0}>
           {data?.items.map((c) => (
             <tr key={c.id}>
               {others && <td><div className="font-semibold">{c.employee.name}</div><div className="text-[12px] text-muted">{c.employee.code}</div></td>}
               <td><div className="font-semibold">{c.vendorName}</div><div className="text-[12px] text-muted">{c.billNumber} · {date(c.billDate)}</div></td>
               <td>{titleCase(c.category)}</td>
-              <td className="num">{inr(c.taxableValue)}</td>
+              <td className="num">{money(c.taxableValue, c.currency)}</td>
               <td className="num whitespace-nowrap">
-                {c.gstRate ? <>{inr(c.cgst + c.sgst + c.igst)} <span className="text-[11.5px] text-muted">{c.taxType === 'InterState' ? 'IGST' : 'CGST+SGST'} {c.gstRate}%</span></> : <span className="text-muted">—</span>}
-                {c.itcEligible && <span className="ml-1"><Badge tone="green">ITC</Badge></span>}
+                {taxOf(c).rate ? <>{money(taxOf(c).amount, c.currency)} <span className="text-[11.5px] text-muted">{taxOf(c).label} {taxOf(c).rate}%</span></> : <span className="text-muted">—</span>}
+                {c.itcEligible ? <span className="ml-1"><Badge tone="green">{c.taxKind === 'gst' ? 'ITC' : 'Recoverable'}</Badge></span> : taxOf(c).rate > 0 && c.itcReason && <div className="text-[11.5px] text-muted" title={c.itcReason}>Not recovered: {c.itcReason}</div>}
               </td>
-              <td className="num font-semibold">{inr(c.total)}</td>
+              <td className="num font-semibold">{money(c.total, c.currency)}</td>
               <td><Status value={c.status} /></td>
-              <td className="text-right">{c.status === 'pending' && !others && <Button size="sm" variant="ghost" onClick={() => cancel(c.id)}>Cancel</Button>}</td>
+              <td className="text-right whitespace-nowrap">
+                {c.status === 'pending' && !others && <Button size="sm" variant="ghost" onClick={() => cancel(c.id)}>Cancel</Button>}
+                {finance && taxOf(c).rate > 0 && ['pending', 'approved'].includes(c.status) && (c.itcEligible
+                  ? <Button size="sm" variant="ghost" onClick={() => itc(c.id, false)}>Drop ITC</Button>
+                  : <Button size="sm" variant="ghost" onClick={() => itc(c.id, true)}>Claim ITC</Button>)}
+              </td>
             </tr>
           ))}
         </Table>
         {data && <Pager page={page} pageSize={data.pageSize} total={data.total} onPage={setPage} />}
       </Card>
-      <ClaimModal open={open} onClose={() => setOpen(false)} />
+      {juris.data?.claimTax && juris.data.claimTax.kind !== 'gst'
+        ? <PackTaxClaimModal open={open} onClose={() => setOpen(false)} j={juris.data} />
+        : <ClaimModal open={open} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
 function ClaimModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const qc = useQueryClient();
-  const blank = { category: 'travel', billNumber: '', billDate: today(), vendorName: '', vendorGstin: '', hsnSac: '', taxableValue: '', gstRate: 0, billedToCompanyGstin: false, description: '' };
+  const blank = { category: 'travel', supplyKind: 'service', billNumber: '', billDate: today(), vendorName: '', vendorGstin: '', buyerGstin: '', hsnSac: '', taxableValue: '', gstRate: 0, description: '' };
   const [f, setF] = useState(blank);
   const [gst, setGst] = useState<{ ok: boolean; reason?: string; state?: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -75,7 +91,7 @@ function ClaimModal({ open, onClose }: { open: boolean; onClose: () => void }) {
     try {
       await api('/reimbursements', { method: 'POST', idempotent: true, body: {
         category: f.category, billNumber: f.billNumber, billDate: f.billDate, vendorName: f.vendorName, taxableValue: Number(f.taxableValue), gstRate: f.gstRate,
-        billedToCompanyGstin: f.billedToCompanyGstin, ...(f.vendorGstin && { vendorGstin: f.vendorGstin.toUpperCase() }), ...(f.hsnSac && { hsnSac: f.hsnSac }), ...(f.description && { description: f.description }),
+        supplyKind: f.supplyKind, ...(f.buyerGstin && { buyerGstin: f.buyerGstin.toUpperCase() }), ...(f.vendorGstin && { vendorGstin: f.vendorGstin.toUpperCase() }), ...(f.hsnSac && { hsnSac: f.hsnSac }), ...(f.description && { description: f.description }),
       } });
       toast.ok('Claim submitted'); qc.invalidateQueries({ queryKey: ['claims'] }); setF(blank); onClose();
     } catch (e) { setErr(e); } finally { setBusy(false); }
@@ -86,7 +102,8 @@ function ClaimModal({ open, onClose }: { open: boolean; onClose: () => void }) {
     <Modal open={open} onClose={onClose} title="New claim" width="max-w-lg">
       <form onSubmit={submit} className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Category"><Select value={f.category} onChange={set('category')}>{CATS.map((c) => <option key={c} value={c}>{titleCase(c)}</option>)}</Select></Field>
+          <Field label="Category"><Select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value, supplyKind: kindFor(e.target.value) })}>{CATS.map((c) => <option key={c} value={c}>{titleCase(c)}</option>)}</Select></Field>
+          <Field label="Supply" hint={f.supplyKind === 'hotel' || f.supplyKind === 'restaurant' ? 'Taxed in the state of the property' : undefined}><Select value={f.supplyKind} onChange={set('supplyKind')}>{KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
           <Field label="Bill date"><Input type="date" max={today()} required value={f.billDate} onChange={set('billDate')} /></Field>
           <Field label="Vendor"><Input required value={f.vendorName} onChange={set('vendorName')} /></Field>
           <Field label="Bill no."><Input required value={f.billNumber} onChange={set('billNumber')} /></Field>
@@ -102,11 +119,59 @@ function ClaimModal({ open, onClose }: { open: boolean; onClose: () => void }) {
           <Field label="GST %"><Select value={f.gstRate} disabled={!gst?.ok} onChange={(e) => setF({ ...f, gstRate: Number(e.target.value) })}>{RATES.map((r) => <option key={r} value={r}>{r}%</option>)}</Select></Field>
           <Field label="HSN/SAC"><Input value={f.hsnSac} onChange={set('hsnSac')} inputMode="numeric" maxLength={8} /></Field>
         </div>
-        <label className="flex items-center gap-2"><input type="checkbox" checked={f.billedToCompanyGstin} onChange={(e) => setF({ ...f, billedToCompanyGstin: e.target.checked })} className="size-4 accent-brand-600" />Bill is in company's GSTIN</label>
+        <Field label="Company GSTIN on the bill" hint="Leave empty if the bill has none"><Input value={f.buyerGstin} maxLength={15} onChange={(e) => setF({ ...f, buyerGstin: e.target.value.toUpperCase() })} className="font-mono uppercase" /></Field>
         <Field label="Note"><Textarea value={f.description} onChange={set('description')} className="min-h-[52px]" /></Field>
         <div className="flex items-center justify-between rounded-md bg-canvas px-3 py-2">
           <span className="text-muted">GST {inr(tax.g)}</span>
           <span className="num font-semibold">Total {inr(tax.total)}</span>
+        </div>
+        <ErrorText error={err} />
+        <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy}>Submit</Button></div>
+      </form>
+    </Modal>
+  );
+}
+
+/** FR-CLM-001: claim for a non-GST pack (UAE VAT ...): supplier tax id and the tax printed on the bill. */
+function PackTaxClaimModal({ open, onClose, j }: { open: boolean; onClose: () => void; j: Juris }) {
+  const qc = useQueryClient();
+  const ct = j.claimTax!;
+  const blank = { category: 'travel', billNumber: '', billDate: today(), vendorName: '', vendorTaxId: '', taxableValue: '', taxRate: 0, printed: '', description: '' };
+  const [f, setF] = useState(blank);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>(null);
+  const t = Number(f.taxableValue) || 0;
+  const tax = f.printed !== '' ? Number(f.printed) : Math.round(t * f.taxRate) / 100;
+  const set = (k: keyof typeof blank) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setErr(null);
+    try {
+      await api('/reimbursements', { method: 'POST', idempotent: true, body: {
+        category: f.category, billNumber: f.billNumber, billDate: f.billDate, vendorName: f.vendorName, taxableValue: t, taxRate: f.taxRate,
+        ...(f.vendorTaxId && { vendorTaxId: f.vendorTaxId }), ...(f.printed !== '' && { printedTaxAmount: Number(f.printed) }), ...(f.description && { description: f.description }),
+      } });
+      toast.ok('Claim submitted'); qc.invalidateQueries({ queryKey: ['claims'] }); setF(blank); onClose();
+    } catch (e) { setErr(e); } finally { setBusy(false); }
+  };
+  return (
+    <Modal open={open} onClose={onClose} title="New claim" width="max-w-lg">
+      <form onSubmit={submit} className="space-y-3">
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Category"><Select value={f.category} onChange={set('category')}>{CATS.map((c) => <option key={c} value={c}>{titleCase(c)}</option>)}</Select></Field>
+          <Field label="Bill date"><Input type="date" max={today()} required value={f.billDate} onChange={set('billDate')} /></Field>
+          <Field label="Vendor"><Input required value={f.vendorName} onChange={set('vendorName')} /></Field>
+          <Field label="Bill no."><Input required value={f.billNumber} onChange={set('billNumber')} /></Field>
+        </div>
+        <Field label={`Supplier ${ct.kind === 'vat' ? 'TRN' : 'tax ID'}`} hint={`Needed to claim ${ct.label}`}><Input value={f.vendorTaxId} maxLength={20} onChange={(e) => setF({ ...f, vendorTaxId: e.target.value.replace(/\s/g, ''), taxRate: e.target.value ? f.taxRate : 0 })} className="font-mono" placeholder="100XXXXXXXXXXXX" /></Field>
+        <div className="grid grid-cols-3 gap-3">
+          <Field label={`Amount (${j.currency})`}><Input type="number" min="1" step="0.01" required value={f.taxableValue} onChange={set('taxableValue')} className="num" /></Field>
+          <Field label={`${ct.label} %`}><Select value={f.taxRate} disabled={!f.vendorTaxId} onChange={(e) => setF({ ...f, taxRate: Number(e.target.value) })}>{ct.rates.map((r) => <option key={r} value={r}>{r}%</option>)}</Select></Field>
+          <Field label={`${ct.label} on bill`}><Input type="number" min="0" step="0.01" value={f.printed} onChange={set('printed')} className="num" placeholder={String(Math.round(t * f.taxRate) / 100)} /></Field>
+        </div>
+        <Field label="Note"><Textarea value={f.description} onChange={set('description')} className="min-h-[52px]" /></Field>
+        <div className="flex items-center justify-between rounded-md bg-canvas px-3 py-2">
+          <span className="text-muted">{ct.label} {money(tax, j.currency)}</span>
+          <span className="num font-semibold">Total {money(t + tax, j.currency)}</span>
         </div>
         <ErrorText error={err} />
         <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy}>Submit</Button></div>

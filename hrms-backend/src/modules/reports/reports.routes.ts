@@ -1,3 +1,4 @@
+import { defaultEntity, runEntityWhere } from '../org/entities';
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma';
@@ -98,8 +99,10 @@ reportsRouter.get('/reports/leave', permit('reports:read'), async (req, res) => 
 });
 
 reportsRouter.get('/reports/payroll', permit('payroll_runs:read'), async (req, res) => {
-  const q = parse(z.object({ period: z.string().regex(/^\d{4}-\d{2}$/), format: fmt }).strict(), req.query);
-  const run = await prisma.payrollRun.findUnique({ where: { period: toDate(`${q.period}-01`) } });
+  const q = parse(z.object({ period: z.string().regex(/^\d{4}-\d{2}$/), format: fmt, legalEntityId: z.string().uuid().optional() }).strict(), req.query);
+  const ent = q.legalEntityId ? await prisma.legalEntity.findUnique({ where: { publicId: q.legalEntityId } }) : await defaultEntity();
+  if (!ent) throw badRequest('Unknown legal entity');
+  const run = await prisma.payrollRun.findFirst({ where: { period: toDate(`${q.period}-01`), kind: 'regular', ...(await runEntityWhere(prisma, ent.id)) } });
   if (!run) throw badRequest('No payroll run for that month');
   const slips = await prisma.payslip.findMany({ where: { runId: run.id }, include: { employee: { select: { department: { select: { name: true } } } } } });
   const g = new Map<string, { department: string; employees: number; gross: number; deductions: number; net: number; employerCost: number }>();

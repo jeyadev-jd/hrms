@@ -1,3 +1,5 @@
+import { getSetting } from '../../lib/settings';
+import { badRequest } from '../../lib/errors';
 import argon2 from 'argon2';
 import { z } from 'zod';
 
@@ -32,4 +34,10 @@ let dummy: string | null = null;
 export async function burnTime(plain: string) {
   dummy ??= await hashPassword('dummy-password-for-timing');
   await argon2.verify(dummy, plain).catch(() => false);
+}
+
+/** D3 / table 4.2a: the minimum length is the security.password setting (never below 10, FR-AUTH-003). */
+export async function assertPasswordPolicy(p: string) {
+  const { minLength } = await getSetting<{ minLength: number }>('security.password');
+  if (p.length < Math.max(10, minLength)) throw badRequest(`Password must be at least ${Math.max(10, minLength)} characters`, [{ path: 'newPassword', message: `at least ${Math.max(10, minLength)} characters` }]);
 }

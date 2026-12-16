@@ -5,7 +5,7 @@ import { api, download, qs } from '../lib/api';
 import { useCan } from '../lib/auth';
 import { useOrg } from '../lib/org';
 import { today } from '../lib/format';
-import { Button, Card, Field, Input, PageHeader, Select, Spinner, Table, cx } from '../components/ui';
+import { cx, Button, Input, Select, Field, Card, Skeleton, PageHeader, Table } from '../components/ui';
 import { toast } from '../components/toast';
 
 type Col = { key: string; label: string; num?: boolean };
@@ -44,7 +44,7 @@ export default function Reports() {
           {r.params !== 'period' && <Field label="Department"><Select value={p.departmentId} onChange={(e) => setP({ ...p, departmentId: e.target.value })} className="w-44"><option value="">All</option>{org.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select></Field>}
           <div className="ml-auto flex gap-2"><Button onClick={() => exp('xlsx')}><Download className="size-4" />Excel</Button><Button onClick={() => exp('pdf')}><Download className="size-4" />PDF</Button></div>
         </div>
-        {isFetching ? <div className="p-4"><Spinner /></div> : error ? <p className="p-4 text-danger">{(error as Error).message}</p> : (
+        {isFetching ? <div className="space-y-4 p-5">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-4" />)}</div> : error ? <p className="p-4 text-danger">{(error as Error).message}</p> : (
           <Table head={data?.columns.map((c) => <span className={c.num ? 'block text-right' : ''}>{c.label}</span>) ?? []} empty={data?.items.length === 0}>
             {data?.items.map((row, i) => (
               <tr key={i} className={row.department === 'Total' ? 'font-semibold' : ''}>

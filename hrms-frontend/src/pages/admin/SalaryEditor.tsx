@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { inr } from '../../lib/format';
-import { Button, ErrorText, Field, Input, Modal, Select } from '../../components/ui';
+import { Button, Input, Select, Field, Modal, ErrorText } from '../../components/ui';
 import { toast } from '../../components/toast';
 
 type Comp = { id: string; code: string; name: string; kind: 'earning' | 'deduction'; calc: string; isActive: boolean };

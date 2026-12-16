@@ -1,3 +1,4 @@
+import { getSetting } from '../../lib/settings';
 import { Router } from 'express';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
@@ -23,8 +24,9 @@ export const workforceRouter = Router();
 const empSel = { publicId: true, employeeCode: true, firstName: true, lastName: true } as const;
 const empOut = (e: { publicId: string; employeeCode: string; firstName: string; lastName: string | null }) => ({ id: e.publicId, code: e.employeeCode, name: [e.firstName, e.lastName].filter(Boolean).join(' ') });
 
-async function settingOf<T>(key: string, fallback: T): Promise<T> {
-  return { ...fallback, ...((await prisma.setting.findUnique({ where: { key } }))?.value as object | undefined) } as T;
+// Defaults live in lib/settings.ts; the fallback argument is kept only for the type.
+async function settingOf<T>(key: string, _fallback: T): Promise<T> {
+  return getSetting<T>(key);
 }
 async function userOf(tx: Tx, employeeId: bigint) {
   return (await tx.employee.findUnique({ where: { id: employeeId }, select: { userId: true } }))?.userId;
@@ -98,7 +100,7 @@ registerApprovalHandler('overtime', {
     const mins = r0.minutes;
     const amount = await overtimeAmount(tx, r.employeeId, r.date, mins);
     if (amount > 0) {
-      const period = await payoutPeriod(tx, r.date);
+      const period = await payoutPeriod(tx, r.employeeId, r.date);
       await tx.payrollAdjustment.create({ data: { employeeId: r.employeeId, period, code: 'OT', label: `Overtime ${ymd(r.date)} (${mins} min)`, kind: 'earning', amount, isTaxable: true, reason: `Overtime ${r.publicId}`, createdBy: ctx.userId } });
     }
     await audit(tx, ctx, m, { action: 'approve', module: 'overtime', entityId: r.publicId, newValue: { minutes: mins, amount } });

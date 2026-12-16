@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, X } from 'lucide-react';
 import { api } from '../lib/api';
-import { Badge, Button, Card, Empty, Input, PageHeader } from '../components/ui';
+import { Button, Input, Card, Badge, Empty, PageHeader } from '../components/ui';
 import { toast } from '../components/toast';
 
 type P = { id: string; type: string; level: number; title: string; createdAt: string };

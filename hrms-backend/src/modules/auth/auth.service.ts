@@ -1,3 +1,4 @@
+import { grantsNeedMfa } from '../rbac/catalog';
 import { generateSecret, generateURI, verifySync } from 'otplib';
 import { prisma, withTx } from '../../lib/prisma';
 import { AppError, badRequest, unauthorized } from '../../lib/errors';
@@ -27,7 +28,7 @@ async function startSession(userId: bigint, publicId: string, mustChangePassword
 export async function login(email: string, password: string, m: RequestMeta): Promise<LoginResult> {
   const user = await prisma.user.findUnique({
     where: { email },
-    select: { id: true, publicId: true, passwordHash: true, isActive: true, lockedUntil: true, failedAttempts: true, mfaEnabled: true, mustChangePassword: true, roles: { select: { role: { select: { requiresMfa: true } } } } },
+    select: { id: true, publicId: true, passwordHash: true, isActive: true, lockedUntil: true, failedAttempts: true, mfaEnabled: true, mustChangePassword: true, roles: { select: { role: { select: { requiresMfa: true, permissions: { select: { scope: true, permission: { select: { resource: true } } } } } } } } },
   });
   const fail = async (userId: bigint | null, reason: string) => {
     await audit(prisma, null, m, { actorId: userId, action: 'login_failed', module: 'auth', entityId: userId, newValue: { reason }, result: 'failure' });
@@ -55,8 +56,8 @@ export async function login(email: string, password: string, m: RequestMeta): Pr
   }
   if (rehash) await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(password) } });
 
-  // FR-AUTH-005: privileged roles need TOTP.
-  if (user.roles.some((r) => r.role.requiresMfa)) {
+  // FR-AUTH-005 / CR-09: TOTP for roles flagged requiresMfa and for any role with sensitive access at dept/all scope.
+  if (user.roles.some((r) => r.role.requiresMfa || grantsNeedMfa(r.role.permissions.map((p) => ({ resource: p.permission.resource, scope: p.scope }))))) {
     const ticket = signToken({ typ: 'mfa', sub: user.publicId }, policy.mfaTicketTtlSec);
     return { kind: 'mfa', ticket, setupRequired: !user.mfaEnabled };
   }

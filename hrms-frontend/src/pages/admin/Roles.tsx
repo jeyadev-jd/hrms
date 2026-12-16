@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus } from 'lucide-react';
+import { Plus , Lock } from 'lucide-react';
 import { api, qs } from '../../lib/api';
 import { useCan } from '../../lib/auth';
 import { date, titleCase } from '../../lib/format';
-import { Badge, Button, Card, ErrorText, Field, Input, Modal, Pager, Status, Table, cx } from '../../components/ui';
+import { cx, Button, Input, Field, Card, Badge, Status, Table, Pager, Modal, ErrorText, Empty } from '../../components/ui';
 import { toast } from '../../components/toast';
 
 type Perm = { resource: string; action: string; scope: string };
@@ -16,8 +16,9 @@ const SCOPES = ['', 'own', 'team', 'dept', 'all'];
 export default function Roles() {
   const can = useCan();
   const qc = useQueryClient();
-  const meta = useQuery({ queryKey: ['perm-meta'], queryFn: () => api<{ resources: string[]; actions: string[] }>('/permissions') });
-  const roles = useQuery({ queryKey: ['roles'], queryFn: () => api<{ items: Role[] }>('/roles') });
+  const meta = useQuery({ queryKey: ['perm-meta'], enabled: can('roles:read', 'all'), queryFn: () => api<{ resources: string[]; actions: string[] }>('/permissions') });
+  const canRoles = can('roles:read', 'all');
+  const roles = useQuery({ queryKey: ['roles'], enabled: canRoles, queryFn: () => api<{ items: Role[] }>('/roles') });
   const [sel, setSel] = useState<string>('');
   const role = roles.data?.items.find((r) => r.id === sel) ?? roles.data?.items[0];
   const [grid, setGrid] = useState<Record<string, string>>({});
@@ -34,9 +35,12 @@ export default function Roles() {
     } catch (e) { toast.err(e); }
   };
 
+  // HR can manage users but not role definitions; say so instead of an empty card.
+  const noRoles = !canRoles || (roles.error as { status?: number } | null)?.status === 403;
   return (
-    <div className="space-y-4">
-      <div className="grid gap-4 lg:grid-cols-[220px_1fr]">
+    <div className="space-y-5">
+      {noRoles ? <Card><Empty icon={Lock} text="Role definitions are managed by the Super Admin." /></Card> :
+      <div className="grid gap-5 lg:grid-cols-[240px_1fr]">
         <Card pad={false} title="Roles" className="h-fit" action={editable && <Button size="sm" variant="ghost" onClick={() => setNewRole(true)} aria-label="New role"><Plus className="size-3.5" /></Button>}>
           {roles.data?.items.map((r) => (
             <button key={r.id} onClick={() => setSel(r.id)} className={cx('flex w-full items-center justify-between border-b border-line/70 px-4 py-2.5 text-left last:border-0', role?.id === r.id ? 'bg-brand-50 font-semibold' : 'hover:bg-canvas')}>
@@ -71,7 +75,7 @@ export default function Roles() {
             </div>
           </Card>
         )}
-      </div>
+      </div>}
       <Users roles={roles.data?.items.map((r) => r.name) ?? []} />
       <Modal open={newRole} onClose={() => setNewRole(false)} title="New role">
         <form onSubmit={async (e) => { e.preventDefault(); try { await api('/roles', { method: 'POST', body: { ...nr, description: nr.description || undefined } }); toast.ok('Role added'); qc.invalidateQueries({ queryKey: ['roles'] }); setNewRole(false); } catch (e) { toast.err(e); } }} className="space-y-3">
