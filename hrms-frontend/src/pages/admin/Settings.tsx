@@ -56,7 +56,7 @@ function SettingCard({ s, onSaved }: { s: Setting; onSaved: () => void }) {
       title={<span className="flex items-center gap-2">{s.label} {s.pack !== 'core' && <Badge>{({ IN: 'India', AE: 'UAE', 'AE-DIFC': 'DIFC' } as Record<string, string>)[s.pack] ?? s.pack}</Badge>} {s.owner === 'system' && <Badge>Super Admin</Badge>}</span>}
       action={<Button size="sm" variant="primary" disabled={!dirty} onClick={save}>Save</Button>}
     >
-      <p className="mb-3 text-[12.5px] text-muted">{s.help}</p>
+      <p className="mb-3 text-label text-muted">{s.help}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {s.fields.map((f) => {
           const set = (v: string) => setForm((p) => ({ ...p, [f.name]: v }));
@@ -73,7 +73,7 @@ function SettingCard({ s, onSaved }: { s: Setting; onSaved: () => void }) {
           );
           if (f.type === 'json') return (
             <Field key={f.name} label={f.label} hint={hint} className="sm:col-span-2">
-              <Textarea value={form[f.name]} onChange={(e) => set(e.target.value)} rows={Math.min(8, form[f.name].split('\n').length + 1)} spellCheck={false} className="font-mono text-[12px]" placeholder="Empty = built-in default" />
+              <Textarea value={form[f.name]} onChange={(e) => set(e.target.value)} rows={Math.min(8, form[f.name].split('\n').length + 1)} spellCheck={false} className="font-mono text-xs" placeholder="Empty = built-in default" />
             </Field>
           );
           return (
@@ -83,7 +83,7 @@ function SettingCard({ s, onSaved }: { s: Setting; onSaved: () => void }) {
           );
         })}
       </div>
-      <div className="mt-2 text-[11.5px] text-muted"><span className="font-mono">{s.key}</span> · {s.isDefault ? 'Default in use' : `Updated ${date(s.updatedAt!)}`}</div>
+      <div className="mt-2 text-xs text-muted"><span className="font-mono">{s.key}</span> · {s.isDefault ? 'Default in use' : `Updated ${date(s.updatedAt!)}`}</div>
       <ErrorText error={err} />
     </Card>
   );

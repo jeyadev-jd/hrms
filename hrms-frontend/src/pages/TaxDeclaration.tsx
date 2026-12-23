@@ -18,7 +18,7 @@ export default function TaxDeclaration() {
   const reviewer = can('salary_structures:update', 'all');
   return (
     <>
-      <PageHeader title="Tax declaration" sub="Counts towards TDS once payroll approves it." />
+      <PageHeader title="Tax declaration" sub="Payroll uses approved declarations to calculate TDS." />
       <MyDeclaration />
       {reviewer && <Review />}
     </>
@@ -53,13 +53,13 @@ function MyDeclaration() {
 
   return (
     <Card title={data?.yearLabel ?? 'Tax year'} action={
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {d && <Status value={d.status} />}
-        <Select value={year} onChange={(e) => setYear(Number(e.target.value))} className="h-9 w-auto min-w-40 text-[13px]">
+        <Select aria-label="Tax year" value={year} onChange={(e) => setYear(Number(e.target.value))} className="w-48">
           {[cur, cur - 1].map((y) => <option key={y} value={y}>{y >= 2026 ? 'Tax year' : 'FY'} {y}-{String(y + 1).slice(2)}</option>)}
         </Select>
       </div>}>
-      {d?.status === 'rejected' && d.reviewNote && <p className="mb-3 text-[12.5px] text-danger">Returned: {d.reviewNote}</p>}
+      {d?.status === 'rejected' && d.reviewNote && <p className="mb-3 text-label text-danger">Returned: {d.reviewNote}</p>}
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="Regime"><Select value={f.regime} onChange={(e) => setF({ ...f, regime: e.target.value as 'old' | 'new' })}><option value="new">New</option><option value="old">Old</option></Select></Field>
         <Field label="Earlier employer salary (₹)" hint="This tax year, if you joined mid-year"><Input {...num('prevEmployerIncome')} /></Field>
@@ -81,8 +81,8 @@ function MyDeclaration() {
         </>
       )}
       <ErrorText error={err} />
-      <div className="mt-3 flex items-center justify-between">
-        <span className="text-[12px] text-muted">{d?.reviewedAt ? `Reviewed ${date(d.reviewedAt)}` : 'Proofs may be asked for before approval.'}</span>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+        <span className="text-xs text-muted">{d?.reviewedAt ? `Reviewed ${date(d.reviewedAt)}` : 'Proofs may be asked for before approval.'}</span>
         <Button variant="primary" loading={busy} onClick={submit}>{d ? 'Resubmit' : 'Submit'}</Button>
       </div>
     </Card>
@@ -100,14 +100,14 @@ function Review() {
   };
   return (
     <Card className="mt-4" pad={false} title="To review" action={
-      <Select value={status} onChange={(e) => setStatus(e.target.value)} className="h-9 w-auto min-w-40 text-[13px]">{['submitted', 'approved', 'rejected'].map((s) => <option key={s}>{s}</option>)}</Select>}>
-      <Table head={['Employee', 'Year', 'Regime', 'Earlier employer', 'Rent', 'Deductions', 'Status', '']} empty={data?.items.length === 0}>
+      <Select aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value)} className="w-48">{['submitted', 'approved', 'rejected'].map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}</Select>}>
+      <Table head={['Employee', 'Year', 'Regime', 'Earlier employer', 'Rent', 'Deductions', 'Status', '']} emptyText="No declarations match this status." empty={data?.items.length === 0}>
         {data?.items.map((d) => (
           <tr key={d.id}>
-            <td><div className="font-semibold">{d.employee.name}</div><div className="text-[12px] text-muted">{d.employee.code}</div></td>
+            <td><div className="font-semibold">{d.employee.name}</div><div className="text-xs text-muted">{d.employee.code}</div></td>
             <td>{d.label}</td>
             <td>{d.regime === 'new' ? 'New' : 'Old'}</td>
-            <td className="num">{inr(d.prevEmployerIncome)} <span className="text-[11.5px] text-muted">TDS {inr(d.prevEmployerTds)}</span></td>
+            <td className="num">{inr(d.prevEmployerIncome)} <span className="text-xs text-muted">TDS {inr(d.prevEmployerTds)}</span></td>
             <td className="num">{inr(d.rentPaidAnnual)}</td>
             <td className="num">{inr(Object.values(d.sections).reduce((a, v) => a + Number(v), 0))}</td>
             <td><Status value={d.status} /></td>

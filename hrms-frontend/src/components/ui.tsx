@@ -1,20 +1,20 @@
 import { clsx } from 'clsx';
 import { Eye, EyeOff, Inbox, Loader2, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
-import { useEffect, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { createElement, useEffect, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 
 export const cx = clsx;
 
 /* ---------- buttons ---------- */
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'dark';
 const VARIANT: Record<Variant, string> = {
-  primary: 'bg-brand text-ink shadow-[inset_0_-1px_0_rgba(0,0,0,.08)] hover:bg-brand-600 active:bg-brand-700 active:text-white',
+  primary: 'bg-brand text-white shadow-sm hover:bg-brand-600 active:bg-brand-700',
   secondary: 'bg-white text-ink border border-line shadow-[var(--shadow-card)] hover:bg-canvas hover:border-ink-2/20',
   ghost: 'text-ink-2 hover:bg-ink/[.05] hover:text-ink',
   danger: 'bg-white text-danger border border-danger/25 hover:bg-danger/[.06]',
   dark: 'bg-ink text-white hover:bg-ink-2',
 };
-const SIZE = { sm: 'h-8 px-3 text-[12.5px] gap-1.5', md: 'h-9 px-4 text-[13.5px] gap-2', lg: 'h-11 px-5 text-[14px] gap-2' };
+const SIZE = { sm: 'min-h-10 px-3 sm:min-h-8 text-label gap-1.5', md: 'min-h-11 px-3 sm:min-h-10 sm:px-4 text-sm gap-2', lg: 'min-h-11 px-5 text-sm gap-2' };
 
 export function Button({ variant = 'secondary', size = 'md', loading, className, children, disabled, ...p }:
   ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: keyof typeof SIZE; loading?: boolean }) {
@@ -23,7 +23,7 @@ export function Button({ variant = 'secondary', size = 'md', loading, className,
       {...p}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={cx('inline-flex select-none items-center justify-center whitespace-nowrap rounded-lg font-semibold transition-[background,color,border,box-shadow,transform] duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-50',
+      className={cx('inline-flex max-w-full shrink-0 select-none text-center wrap-anywhere sm:whitespace-nowrap items-center justify-center rounded-lg font-semibold transition-[background,color,border,box-shadow,transform] duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-50',
         SIZE[size], VARIANT[variant], className)}
     >
       {loading && <Loader2 className="size-4 animate-spin" />}
@@ -33,49 +33,59 @@ export function Button({ variant = 'secondary', size = 'md', loading, className,
 }
 
 /* ---------- form controls ---------- */
-const fieldBase = 'h-10 rounded-lg border border-line bg-white px-3 text-[14px] text-ink shadow-[var(--shadow-card)] transition-[border,box-shadow] placeholder:text-muted/70 hover:border-ink-2/25 focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-brand/20 disabled:cursor-not-allowed disabled:bg-canvas disabled:text-muted';
+const fieldBase = 'min-w-0 max-w-full rounded-lg border border-control bg-white px-3 text-sm font-normal text-ink transition-[border,box-shadow] placeholder:text-muted hover:border-muted/70 focus:border-brand focus-visible:outline-none focus:ring-3 focus:ring-brand/15 user-invalid:border-danger aria-invalid:border-danger disabled:cursor-not-allowed disabled:bg-canvas disabled:text-muted';
 // Callers that pass their own width (w-44, min-w-…, flex-1) keep it; otherwise the control fills its cell.
 const sized = (c?: string) => (c && /(^|\s)(w-|min-w-|max-w-|flex-1)/.test(c) ? '' : 'w-full');
-const field = fieldBase + ' w-full';
-export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cx(fieldBase, sized(className), className)} />;
-export const Select = ({ className, children, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cx(fieldBase, sized(className), 'cursor-pointer appearance-none pr-9', className)}>{children}</select>;
-export const Textarea = ({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...p} className={cx(field, 'h-auto min-h-[84px] py-2.5 leading-relaxed', className)} />;
+const control = fieldBase + ' h-11 sm:h-10';
+export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cx(control, sized(className), className)} />;
+export function Select({ className, children, ...p }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <select {...p} className={cx(control, sized(className), 'cursor-pointer appearance-none truncate pr-9', className)}>
+      {/* Allow long selected labels to ellipsize independently of the picker arrow. */}
+      {'HTMLSelectedContentElement' in window && !p.multiple && (
+        <button type="button" className="block w-full truncate text-left">{createElement('selectedcontent')}</button>
+      )}
+      {children}
+    </select>
+  );
+}
+export const Textarea = ({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...p} className={cx(fieldBase, 'w-full min-h-21 py-2.5 leading-relaxed', className)} />;
 
 export function Field({ label, error, hint, children, className }: { label: string; error?: string; hint?: string; children: ReactNode; className?: string }) {
   return (
-    <label className={cx('block', className)}>
-      <span className="mb-1.5 block text-[12.5px] font-semibold text-ink-2">{label}</span>
+    <label className={cx('block min-w-0 max-w-full', className)}>
+      <span className="mb-1.5 block text-label font-semibold text-ink-2">{label}</span>
       {children}
-      {error ? <span className="mt-1.5 block text-[12px] font-medium text-danger">{error}</span> : hint ? <span className="mt-1.5 block text-[12px] text-muted">{hint}</span> : null}
+      {error ? <span role="alert" className="mt-1.5 block text-label font-medium text-danger">{error}</span> : hint ? <span className="mt-1.5 block text-xs text-muted">{hint}</span> : null}
     </label>
   );
 }
 
 /** Horizontal filter / action bar that sits at the top of a card. */
 export const Toolbar = ({ children, className }: { children: ReactNode; className?: string }) => (
-  <div className={cx('flex flex-wrap items-center gap-2.5 border-b border-line px-5 py-3', className)}>{children}</div>
+  <div className={cx('toolbar flex flex-wrap items-end gap-3 border-b border-line p-3 sm:px-5 sm:py-4', className)}>{children}</div>
 );
 
 /* ---------- surfaces ---------- */
 export function Card({ title, sub, action, children, className, pad = true }: { title?: ReactNode; sub?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; pad?: boolean }) {
   return (
-    <section className={cx('overflow-hidden rounded-[var(--radius-card)] border border-line bg-white shadow-[var(--shadow-card)]', className)}>
+    <section className={cx('min-w-0 overflow-hidden rounded-[var(--radius-card)] border border-line bg-white shadow-[var(--shadow-card)]', className)}>
       {title && (
-        <header className="flex min-h-[52px] items-center justify-between gap-3 border-b border-line px-5 py-3">
-          <div className="min-w-0">
-            <h2 className="truncate text-[14px] font-bold">{title}</h2>
-            {sub && <p className="mt-0.5 text-[12.5px] text-muted">{sub}</p>}
+        <header className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
+          <div className="min-w-0 flex-[1_1_10rem]">
+            <h2 className="wrap-anywhere text-base font-bold">{title}</h2>
+            {sub && <p className="mt-0.5 text-label text-muted">{sub}</p>}
           </div>
-          {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
+          {action && <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">{action}</div>}
         </header>
       )}
-      <div className={pad ? 'p-5' : ''}>{children}</div>
+      <div className={pad ? 'p-4 sm:p-5' : ''}>{children}</div>
     </section>
   );
 }
 
 const TONE = {
-  green: 'bg-brand-50 text-brand-700 ring-brand/30',
+  green: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
   gray: 'bg-canvas text-ink-2 ring-line',
   amber: 'bg-amber-50 text-amber-800 ring-amber-200',
   red: 'bg-red-50 text-red-700 ring-red-200',
@@ -84,7 +94,7 @@ const TONE = {
 };
 export type Tone = keyof typeof TONE;
 export const Badge = ({ tone = 'gray', children }: { tone?: Tone; children: ReactNode }) => (
-  <span className={cx('inline-flex h-[22px] items-center gap-1 rounded-full px-2 text-[11.5px] font-semibold capitalize ring-1 ring-inset', TONE[tone])}>{children}</span>
+  <span className={cx('inline-flex min-h-6 whitespace-nowrap items-center gap-1 rounded-full px-2 text-xs font-semibold capitalize ring-1 ring-inset', TONE[tone])}>{children}</span>
 );
 
 const STATUS_TONE: Record<string, Tone> = {
@@ -93,7 +103,7 @@ const STATUS_TONE: Record<string, Tone> = {
   rejected: 'red', absent: 'red', terminated: 'red', cancelled: 'gray', dismissed: 'gray', inactive: 'gray',
   on_leave: 'blue', holiday: 'gray', weekly_off: 'gray', on_duty: 'blue',
 };
-const DOT: Record<Tone, string> = { green: 'bg-brand-600', gray: 'bg-muted/60', amber: 'bg-amber-500', red: 'bg-red-500', blue: 'bg-blue-500', dark: 'bg-brand' };
+const DOT: Record<Tone, string> = { green: 'bg-emerald-600', gray: 'bg-muted/60', amber: 'bg-amber-500', red: 'bg-red-500', blue: 'bg-blue-500', dark: 'bg-brand-100' };
 export const Status = ({ value }: { value: string }) => {
   const t = STATUS_TONE[value] ?? 'gray';
   return <Badge tone={t}><span className={cx('size-1.5 rounded-full', DOT[t])} />{value.replace(/_/g, ' ')}</Badge>;
@@ -136,7 +146,7 @@ export function Empty({ text, action, icon: Icon = Inbox }: { text: string; acti
   return (
     <div className="flex flex-col items-center gap-3 px-4 py-14 text-center">
       <span className="grid size-11 place-items-center rounded-full bg-canvas ring-1 ring-line"><Icon className="size-5 text-muted" strokeWidth={1.8} /></span>
-      <p className="text-[13.5px] text-muted">{text}</p>
+      <p className="text-sm text-muted">{text}</p>
       {action}
     </div>
   );
@@ -145,41 +155,41 @@ export function Empty({ text, action, icon: Icon = Inbox }: { text: string; acti
 /* ---------- page furniture ---------- */
 export function PageHeader({ title, sub, actions }: { title: string; sub?: string; actions?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 sm:mb-6 sm:gap-4">
       <div className="min-w-0">
-        <h1 className="text-[24px] font-bold leading-tight tracking-tight">{title}</h1>
-        {sub && <p className="mt-1 text-[13.5px] text-muted">{sub}</p>}
+        <h1 className="page-title">{title}</h1>
+        {sub && <p className="mt-1 text-sm text-muted">{sub}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">{actions}</div>}
     </div>
   );
 }
 
 export function Stat({ label, value, sub, accent, icon: Icon, loading }: { label: string; value: ReactNode; sub?: ReactNode; accent?: boolean; icon?: typeof Inbox; loading?: boolean }) {
   return (
-    <div className={cx('rounded-[var(--radius-card)] border bg-white p-5 shadow-[var(--shadow-card)]', accent ? 'border-brand/60 ring-1 ring-brand/20' : 'border-line')}>
+    <div className={cx('min-w-0 rounded-[var(--radius-card)] border bg-white p-3 sm:p-5 shadow-[var(--shadow-card)]', accent ? 'border-brand/60 ring-1 ring-brand/20' : 'border-line')}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[12.5px] font-semibold text-muted">{label}</span>
+        <span className="text-label font-semibold text-muted">{label}</span>
         {Icon && <span className={cx('grid size-8 place-items-center rounded-lg', accent ? 'bg-brand-50 text-brand-700' : 'bg-canvas text-ink-2')}><Icon className="size-4" strokeWidth={1.9} /></span>}
       </div>
-      {loading ? <Skeleton className="mt-3 h-7 w-24" /> : <div className="num mt-2 text-[26px] font-bold leading-none tracking-tight">{value}</div>}
-      {sub && <div className="mt-2 text-[12.5px] text-muted">{sub}</div>}
+      {loading ? <Skeleton className="mt-3 h-7 w-24" /> : <div className="num mt-2 wrap-anywhere text-[1.375rem] xl:text-[1.625rem] font-bold leading-none tracking-tight">{value}</div>}
+      {sub && <div className="mt-2 text-label text-muted">{sub}</div>}
     </div>
   );
 }
 
-export function Table({ head, children, empty, loading, emptyText = 'Nothing here yet.' }: { head: ReactNode[]; children: ReactNode; empty?: boolean; loading?: boolean; emptyText?: string }) {
+export function Table({ head, children, empty, loading, stackOnMobile, emptyText = 'No matching records.' }: { head: ReactNode[]; children: ReactNode; empty?: boolean; loading?: boolean; stackOnMobile?: boolean; emptyText?: string }) {
   // Rows not here yet (e.g. data?.items.map on undefined data) mean the query is still loading.
   const busy = loading ?? children === undefined;
   return (
-    <div className="max-h-[calc(100vh-260px)] min-h-0 overflow-auto overscroll-contain">
-      <table className="w-full text-left">
+    <div tabIndex={0} className="w-full min-w-0 focus-visible:-outline-offset-2 overflow-x-auto overscroll-x-contain sm:max-h-[max(16rem,calc(100dvh-16rem))]">
+      <table className={cx('w-full text-left', stackOnMobile && !busy && 'record-table')}>
         <thead>
-          <tr className="sticky top-0 z-[1] border-b border-line bg-[#f9faf8] text-[11.5px] font-bold uppercase tracking-[0.06em] text-muted">
-            {head.map((h, i) => <th key={i} className="whitespace-nowrap px-5 py-3 first:pl-5">{h}</th>)}
+          <tr className="sticky top-0 z-[1] border-b border-line bg-canvas text-label font-semibold text-ink-2">
+            {head.map((h, i) => <th key={i} scope="col" className="whitespace-nowrap px-3 py-3 sm:px-4 sm:py-3.5 xl:px-5">{h}</th>)}
           </tr>
         </thead>
-        <tbody className="[&>tr]:border-b [&>tr]:border-line-2 [&>tr:last-child]:border-0 [&_td]:px-5 [&_td]:py-3.5 [&_td]:align-middle [&>tr]:transition-colors [&>tr:hover]:bg-brand-50/40">
+        <tbody className="[&>tr]:border-b [&>tr]:border-line-2 [&>tr:last-child]:border-0 [&_td]:px-3 sm:[&_td]:px-4 xl:[&_td]:px-5 [&_td]:py-3.5 [&_td]:align-middle [&>tr]:transition-colors [&>tr:hover]:bg-brand-50/70">
           {busy ? <SkeletonRows cols={head.length} /> : children}
         </tbody>
       </table>
@@ -192,9 +202,9 @@ export function Pager({ page, pageSize, total, onPage }: { page: number; pageSiz
   const pages = Math.max(1, Math.ceil(total / pageSize));
   if (total <= pageSize) return null;
   return (
-    <div className="flex items-center justify-between border-t border-line px-5 py-3 text-[12.5px] text-muted">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-3 py-3 sm:px-5 text-label text-muted">
       <span className="num">{(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} of {total}</span>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <span className="num">Page {page} of {pages}</span>
         <Button size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</Button>
         <Button size="sm" disabled={page >= pages} onClick={() => onPage(page + 1)}>Next</Button>
@@ -203,13 +213,23 @@ export function Pager({ page, pageSize, total, onPage }: { page: number; pageSiz
   );
 }
 
-/** Segmented tabs for switching views inside a page. */
+/** In-page views share their active indicator with route navigation. */
 export function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: [T, ReactNode][] }) {
   return (
-    <div role="tablist" className="inline-flex rounded-lg border border-line bg-canvas p-1">
-      {items.map(([k, l]) => (
-        <button key={k} role="tab" aria-selected={value === k} onClick={() => onChange(k)}
-          className={cx('h-8 rounded-md px-3.5 text-[13px] font-semibold transition-all', value === k ? 'bg-white text-ink shadow-[var(--shadow-card)]' : 'text-muted hover:text-ink')}>{l}</button>
+    <div role="tablist" className="tab-bar">
+      {items.map(([k, label], index) => (
+        <button key={k} type="button" role="tab" aria-selected={value === k} tabIndex={value === k ? 0 : -1}
+          onClick={() => onChange(k)}
+          onKeyDown={(e) => {
+            const last = items.length - 1;
+            const next = e.key === 'ArrowRight' ? (index + 1) % items.length
+              : e.key === 'ArrowLeft' ? (index + last) % items.length
+              : e.key === 'Home' ? 0 : e.key === 'End' ? last : undefined;
+            if (next === undefined) return;
+            e.preventDefault();
+            e.currentTarget.parentElement?.querySelectorAll('button')[next]?.focus();
+            onChange(items[next][0]);
+          }}>{label}</button>
       ))}
     </div>
   );
@@ -227,13 +247,13 @@ export function Modal({ open, onClose, title, children, width = 'max-w-md' }: { 
   if (!open) return null;
   // Portal to <body>: an animated (transformed) page wrapper would otherwise trap position:fixed.
   return createPortal(
-    <div className="fixed inset-0 z-50 flex animate-fade-in items-start justify-center bg-ink/40 p-4 pt-[6vh] backdrop-blur-[2px]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={title} className={cx('flex max-h-[88vh] w-full animate-pop-in flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-[var(--shadow-pop)]', width)}>
-        <div className="flex shrink-0 items-center justify-between border-b border-line px-6 py-4">
-          <h2 className="text-[16px] font-bold">{title}</h2>
-          <button onClick={onClose} aria-label="Close" className="-mr-1.5 rounded-lg p-1.5 text-muted transition-colors hover:bg-ink/5 hover:text-ink"><X className="size-4" /></button>
+    <div className="fixed inset-0 z-50 flex animate-fade-in items-end justify-center bg-ink/40 sm:items-start sm:p-4 sm:pt-[6dvh] backdrop-blur-[2px]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-label={title} className={cx('flex max-h-[94dvh] w-full animate-pop-in flex-col overflow-hidden rounded-t-2xl sm:max-h-[88dvh] sm:rounded-2xl border border-line bg-white shadow-[var(--shadow-pop)]', width)}>
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-3 sm:px-6 sm:py-4">
+          <h2 className="text-base font-bold">{title}</h2>
+          <button onClick={onClose} aria-label="Close" className="-mr-1.5 shrink-0 rounded-lg p-3 sm:p-1.5 text-muted transition-colors hover:bg-ink/5 hover:text-ink"><X className="size-4" /></button>
         </div>
-        <div className="overscroll-contain overflow-y-auto px-6 py-5">{children}</div>
+        <div className="overscroll-contain overflow-y-auto px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-5">{children}</div>
       </div>
     </div>,
     document.body,
@@ -241,14 +261,14 @@ export function Modal({ open, onClose, title, children, width = 'max-w-md' }: { 
 }
 
 export const ErrorText = ({ error }: { error: unknown }) =>
-  error ? <p role="alert" className="animate-fade-in rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] font-medium text-red-700">{(error as Error).message}</p> : null;
+  error ? <p role="alert" className="animate-fade-in wrap-anywhere rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-label font-medium text-red-700">{(error as Error).message}</p> : null;
 
 /** Password input with show/hide toggle. */
 export function PasswordInput({ className, ...p }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>) {
   const [show, setShow] = useState(false);
   return (
     <div className="relative">
-      <input {...p} type={show ? 'text' : 'password'} className={cx(field, 'pr-10', className)} />
+      <input {...p} type={show ? 'text' : 'password'} className={cx(control, 'w-full pr-10', className)} />
       <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'}
         className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted transition-colors hover:bg-ink/5 hover:text-ink">
         {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}

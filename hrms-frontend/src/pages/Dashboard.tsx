@@ -4,7 +4,7 @@ import { ArrowRight, Check, CalendarOff, Clock3, UserCheck, Users, X } from 'luc
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { hm, time } from '../lib/format';
-import { Button, Card, Badge, Status, PageLoader, Empty, Stat } from '../components/ui';
+import { Button, Card, Badge, Status, PageLoader, Empty, Stat, PageHeader } from '../components/ui';
 import { PunchButton } from './Attendance';
 import { toast } from '../components/toast';
 
@@ -31,48 +31,46 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[24px] font-bold tracking-tight">{greet()}{first && `, ${first}`}</h1>
-          <p className="text-muted">{new Date(data.date).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-        </div>
-      </div>
+      <PageHeader title={first ? `${greet()}, ${first}` : greet()}
+        sub={new Date(data.date).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })} />
 
       {data.me && (
-        <div className="grid gap-5 md:grid-cols-[1.15fr_1fr]">
-          <div className="flex flex-col justify-between gap-4 rounded-[var(--radius-card)] bg-ink p-5 text-white">
-            <div className="flex items-start justify-between">
-              <div>
-                <div className="text-[12px] text-white/50">Today</div>
-                <div className="num mt-1 text-[26px] font-semibold">{data.me.today ? hm(data.me.today.workedMinutes) : '0h 00m'}</div>
-                <div className="mt-1 text-[12.5px] text-white/60">
-                  {data.me.shift ? `${data.me.shift.name} · ${data.me.shift.startTime}–${data.me.shift.endTime}` : 'No shift assigned'}
+        <div className="grid gap-5 md:grid-cols-2">
+          <Card pad={false} className="flex flex-col justify-center">
+            <div className="space-y-5 p-5">
+              <div className="flex items-start justify-between">
+                <div>
+                  <div className="text-sm font-semibold text-ink-2">Hours worked today</div>
+                  <div className="num mt-1 text-[1.625rem] font-semibold">{data.me.today ? hm(data.me.today.workedMinutes) : '0h 00m'}</div>
+                  <div className="mt-1 text-label text-muted">
+                    {data.me.shift ? `${data.me.shift.name} · ${data.me.shift.startTime}–${data.me.shift.endTime}` : 'No shift assigned'}
+                  </div>
                 </div>
+                {data.me.today && <Status value={data.me.today.status} />}
               </div>
-              {data.me.today && <Status value={data.me.today.status} />}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="text-label text-muted">In {time(data.me.today?.firstIn)} · Out {time(data.me.today?.lastOut)}</div>
+                <PunchButton onDone={() => qc.invalidateQueries({ queryKey: ['dashboard'] })} />
+              </div>
             </div>
-            <div className="flex items-center justify-between gap-3">
-              <div className="text-[12.5px] text-white/60">In {time(data.me.today?.firstIn)} · Out {time(data.me.today?.lastOut)}</div>
-              <PunchButton onDone={() => qc.invalidateQueries({ queryKey: ['dashboard'] })} />
-            </div>
-          </div>
-          <Card title="Leave balance" action={<Link to="/leave" className="text-[12px] font-semibold text-brand-700">Apply</Link>}>
+          </Card>
+          <Card title="Leave balance" action={<Link to="/leave" className="text-xs font-semibold text-brand-700">Apply</Link>}>
             {data.me.leaveBalances.length ? (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-3">
                 {data.me.leaveBalances.map((b) => (
                   <div key={b.code} title={b.name} className="rounded-lg bg-canvas px-3.5 py-3 ring-1 ring-line-2">
-                    <div className="num text-[24px] font-bold leading-none">{b.available}</div>
-                    <div className="mt-2 truncate text-[12px] font-medium text-muted">{b.name.replace(' Leave', '')}</div>
+                    <div className="num text-2xl font-bold leading-none">{b.available}</div>
+                    <div className="mt-2 wrap-anywhere text-xs font-medium text-muted">{b.name.replace(' Leave', '')}</div>
                   </div>
                 ))}
               </div>
-            ) : <p className="text-muted">No balances yet.</p>}
+            ) : <p className="text-muted">No leave balances available.</p>}
           </Card>
         </div>
       )}
 
       {data.team && (
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
           <Stat label="Headcount" icon={Users} value={data.team.totalEmployees} />
           <Stat label="Present today" icon={UserCheck} value={data.team.present} accent />
           <Stat label="On leave" icon={CalendarOff} value={data.team.onLeave} sub={`${data.team.onLeaveThisWeek} this week`} />
@@ -80,10 +78,10 @@ export default function Dashboard() {
         </div>
       )}
 
-      <Card title={<span className="flex items-center gap-2">Waiting for you {data.pendingApprovals.length > 0 && <Badge tone="amber">{data.pendingApprovals.length}</Badge>}</span>}
-        action={<Link to="/approvals" className="inline-flex items-center gap-1 text-[12px] font-semibold text-brand-700">All <ArrowRight className="size-3" /></Link>} pad={false}>
+      <Card title={<span className="flex items-center gap-2">Pending approvals {data.pendingApprovals.length > 0 && <Badge tone="amber">{data.pendingApprovals.length}</Badge>}</span>}
+        action={<Link to="/approvals" className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700">All approvals <ArrowRight className="size-3" /></Link>} pad={false}>
         {data.pendingApprovals.length ? data.pendingApprovals.map((a) => (
-          <div key={a.id} className="flex items-center gap-3 border-b border-line/70 px-4 py-2.5 last:border-0">
+          <div key={a.id} className="flex flex-wrap items-center gap-3 border-b border-line/70 px-4 py-2.5 last:border-0">
             <Badge>{a.type.replace('_', ' ')}</Badge>
             <span className="min-w-0 flex-1 truncate">{a.title}</span>
             <Button size="sm" variant="primary" onClick={() => decide(a.id, 'approve')}><Check className="size-3.5" />Approve</Button>

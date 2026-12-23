@@ -40,7 +40,7 @@ export default function ChangePassword() {
     <AuthFrame>
       <form onSubmit={submit} className="space-y-4">
         <div>
-          <h1 className="text-[22px] font-semibold">{token ? 'Set password' : 'New password'}</h1>
+          <h1 className="page-title">{token ? 'Set password' : 'New password'}</h1>
           <p className="text-muted">At least 10 characters. Avoid common words.</p>
         </div>
         {!token && signedIn && <Field label="Current password"><PasswordInput autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} /></Field>}

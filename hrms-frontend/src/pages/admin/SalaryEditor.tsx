@@ -32,7 +32,7 @@ export function SalaryRevision({ employeeId, open, onClose }: { employeeId: stri
   return (
     <Modal open={open} onClose={onClose} title="Revise salary" width="max-w-xl">
       <form onSubmit={save} className="space-y-3">
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Field label="Effective from"><Input type="date" required value={f.effectiveFrom} onChange={(e) => setF({ ...f, effectiveFrom: e.target.value })} /></Field>
           <Field label="CTC / year"><Input type="number" min="0" required value={f.ctcAnnual} onChange={(e) => setF({ ...f, ctcAnnual: +e.target.value })} className="num" /></Field>
           <Field label="Tax regime"><Select value={f.taxRegime} onChange={(e) => setF({ ...f, taxRegime: e.target.value })}><option value="new">New</option><option value="old">Old</option></Select></Field>
@@ -43,7 +43,7 @@ export function SalaryRevision({ employeeId, open, onClose }: { employeeId: stri
           {(['split', 'lines'] as const).map((m) => <Button key={m} type="button" size="sm" variant={mode === m ? 'secondary' : 'ghost'} onClick={() => setMode(m)}>{m === 'split' ? 'Standard split' : 'Per component'}</Button>)}
         </div>
         {mode === 'split' ? (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Basic % of gross"><Input type="number" min="30" max="80" value={split.basicPercentOfGross} onChange={(e) => setSplit({ ...split, basicPercentOfGross: +e.target.value })} /></Field>
             <Field label="HRA % of basic" hint="40 non-metro, 50 metro"><Input type="number" min="0" max="50" value={split.hraPercentOfBasic} onChange={(e) => setSplit({ ...split, hraPercentOfBasic: +e.target.value })} /></Field>
           </div>
@@ -51,14 +51,14 @@ export function SalaryRevision({ employeeId, open, onClose }: { employeeId: stri
           <div className="rounded-md border border-line">
             {earnings.map((c) => (
               <div key={c.code} className="flex items-center justify-between border-b border-line/60 px-3 py-1.5 last:border-0">
-                <span>{c.name} <span className="font-mono text-[11px] text-muted">{c.code}</span></span>
+                <span>{c.name} <span className="font-mono text-[0.6875rem] text-muted">{c.code}</span></span>
                 <Input type="number" min="0" placeholder="0" value={lines[c.code] ?? ''} onChange={(e) => setLines({ ...lines, [c.code]: +e.target.value })} className="h-8 w-32 num" />
               </div>
             ))}
             <div className="flex justify-between bg-canvas px-3 py-2 font-semibold"><span>Monthly gross</span><span className="num">{inr(monthlyTotal)}</span></div>
           </div>
         )}
-        <p className="text-[12px] text-muted">Current structure closes the day before. Employer PF/ESI come out of CTC.</p>
+        <p className="text-xs text-muted">Current structure closes the day before. Employer PF/ESI come out of CTC.</p>
         <ErrorText error={err} />
         <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy}>Save revision</Button></div>
       </form>

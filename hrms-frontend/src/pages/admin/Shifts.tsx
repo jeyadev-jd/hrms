@@ -33,18 +33,18 @@ export default function Shifts() {
   return (
     <div className="space-y-4">
       <Card pad={false} title="Shifts" action={<Button size="sm" variant="primary" onClick={() => setNewShift(true)}><Plus className="size-3.5" />Add</Button>}>
-        <Table head={['Name', 'Hours', 'Break', 'Grace', 'OT after', 'Status']}>
-          {shifts.data?.items.map((x) => <tr key={x.id}><td className="font-semibold">{x.name}</td><td className="num">{x.startTime}–{x.endTime} {x.crossesMidnight && <Badge tone="blue">night</Badge>}</td><td className="num">{x.breakMinutes} min</td><td className="num">{x.graceMinutes} min</td><td className="num">{x.otThresholdMin} min</td><td><Status value={x.isActive ? 'active' : 'inactive'} /></td></tr>)}
+        <Table stackOnMobile head={['Name', 'Hours', 'Break', 'Grace', 'OT after', 'Status']}>
+          {shifts.data?.items.map((x) => <tr key={x.id}><td className="font-semibold">{x.name}</td><td data-label="Hours" className="num">{x.startTime}–{x.endTime} {x.crossesMidnight && <Badge tone="blue">night</Badge>}</td><td data-label="Break" className="num">{x.breakMinutes} min</td><td data-label="Grace" className="num">{x.graceMinutes} min</td><td data-label="OT after" className="num">{x.otThresholdMin} min</td><td className="record-status"><Status value={x.isActive ? 'active' : 'inactive'} /></td></tr>)}
         </Table>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 min-[96rem]:grid-cols-2">
         <Card pad={false} title="Weekly offs">
-          <div className="flex flex-wrap items-end gap-2 border-b border-line p-3">
+          <div className="toolbar flex flex-wrap items-end gap-3 border-b border-line px-4 py-4 sm:px-5">
             <Field label="Location"><Select value={location} onChange={(e) => setLoc(e.target.value)} className="w-40">{org.locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</Select></Field>
             <Field label="Day"><Select value={off.weekday} onChange={(e) => setOff({ ...off, weekday: Number(e.target.value) })} className="w-32">{DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</Select></Field>
-            <Field label="Which"><Select value={off.weekOfMonth} onChange={(e) => setOff({ ...off, weekOfMonth: e.target.value })} className="w-28"><option value="">Every</option>{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{NTH[n]}</option>)}</Select></Field>
-            <Button onClick={() => run(() => api('/weekly-offs', { method: 'POST', body: { locationId: location, weekday: off.weekday, weekOfMonth: off.weekOfMonth ? Number(off.weekOfMonth) : null } }), 'weekly-offs', 'Added')}>Add</Button>
+            <Field label="Week"><Select value={off.weekOfMonth} onChange={(e) => setOff({ ...off, weekOfMonth: e.target.value })} className="w-28"><option value="">Every</option>{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{NTH[n]}</option>)}</Select></Field>
+            <Button className="ml-auto" onClick={() => run(() => api('/weekly-offs', { method: 'POST', body: { locationId: location, weekday: off.weekday, weekOfMonth: off.weekOfMonth ? Number(off.weekOfMonth) : null } }), 'weekly-offs', 'Added')}>Add</Button>
           </div>
           <Table head={['Location', 'Rule', '']}>
             {offs.data?.items.map((o) => <tr key={o.id}><td>{o.locationId ? locName(o.locationId) : 'Shift rule'}</td><td>{o.weekOfMonth ? `${NTH[o.weekOfMonth]} ` : 'Every '}{DAYS[o.weekday]}</td>
@@ -52,14 +52,14 @@ export default function Shifts() {
           </Table>
         </Card>
 
-        <Card pad={false} title={<span>Holidays · {locName(location)}</span>} action={<Input type="number" value={year} onChange={(e) => setYear(Number(e.target.value))} className="h-9 w-auto min-w-40 text-[13px]" aria-label="Year" />}>
-          <div className="flex flex-wrap items-end gap-2 border-b border-line p-3">
+        <Card pad={false} title={<span>Holidays · {locName(location)}</span>} action={<Input type="number" value={year} onChange={(e) => setYear(Number(e.target.value))} className="w-28" aria-label="Year" />}>
+          <div className="toolbar flex flex-wrap items-end gap-3 border-b border-line px-4 py-4 sm:px-5">
             <Field label="Date"><Input type="date" value={h.date} onChange={(e) => setH({ ...h, date: e.target.value })} /></Field>
-            <Field label="Name" className="flex-1"><Input value={h.name} onChange={(e) => setH({ ...h, name: e.target.value })} placeholder="Pongal" /></Field>
-            <label className="flex h-9 items-center gap-1.5"><input type="checkbox" className="size-4 accent-brand-600" checked={h.isOptional} onChange={(e) => setH({ ...h, isOptional: e.target.checked })} />Optional</label>
-            <Button disabled={!h.date || !h.name} onClick={async () => { if (await run(() => api(`/locations/${location}/holidays`, { method: 'POST', body: h }), 'holidays', 'Added')) setH({ date: '', name: '', isOptional: false }); }}>Add</Button>
+            <Field label="Holiday name" className="flex-[1_1_9rem]"><Input value={h.name} onChange={(e) => setH({ ...h, name: e.target.value })} placeholder="Pongal" /></Field>
+            <label className="flex h-10 items-center gap-1.5"><input type="checkbox" className="size-4 accent-brand-600" checked={h.isOptional} onChange={(e) => setH({ ...h, isOptional: e.target.checked })} />Optional</label>
+            <Button className="ml-auto" disabled={!h.date || !h.name} onClick={async () => { if (await run(() => api(`/locations/${location}/holidays`, { method: 'POST', body: h }), 'holidays', 'Added')) setH({ date: '', name: '', isOptional: false }); }}>Add</Button>
           </div>
-          <Table head={['Date', 'Holiday', '']} empty={hol.data?.items.length === 0}>
+          <Table head={['Date', 'Holiday', '']} emptyText="No holidays for this location and year." empty={hol.data?.items.length === 0}>
             {hol.data?.items.map((x) => <tr key={x.id}><td className="whitespace-nowrap">{date(x.date)}</td><td>{x.name} {x.isOptional && <Badge>optional</Badge>}</td>
               <td className="text-right"><Button size="sm" variant="ghost" aria-label="Remove" onClick={() => run(() => api(`/holidays/${x.id}`, { method: 'DELETE' }), 'holidays', 'Removed')}><Trash2 className="size-3.5" /></Button></td></tr>)}
           </Table>
@@ -68,14 +68,14 @@ export default function Shifts() {
       <ErrorText error={err} />
 
       <Modal open={newShift} onClose={() => setNewShift(false)} title="New shift">
-        <form onSubmit={async (e) => { e.preventDefault(); if (await run(() => api('/shifts', { method: 'POST', body: s }), 'shifts', 'Shift added')) setNewShift(false); }} className="grid grid-cols-2 gap-3">
-          <Field label="Name" className="col-span-2"><Input required value={s.name} onChange={(e) => setS({ ...s, name: e.target.value })} /></Field>
+        <form onSubmit={async (e) => { e.preventDefault(); if (await run(() => api('/shifts', { method: 'POST', body: s }), 'shifts', 'Shift added')) setNewShift(false); }} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label="Name" className="col-span-full"><Input required value={s.name} onChange={(e) => setS({ ...s, name: e.target.value })} /></Field>
           <Field label="Start"><Input type="time" required value={s.startTime} onChange={(e) => setS({ ...s, startTime: e.target.value })} /></Field>
           <Field label="End" hint="Earlier than start = night shift"><Input type="time" required value={s.endTime} onChange={(e) => setS({ ...s, endTime: e.target.value })} /></Field>
           {([['breakMinutes', 'Break (min)'], ['graceMinutes', 'Grace (min)'], ['otThresholdMin', 'Overtime after (min)']] as const).map(([k, l]) => (
             <Field key={k} label={l}><Input type="number" min="0" value={s[k]} onChange={(e) => setS({ ...s, [k]: Number(e.target.value) })} /></Field>
           ))}
-          <div className="col-span-2 flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => setNewShift(false)}>Cancel</Button><Button variant="primary">Save</Button></div>
+          <div className="col-span-full flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => setNewShift(false)}>Cancel</Button><Button variant="primary">Save</Button></div>
         </form>
       </Modal>
     </div>

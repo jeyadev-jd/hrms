@@ -38,21 +38,21 @@ export default function LeaveTypes() {
         ))}
       </Table>
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? `Edit ${edit.code}` : 'New leave type'} width="max-w-lg">
-        {edit && <form onSubmit={save} className="grid grid-cols-2 gap-3">
+        {edit && <form onSubmit={save} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Code"><Input required maxLength={10} value={edit.code} onChange={(e) => setEdit({ ...edit, code: e.target.value.toUpperCase() })} className="font-mono" /></Field>
           <Field label="Name"><Input required value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></Field>
           <Field label="Days per year"><Input type="number" min="0" max="365" step="0.5" value={edit.annualQuota} onChange={num('annualQuota')} /></Field>
           <Field label="Accrual"><Select value={edit.accrual} onChange={(e) => setEdit({ ...edit, accrual: e.target.value as LT['accrual'] })}><option value="yearly">Yearly (1 Jan)</option><option value="monthly">Monthly</option></Select></Field>
           <Field label="Carry forward limit"><Input type="number" min="0" max="365" value={edit.carryForwardLimit} onChange={num('carryForwardLimit')} /></Field>
           <Field label="Only for gender"><Select value={edit.eligibility.gender ?? ''} onChange={(e) => setEdit({ ...edit, eligibility: { ...edit.eligibility, gender: e.target.value || undefined } })}><option value="">Everyone</option><option value="female">Female</option><option value="male">Male</option></Select></Field>
-          <div className="col-span-2 flex flex-wrap gap-4">
+          <div className="col-span-full flex flex-wrap gap-4">
             {([['isPaid', 'Paid'], ['encashable', 'Encash on exit'], ['isActive', 'Active']] as const).map(([k, l]) => (
               <label key={k} className="flex items-center gap-2"><input type="checkbox" className="size-4 accent-brand-600" checked={edit[k]} onChange={(e) => setEdit({ ...edit, [k]: e.target.checked })} />{l}</label>
             ))}
             <label className="flex items-center gap-2"><input type="checkbox" className="size-4 accent-brand-600" checked={edit.eligibility.allowDuringProbation !== false} onChange={(e) => setEdit({ ...edit, eligibility: { ...edit.eligibility, allowDuringProbation: e.target.checked } })} />Allowed during probation</label>
           </div>
-          <div className="col-span-2"><ErrorText error={err} /></div>
-          <div className="col-span-2 flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => setEdit(null)}>Cancel</Button><Button variant="primary" loading={busy}>Save</Button></div>
+          <div className="col-span-full"><ErrorText error={err} /></div>
+          <div className="col-span-full flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => setEdit(null)}>Cancel</Button><Button variant="primary" loading={busy}>Save</Button></div>
         </form>}
       </Modal>
     </Card>

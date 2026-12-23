@@ -5,7 +5,7 @@ import { api } from '../lib/api';
 import { useCan } from '../lib/auth';
 import { useOrg } from '../lib/org';
 import { date } from '../lib/format';
-import { cx, Button, Input, Textarea, Field, Card, Badge, Empty, PageHeader, Table, Modal, ErrorText } from '../components/ui';
+import { cx, Tabs, Button, Input, Textarea, Field, Card, Badge, Empty, PageHeader, Table, Modal, ErrorText } from '../components/ui';
 import { toast } from '../components/toast';
 
 type Ann = { id: string; title: string; body: string; createdAt: string; targeted: boolean };
@@ -26,15 +26,15 @@ export default function Announcements() {
 
   return (
     <>
-      <PageHeader title="Announcements" actions={hr && <><Button onClick={() => setNewP(true)}><Plus className="size-4" />Policy</Button><Button variant="primary" onClick={() => setNewA(true)}><Plus className="size-4" />Announcement</Button></>} />
-      <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+      <PageHeader title="Announcements" actions={hr && <><Button onClick={() => setNewP(true)}><Plus className="size-4" />New policy</Button><Button variant="primary" onClick={() => setNewA(true)}><Plus className="size-4" />New announcement</Button></>} />
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="space-y-3">
           {ann.data?.items.length ? ann.data.items.map((a) => (
             <Card key={a.id}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2"><h2 className="text-[15px] font-semibold">{a.title}</h2>{a.targeted && <Badge>team</Badge>}</div>
-                  <div className="text-[12px] text-muted">{date(a.createdAt)}</div>
+                  <div className="flex items-center gap-2"><h2 className="text-[0.9375rem] font-semibold">{a.title}</h2>{a.targeted && <Badge>team</Badge>}</div>
+                  <div className="text-xs text-muted">{date(a.createdAt)}</div>
                 </div>
                 {hr && <Button size="sm" variant="ghost" onClick={() => del(a)}>Delete</Button>}
               </div>
@@ -47,7 +47,7 @@ export default function Announcements() {
             <div key={p.id} className="flex items-center gap-3 border-b border-line/70 px-4 py-2.5 last:border-0">
               <button className="min-w-0 flex-1 text-left" onClick={() => setRead(p)}>
                 <div className="font-semibold hover:text-brand-700">{p.title}</div>
-                <div className="text-[12px] text-muted">v{p.version} · {date(p.createdAt)}{hr && ` · ${p.ackCount} acknowledged`}</div>
+                <div className="text-xs text-muted">v{p.version} · {date(p.createdAt)}{hr && ` · ${p.ackCount} acknowledged`}</div>
               </button>
               {p.acknowledgedAt ? <CheckCircle2 className="size-4 text-brand-600" aria-label="Acknowledged" /> : <Badge tone="amber">to read</Badge>}
               {hr && <Button size="sm" variant="ghost" onClick={() => setAcks(p)}>Who</Button>}
@@ -75,8 +75,9 @@ function AckList({ p, onClose }: { p: Pol; onClose: () => void }) {
   const items = data?.items.filter((i) => (pending ? !i.acknowledgedAt : !!i.acknowledgedAt)) ?? [];
   return (
     <Modal open onClose={onClose} title={`${p.title} v${p.version}: ${data?.acknowledged ?? 0} / ${data?.total ?? 0}`} width="max-w-xl">
-      <div className="mb-3 flex gap-1.5">{[true, false].map((v) => <button key={String(v)} onClick={() => setPending(v)} className={cx('h-7 rounded-full px-3 text-[12.5px] font-semibold', pending === v ? 'bg-ink text-white' : 'ring-1 ring-line')}>{v ? 'Pending' : 'Done'}</button>)}</div>
-      <div className="max-h-[50vh] overflow-y-auto"><Table head={['Code', 'Name', 'Department', 'When']} empty={!items.length}>
+      <Tabs value={pending ? 'pending' : 'acknowledged'} onChange={(v) => setPending(v === 'pending')}
+        items={[['pending', 'Pending'], ['acknowledged', 'Acknowledged']]} />
+      <div className="max-h-[50vh] overflow-y-auto"><Table head={['Code', 'Name', 'Department', 'When']} emptyText="No employees in this group." empty={!items.length}>
         {items.map((i) => <tr key={i.id}><td className="num text-muted">{i.code}</td><td>{i.name}</td><td className="text-muted">{i.department ?? '—'}</td><td>{date(i.acknowledgedAt)}</td></tr>)}
       </Table></div>
     </Modal>
@@ -101,7 +102,7 @@ function NewAnnouncement({ open, onClose }: { open: boolean; onClose: () => void
         <Field label="Title"><Input required value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
         <Field label="Message"><Textarea required value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} className="min-h-28" /></Field>
         <Field label="Departments" hint="None selected = everyone">
-          <div className="flex flex-wrap gap-1.5">{org.departments.map((d) => <button type="button" key={d.id} onClick={() => toggle(d.id)} className={cx('h-7 rounded-full px-3 text-[12.5px] font-semibold', f.departmentIds.includes(d.id) ? 'bg-brand text-ink' : 'ring-1 ring-line')}>{d.name}</button>)}</div>
+          <div className="flex flex-wrap gap-1.5">{org.departments.map((d) => <button type="button" key={d.id} onClick={() => toggle(d.id)} className={cx('h-7 rounded-full px-3 text-label font-semibold', f.departmentIds.includes(d.id) ? 'bg-brand text-white' : 'ring-1 ring-line')}>{d.name}</button>)}</div>
         </Field>
         <Field label="Show until (optional)"><Input type="date" value={f.expiresAt} onChange={(e) => setF({ ...f, expiresAt: e.target.value })} /></Field>
         <ErrorText error={err} />

@@ -4123,62 +4123,8 @@
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_auth_010",
-   "target": "middleware_core",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/middleware/core.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_sec_010",
-   "target": "middleware_core",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/middleware/core.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_val_007",
-   "target": "middleware_idempotency",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/middleware/idempotency.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_doc_003",
-   "target": "lib_storage",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/lib/storage.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_doc_002",
-   "target": "lib_storage",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/lib/storage.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_val_005",
-   "target": "lib_validate",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/lib/validate.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
    "source": "srs_fr_aud_004",
-   "target": "lib_audit",
+   "target": "src_lib_audit",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/lib/audit.ts"
@@ -4187,7 +4133,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_aud_001",
-   "target": "lib_audit",
+   "target": "src_lib_audit",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/lib/audit.ts"
@@ -4196,7 +4142,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_emp_007",
-   "target": "lib_crypto",
+   "target": "src_lib_crypto",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/lib/crypto.ts"
@@ -4204,71 +4150,8 @@
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_dld_001",
-   "target": "lib_pagination",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/lib/pagination.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_val_004",
-   "target": "lib_pagination",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/lib/pagination.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_dld_002",
-   "target": "lib_pagination",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/lib/pagination.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_not_002",
-   "target": "lib_mailer",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/lib/mailer.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_prv_004",
-   "target": "lib_logger",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/lib/logger.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_db_002",
-   "target": "lib_prisma",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/lib/prisma.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_db_003",
-   "target": "lib_prisma",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/lib/prisma.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
    "source": "srs_fr_rpt_003",
-   "target": "lib_csv",
+   "target": "src_lib_csv",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/lib/csv.ts"
@@ -4277,7 +4160,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_not_002",
-   "target": "lib_jobs",
+   "target": "src_lib_jobs",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/lib/jobs.ts"
@@ -4285,620 +4168,125 @@
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_apr_001",
-   "target": "approvals_approvals_routes",
+   "source": "srs_fr_prv_004",
+   "target": "src_lib_logger",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/approvals/approvals.routes.ts"
+   "source_file": "src/lib/logger.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_apr_003",
-   "target": "approvals_approvals_service",
+   "source": "srs_fr_not_002",
+   "target": "src_lib_mailer",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/approvals/approvals.service.ts"
+   "source_file": "src/lib/mailer.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_dsh_005",
-   "target": "approvals_approvals_service",
+   "source": "srs_fr_dld_001",
+   "target": "src_lib_pagination",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/approvals/approvals.service.ts"
+   "source_file": "src/lib/pagination.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_ess_004",
-   "target": "approvals_approvals_service",
+   "source": "srs_fr_val_004",
+   "target": "src_lib_pagination",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/approvals/approvals.service.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_ano_006",
-   "target": "attendance_attendance_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/attendance/attendance.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_att_012",
-   "target": "attendance_attendance_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/attendance/attendance.routes.ts"
+   "source_file": "src/lib/pagination.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_dld_002",
-   "target": "attendance_attendance_routes",
+   "target": "src_lib_pagination",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/attendance/attendance.routes.ts"
+   "source_file": "src/lib/pagination.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_att_010",
-   "target": "attendance_attendance_routes",
+   "source": "srs_fr_db_002",
+   "target": "src_lib_prisma",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/attendance/attendance.routes.ts"
+   "source_file": "src/lib/prisma.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_att_008",
-   "target": "attendance_attendance_routes",
+   "source": "srs_fr_db_003",
+   "target": "src_lib_prisma",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/attendance/attendance.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_att_003",
-   "target": "attendance_attendance_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/attendance/attendance.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_att_003",
-   "target": "attendance_attendance_service",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/attendance/attendance.service.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_att_002",
-   "target": "attendance_attendance_service",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/attendance/attendance.service.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_att_005",
-   "target": "attendance_attendance_service",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/attendance/attendance.service.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_otc_001",
-   "target": "attendance_attendance_service",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/attendance/attendance.service.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_att_001",
-   "target": "attendance_attendance_service",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/attendance/attendance.service.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_prv_001",
-   "target": "attendance_attendance_service",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/attendance/attendance.service.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_att_011",
-   "target": "attendance_attendance_service",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/attendance/attendance.service.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_att_010",
-   "target": "attendance_attendance_service",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/attendance/attendance.service.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_att_009",
-   "target": "attendance_attendance_service",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/attendance/attendance.service.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_lev_004",
-   "target": "attendance_calendar_service",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/attendance/calendar.service.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_att_007",
-   "target": "attendance_calendar_service",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/attendance/calendar.service.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_lev_001",
-   "target": "leave_leave_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/leave/leave.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_ess_002",
-   "target": "leave_leave_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/leave/leave.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_lev_011",
-   "target": "leave_leave_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/leave/leave.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_lev_010",
-   "target": "leave_leave_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/leave/leave.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_lev_004",
-   "target": "leave_leave_service",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/leave/leave.service.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_lev_005",
-   "target": "leave_leave_service",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/leave/leave.service.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_lev_006",
-   "target": "leave_leave_service",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/leave/leave.service.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_lev_007",
-   "target": "leave_leave_service",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/leave/leave.service.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_lev_008",
-   "target": "leave_leave_service",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/leave/leave.service.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_lev_002",
-   "target": "leave_ledger",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/leave/ledger.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_lev_007",
-   "target": "leave_ledger",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/leave/ledger.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_dsh_001",
-   "target": "dashboard_dashboard_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/dashboard/dashboard.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_dsh_002",
-   "target": "dashboard_dashboard_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/dashboard/dashboard.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_dsh_003",
-   "target": "dashboard_dashboard_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/dashboard/dashboard.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_dsh_004",
-   "target": "dashboard_dashboard_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/dashboard/dashboard.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_doc_001",
-   "target": "documents_documents_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/documents/documents.routes.ts"
+   "source_file": "src/lib/prisma.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_doc_003",
-   "target": "documents_documents_routes",
+   "target": "src_lib_storage",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/documents/documents.routes.ts"
+   "source_file": "src/lib/storage.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_doc_004",
-   "target": "documents_documents_routes",
+   "source": "srs_fr_doc_002",
+   "target": "src_lib_storage",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/documents/documents.routes.ts"
+   "source_file": "src/lib/storage.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_let_001",
-   "target": "documents_documents_routes",
+   "source": "srs_fr_val_005",
+   "target": "src_lib_validate",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/documents/documents.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_doc_006",
-   "target": "documents_documents_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/documents/documents.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_dim_002",
-   "target": "imports_imports_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/imports/imports.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_dim_001",
-   "target": "imports_imports",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/imports/imports.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_dim_002",
-   "target": "imports_imports",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/imports/imports.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_dim_003",
-   "target": "imports_imports",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/imports/imports.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_dim_004",
-   "target": "imports_imports",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/imports/imports.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_org_001",
-   "target": "org_org_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/org/org.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_org_002",
-   "target": "org_org_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/org/org.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_org_003",
-   "target": "org_org_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/org/org.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_att_007",
-   "target": "org_org_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/org/org.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_otc_001",
-   "target": "workforce_workforce_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/workforce/workforce.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_otc_002",
-   "target": "workforce_workforce_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/workforce/workforce.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_otc_003",
-   "target": "workforce_workforce_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/workforce/workforce.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_sep_001",
-   "target": "workforce_workforce_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/workforce/workforce.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_sep_002",
-   "target": "workforce_workforce_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/workforce/workforce.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_rbac_008",
-   "target": "platform_platform_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/platform/platform.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_not_003",
-   "target": "platform_platform_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/platform/platform.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_aud_005",
-   "target": "platform_platform_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/platform/platform.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_set_001",
-   "target": "platform_platform_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/platform/platform.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_set_002",
-   "target": "platform_platform_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/platform/platform.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_set_003",
-   "target": "platform_platform_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/platform/platform.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_rbac_004",
-   "target": "rbac_rbac_service",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/rbac/rbac.service.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_rbac_006",
-   "target": "rbac_rbac_service",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/rbac/rbac.service.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_rbac_005",
-   "target": "rbac_rbac_service",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/rbac/rbac.service.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_rbac_003",
-   "target": "rbac_rbac_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/rbac/rbac.routes.ts"
+   "source_file": "src/lib/validate.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_auth_010",
-   "target": "rbac_rbac_routes",
+   "target": "src_middleware_core",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/rbac/rbac.routes.ts"
+   "source_file": "src/middleware/core.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_auth_008",
-   "target": "rbac_rbac_routes",
+   "source": "srs_fr_sec_010",
+   "target": "src_middleware_core",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/rbac/rbac.routes.ts"
+   "source_file": "src/middleware/core.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_auth_005",
-   "target": "rbac_catalog",
+   "source": "srs_fr_val_007",
+   "target": "src_middleware_idempotency",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/rbac/catalog.ts"
+   "source_file": "src/middleware/idempotency.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_ano_004",
-   "target": "anomaly_anomaly_routes",
+   "target": "src_modules_anomaly_anomaly_routes",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/anomaly/anomaly.routes.ts"
@@ -4907,7 +4295,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_ano_005",
-   "target": "anomaly_anomaly_routes",
+   "target": "src_modules_anomaly_anomaly_routes",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/anomaly/anomaly.routes.ts"
@@ -4916,7 +4304,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_ano_006",
-   "target": "anomaly_anomaly_routes",
+   "target": "src_modules_anomaly_anomaly_routes",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/anomaly/anomaly.routes.ts"
@@ -4925,7 +4313,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_ano_002",
-   "target": "anomaly_anomaly_service",
+   "target": "src_modules_anomaly_anomaly_service",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/anomaly/anomaly.service.ts"
@@ -4934,7 +4322,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_ano_003",
-   "target": "anomaly_anomaly_service",
+   "target": "src_modules_anomaly_anomaly_service",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/anomaly/anomaly.service.ts"
@@ -4943,7 +4331,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_ano_004",
-   "target": "anomaly_anomaly_service",
+   "target": "src_modules_anomaly_anomaly_service",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/anomaly/anomaly.service.ts"
@@ -4952,7 +4340,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_ano_005",
-   "target": "anomaly_anomaly_service",
+   "target": "src_modules_anomaly_anomaly_service",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/anomaly/anomaly.service.ts"
@@ -4960,17 +4348,206 @@
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_auth_008",
-   "target": "auth_sessions",
+   "source": "srs_fr_apr_001",
+   "target": "src_modules_approvals_approvals_routes",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/auth/sessions.ts"
+   "source_file": "src/modules/approvals/approvals.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_apr_003",
+   "target": "src_modules_approvals_approvals_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/approvals/approvals.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_dsh_005",
+   "target": "src_modules_approvals_approvals_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/approvals/approvals.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_ess_004",
+   "target": "src_modules_approvals_approvals_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/approvals/approvals.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_ano_006",
+   "target": "src_modules_attendance_attendance_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/attendance/attendance.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_att_012",
+   "target": "src_modules_attendance_attendance_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/attendance/attendance.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_dld_002",
+   "target": "src_modules_attendance_attendance_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/attendance/attendance.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_att_010",
+   "target": "src_modules_attendance_attendance_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/attendance/attendance.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_att_008",
+   "target": "src_modules_attendance_attendance_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/attendance/attendance.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_att_003",
+   "target": "src_modules_attendance_attendance_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/attendance/attendance.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_att_003",
+   "target": "src_modules_attendance_attendance_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/attendance/attendance.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_att_002",
+   "target": "src_modules_attendance_attendance_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/attendance/attendance.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_att_005",
+   "target": "src_modules_attendance_attendance_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/attendance/attendance.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_otc_001",
+   "target": "src_modules_attendance_attendance_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/attendance/attendance.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_att_001",
+   "target": "src_modules_attendance_attendance_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/attendance/attendance.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_prv_001",
+   "target": "src_modules_attendance_attendance_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/attendance/attendance.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_att_011",
+   "target": "src_modules_attendance_attendance_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/attendance/attendance.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_att_010",
+   "target": "src_modules_attendance_attendance_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/attendance/attendance.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_att_009",
+   "target": "src_modules_attendance_attendance_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/attendance/attendance.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_lev_004",
+   "target": "src_modules_attendance_calendar_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/attendance/calendar.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_att_007",
+   "target": "src_modules_attendance_calendar_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/attendance/calendar.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_auth_007",
+   "target": "src_modules_auth_auth_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/auth/auth.routes.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_auth_004",
-   "target": "auth_auth_service",
+   "target": "src_modules_auth_auth_service",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/auth/auth.service.ts"
@@ -4979,7 +4556,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_auth_005",
-   "target": "auth_auth_service",
+   "target": "src_modules_auth_auth_service",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/auth/auth.service.ts"
@@ -4988,7 +4565,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_auth_006",
-   "target": "auth_auth_service",
+   "target": "src_modules_auth_auth_service",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/auth/auth.service.ts"
@@ -4997,7 +4574,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_auth_009",
-   "target": "auth_auth_service",
+   "target": "src_modules_auth_auth_service",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/auth/auth.service.ts"
@@ -5005,107 +4582,35 @@
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_auth_007",
-   "target": "auth_auth_routes",
+   "source": "srs_fr_auth_003",
+   "target": "src_modules_auth_passwords",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/auth/auth.routes.ts"
+   "source_file": "src/modules/auth/passwords.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_prv_001",
-   "target": "privacy_privacy_routes",
+   "source": "srs_fr_auth_002",
+   "target": "src_modules_auth_passwords",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/privacy/privacy.routes.ts"
+   "source_file": "src/modules/auth/passwords.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_prv_002",
-   "target": "privacy_privacy_routes",
+   "source": "srs_fr_auth_008",
+   "target": "src_modules_auth_sessions",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/privacy/privacy.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_prv_003",
-   "target": "privacy_privacy_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/privacy/privacy.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_prv_004",
-   "target": "privacy_privacy_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/privacy/privacy.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_prv_005",
-   "target": "privacy_privacy_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/privacy/privacy.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_prv_006",
-   "target": "privacy_privacy_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/privacy/privacy.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_rpt_001",
-   "target": "reports_reports_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/reports/reports.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_rpt_002",
-   "target": "reports_reports_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/reports/reports.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_rpt_003",
-   "target": "reports_reports_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/reports/reports.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_rpt_004",
-   "target": "reports_reports_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/reports/reports.routes.ts"
+   "source_file": "src/modules/auth/sessions.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_ann_001",
-   "target": "comms_comms_routes",
+   "target": "src_modules_comms_comms_routes",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/comms/comms.routes.ts"
@@ -5114,7 +4619,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_ann_002",
-   "target": "comms_comms_routes",
+   "target": "src_modules_comms_comms_routes",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/comms/comms.routes.ts"
@@ -5123,7 +4628,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_ann_003",
-   "target": "comms_comms_routes",
+   "target": "src_modules_comms_comms_routes",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/comms/comms.routes.ts"
@@ -5131,161 +4636,89 @@
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_pay_010",
-   "target": "payroll_payroll_files_routes",
+   "source": "srs_fr_dsh_001",
+   "target": "src_modules_dashboard_dashboard_routes",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/payroll/payroll-files.routes.ts"
+   "source_file": "src/modules/dashboard/dashboard.routes.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_rpt_003",
-   "target": "payroll_payroll_files_routes",
+   "source": "srs_fr_dsh_002",
+   "target": "src_modules_dashboard_dashboard_routes",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/payroll/payroll-files.routes.ts"
+   "source_file": "src/modules/dashboard/dashboard.routes.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_doc_005",
-   "target": "payroll_payroll_files_routes",
+   "source": "srs_fr_dsh_003",
+   "target": "src_modules_dashboard_dashboard_routes",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/payroll/payroll-files.routes.ts"
+   "source_file": "src/modules/dashboard/dashboard.routes.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_pay_005",
-   "target": "payroll_payroll_service",
+   "source": "srs_fr_dsh_004",
+   "target": "src_modules_dashboard_dashboard_routes",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/payroll/payroll.service.ts"
+   "source_file": "src/modules/dashboard/dashboard.routes.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_sep_004",
-   "target": "payroll_payroll_service",
+   "source": "srs_fr_doc_001",
+   "target": "src_modules_documents_documents_routes",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/payroll/payroll.service.ts"
+   "source_file": "src/modules/documents/documents.routes.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_att_010",
-   "target": "payroll_payroll_service",
+   "source": "srs_fr_doc_003",
+   "target": "src_modules_documents_documents_routes",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/payroll/payroll.service.ts"
+   "source_file": "src/modules/documents/documents.routes.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_pay_007",
-   "target": "payroll_payroll_service",
+   "source": "srs_fr_doc_004",
+   "target": "src_modules_documents_documents_routes",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/payroll/payroll.service.ts"
+   "source_file": "src/modules/documents/documents.routes.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_pay_001",
-   "target": "payroll_payroll_routes",
+   "source": "srs_fr_let_001",
+   "target": "src_modules_documents_documents_routes",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/payroll/payroll.routes.ts"
+   "source_file": "src/modules/documents/documents.routes.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_pay_003",
-   "target": "payroll_payroll_routes",
+   "source": "srs_fr_doc_006",
+   "target": "src_modules_documents_documents_routes",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/modules/payroll/payroll.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_pay_002",
-   "target": "payroll_payroll_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/payroll/payroll.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_emp_005",
-   "target": "payroll_payroll_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/payroll/payroll.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_pay_006",
-   "target": "payroll_payroll_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/payroll/payroll.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_pay_004",
-   "target": "payroll_payroll_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/payroll/payroll.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_pay_005",
-   "target": "payroll_payroll_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/payroll/payroll.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_pay_007",
-   "target": "payroll_payroll_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/payroll/payroll.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_pay_009",
-   "target": "payroll_payroll_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/payroll/payroll.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_pay_011",
-   "target": "payroll_declaration_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/payroll/declaration.routes.ts"
+   "source_file": "src/modules/documents/documents.routes.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_val_006",
-   "target": "employees_employees_dto",
+   "target": "src_modules_employees_employees_dto",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/employees/employees.dto.ts"
@@ -5294,7 +4727,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_emp_007",
-   "target": "employees_employees_dto",
+   "target": "src_modules_employees_employees_dto",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/employees/employees.dto.ts"
@@ -5302,17 +4735,8 @@
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_emp_006",
-   "target": "employees_profile_change_routes",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/employees/profile-change.routes.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
    "source": "srs_fr_dld_001",
-   "target": "employees_employees_routes",
+   "target": "src_modules_employees_employees_routes",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/employees/employees.routes.ts"
@@ -5321,7 +4745,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_ess_005",
-   "target": "employees_employees_routes",
+   "target": "src_modules_employees_employees_routes",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/employees/employees.routes.ts"
@@ -5330,7 +4754,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_val_002",
-   "target": "employees_employees_routes",
+   "target": "src_modules_employees_employees_routes",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/employees/employees.routes.ts"
@@ -5339,7 +4763,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_emp_006",
-   "target": "employees_employees_routes",
+   "target": "src_modules_employees_employees_routes",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/employees/employees.routes.ts"
@@ -5348,7 +4772,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_prv_001",
-   "target": "employees_employees_routes",
+   "target": "src_modules_employees_employees_routes",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/employees/employees.routes.ts"
@@ -5357,7 +4781,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_emp_003",
-   "target": "employees_employees_routes",
+   "target": "src_modules_employees_employees_routes",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/employees/employees.routes.ts"
@@ -5366,7 +4790,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_emp_004",
-   "target": "employees_employees_service",
+   "target": "src_modules_employees_employees_service",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/employees/employees.service.ts"
@@ -5375,7 +4799,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_val_008",
-   "target": "employees_employees_service",
+   "target": "src_modules_employees_employees_service",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/employees/employees.service.ts"
@@ -5384,7 +4808,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_emp_005",
-   "target": "employees_employees_service",
+   "target": "src_modules_employees_employees_service",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/employees/employees.service.ts"
@@ -5393,7 +4817,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_sep_003",
-   "target": "employees_employees_service",
+   "target": "src_modules_employees_employees_service",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/employees/employees.service.ts"
@@ -5402,10 +4826,622 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_emp_001",
-   "target": "employees_employees_service",
+   "target": "src_modules_employees_employees_service",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/employees/employees.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_emp_006",
+   "target": "src_modules_employees_profile_change_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/employees/profile-change.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_dim_002",
+   "target": "src_modules_imports_imports_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/imports/imports.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_dim_001",
+   "target": "src_modules_imports_imports",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/imports/imports.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_dim_002",
+   "target": "src_modules_imports_imports",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/imports/imports.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_dim_003",
+   "target": "src_modules_imports_imports",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/imports/imports.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_dim_004",
+   "target": "src_modules_imports_imports",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/imports/imports.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_lev_001",
+   "target": "src_modules_leave_leave_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/leave/leave.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_ess_002",
+   "target": "src_modules_leave_leave_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/leave/leave.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_lev_011",
+   "target": "src_modules_leave_leave_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/leave/leave.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_lev_010",
+   "target": "src_modules_leave_leave_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/leave/leave.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_lev_004",
+   "target": "src_modules_leave_leave_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/leave/leave.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_lev_005",
+   "target": "src_modules_leave_leave_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/leave/leave.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_lev_006",
+   "target": "src_modules_leave_leave_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/leave/leave.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_lev_007",
+   "target": "src_modules_leave_leave_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/leave/leave.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_lev_008",
+   "target": "src_modules_leave_leave_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/leave/leave.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_lev_002",
+   "target": "src_modules_leave_ledger",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/leave/ledger.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_lev_007",
+   "target": "src_modules_leave_ledger",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/leave/ledger.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_org_001",
+   "target": "src_modules_org_org_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/org/org.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_org_002",
+   "target": "src_modules_org_org_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/org/org.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_org_003",
+   "target": "src_modules_org_org_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/org/org.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_att_007",
+   "target": "src_modules_org_org_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/org/org.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_011",
+   "target": "src_modules_payroll_declaration_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/payroll/declaration.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_010",
+   "target": "src_modules_payroll_payroll_files_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/payroll/payroll-files.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_rpt_003",
+   "target": "src_modules_payroll_payroll_files_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/payroll/payroll-files.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_doc_005",
+   "target": "src_modules_payroll_payroll_files_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/payroll/payroll-files.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_001",
+   "target": "src_modules_payroll_payroll_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/payroll/payroll.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_003",
+   "target": "src_modules_payroll_payroll_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/payroll/payroll.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_002",
+   "target": "src_modules_payroll_payroll_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/payroll/payroll.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_emp_005",
+   "target": "src_modules_payroll_payroll_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/payroll/payroll.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_006",
+   "target": "src_modules_payroll_payroll_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/payroll/payroll.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_004",
+   "target": "src_modules_payroll_payroll_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/payroll/payroll.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_005",
+   "target": "src_modules_payroll_payroll_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/payroll/payroll.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_007",
+   "target": "src_modules_payroll_payroll_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/payroll/payroll.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_009",
+   "target": "src_modules_payroll_payroll_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/payroll/payroll.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_005",
+   "target": "src_modules_payroll_payroll_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/payroll/payroll.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_sep_004",
+   "target": "src_modules_payroll_payroll_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/payroll/payroll.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_att_010",
+   "target": "src_modules_payroll_payroll_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/payroll/payroll.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_007",
+   "target": "src_modules_payroll_payroll_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/payroll/payroll.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_rbac_008",
+   "target": "src_modules_platform_platform_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/platform/platform.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_not_003",
+   "target": "src_modules_platform_platform_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/platform/platform.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_aud_005",
+   "target": "src_modules_platform_platform_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/platform/platform.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_set_001",
+   "target": "src_modules_platform_platform_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/platform/platform.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_set_002",
+   "target": "src_modules_platform_platform_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/platform/platform.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_set_003",
+   "target": "src_modules_platform_platform_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/platform/platform.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_prv_001",
+   "target": "src_modules_privacy_privacy_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/privacy/privacy.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_prv_002",
+   "target": "src_modules_privacy_privacy_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/privacy/privacy.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_prv_003",
+   "target": "src_modules_privacy_privacy_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/privacy/privacy.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_prv_004",
+   "target": "src_modules_privacy_privacy_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/privacy/privacy.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_prv_005",
+   "target": "src_modules_privacy_privacy_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/privacy/privacy.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_prv_006",
+   "target": "src_modules_privacy_privacy_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/privacy/privacy.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_auth_005",
+   "target": "src_modules_rbac_catalog",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/rbac/catalog.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_rbac_003",
+   "target": "src_modules_rbac_rbac_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/rbac/rbac.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_auth_010",
+   "target": "src_modules_rbac_rbac_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/rbac/rbac.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_auth_008",
+   "target": "src_modules_rbac_rbac_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/rbac/rbac.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_rbac_004",
+   "target": "src_modules_rbac_rbac_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/rbac/rbac.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_rbac_006",
+   "target": "src_modules_rbac_rbac_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/rbac/rbac.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_rbac_005",
+   "target": "src_modules_rbac_rbac_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/rbac/rbac.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_rpt_001",
+   "target": "src_modules_reports_reports_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/reports/reports.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_rpt_002",
+   "target": "src_modules_reports_reports_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/reports/reports.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_rpt_003",
+   "target": "src_modules_reports_reports_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/reports/reports.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_rpt_004",
+   "target": "src_modules_reports_reports_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/reports/reports.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_otc_001",
+   "target": "src_modules_workforce_workforce_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/workforce/workforce.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_otc_002",
+   "target": "src_modules_workforce_workforce_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/workforce/workforce.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_otc_003",
+   "target": "src_modules_workforce_workforce_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/workforce/workforce.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_sep_001",
+   "target": "src_modules_workforce_workforce_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/workforce/workforce.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_sep_002",
+   "target": "src_modules_workforce_workforce_routes",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/workforce/workforce.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_010",
+   "target": "src_packs_in_files",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/packs/in/files.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_003",
+   "target": "src_packs_in_statutory",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/packs/in/statutory.ts"
   },
   {
    "relation": "implemented_by",
@@ -5518,24 +5554,6 @@
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_pay_010",
-   "target": "in_files",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/packs/in/files.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_pay_003",
-   "target": "in_statutory",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/packs/in/statutory.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
    "source": "srs_fr_prv_005",
    "target": "prisma_seed",
    "weight": 1.0,
@@ -5599,15 +5617,6 @@
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_auth_004",
-   "target": "tests_review_v03_test",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "tests/review-v03.test.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
    "source": "srs_fr_sec_003",
    "target": "tests_rbac_leave_test",
    "weight": 1.0,
@@ -5635,107 +5644,26 @@
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_dim_001",
-   "target": "pages_imports",
+   "source": "srs_fr_auth_004",
+   "target": "tests_review_v03_test",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/pages/Imports.tsx"
+   "source_file": "tests/review-v03.test.ts"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_dim_002",
-   "target": "pages_imports",
+   "source": "srs_fr_apr_001",
+   "target": "src_pages_admin_flows",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/pages/Imports.tsx"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_dim_003",
-   "target": "pages_imports",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/pages/Imports.tsx"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_dim_004",
-   "target": "pages_imports",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/pages/Imports.tsx"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_rpt_004",
-   "target": "pages_reports",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/pages/Reports.tsx"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_pay_001",
-   "target": "admin_salaryeditor",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/pages/admin/SalaryEditor.tsx"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_set_001",
-   "target": "admin_settings",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/pages/admin/Settings.tsx"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_set_002",
-   "target": "admin_settings",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/pages/admin/Settings.tsx"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_set_003",
-   "target": "admin_settings",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/pages/admin/Settings.tsx"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_pay_002",
-   "target": "admin_statutory",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/pages/admin/Statutory.tsx"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_att_003",
-   "target": "admin_shifts",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/pages/admin/Shifts.tsx"
+   "source_file": "src/pages/admin/Flows.tsx"
   },
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_lev_001",
-   "target": "admin_leavetypes",
+   "target": "src_pages_admin_leavetypes",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/pages/admin/LeaveTypes.tsx"
@@ -5744,7 +5672,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_rbac_001",
-   "target": "admin_roles",
+   "target": "src_pages_admin_roles",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/pages/admin/Roles.tsx"
@@ -5753,7 +5681,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_rbac_002",
-   "target": "admin_roles",
+   "target": "src_pages_admin_roles",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/pages/admin/Roles.tsx"
@@ -5762,7 +5690,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_rbac_003",
-   "target": "admin_roles",
+   "target": "src_pages_admin_roles",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/pages/admin/Roles.tsx"
@@ -5771,7 +5699,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_rbac_004",
-   "target": "admin_roles",
+   "target": "src_pages_admin_roles",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/pages/admin/Roles.tsx"
@@ -5780,7 +5708,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_rbac_005",
-   "target": "admin_roles",
+   "target": "src_pages_admin_roles",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/pages/admin/Roles.tsx"
@@ -5789,7 +5717,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_rbac_006",
-   "target": "admin_roles",
+   "target": "src_pages_admin_roles",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/pages/admin/Roles.tsx"
@@ -5798,7 +5726,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_rbac_007",
-   "target": "admin_roles",
+   "target": "src_pages_admin_roles",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/pages/admin/Roles.tsx"
@@ -5807,7 +5735,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_rbac_008",
-   "target": "admin_roles",
+   "target": "src_pages_admin_roles",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/pages/admin/Roles.tsx"
@@ -5816,7 +5744,7 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_rbac_009",
-   "target": "admin_roles",
+   "target": "src_pages_admin_roles",
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/pages/admin/Roles.tsx"
@@ -5824,11 +5752,110 @@
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
-   "source": "srs_fr_apr_001",
-   "target": "admin_flows",
+   "source": "srs_fr_pay_001",
+   "target": "src_pages_admin_salaryeditor",
    "weight": 1.0,
    "confidence_score": 1.0,
-   "source_file": "src/pages/admin/Flows.tsx"
+   "source_file": "src/pages/admin/SalaryEditor.tsx"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_set_001",
+   "target": "src_pages_admin_settings",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/pages/admin/Settings.tsx"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_set_002",
+   "target": "src_pages_admin_settings",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/pages/admin/Settings.tsx"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_set_003",
+   "target": "src_pages_admin_settings",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/pages/admin/Settings.tsx"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_att_003",
+   "target": "src_pages_admin_shifts",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/pages/admin/Shifts.tsx"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_002",
+   "target": "src_pages_admin_statutory",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/pages/admin/Statutory.tsx"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_dim_001",
+   "target": "src_pages_imports",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/pages/Imports.tsx"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_dim_002",
+   "target": "src_pages_imports",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/pages/Imports.tsx"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_dim_003",
+   "target": "src_pages_imports",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/pages/Imports.tsx"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_dim_004",
+   "target": "src_pages_imports",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/pages/Imports.tsx"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_rpt_004",
+   "target": "src_pages_reports",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/pages/Reports.tsx"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_011",
+   "target": "src_pages_taxdeclaration",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/pages/TaxDeclaration.tsx"
   }
  ],
  "hyperedges": []

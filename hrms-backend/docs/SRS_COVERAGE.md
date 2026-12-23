@@ -2,7 +2,7 @@
 
 A requirement counts as linked when its ID appears in a code comment. Unlinked does not always mean missing: some requirements are non-functional or covered without citing the ID.
 
-126 of 202 requirement IDs are cited in code.
+128 of 202 requirement IDs are cited in code.
 
 | Requirement | Code |
 |---|---|
@@ -41,8 +41,8 @@ A requirement counts as linked when its ID appears in a code comment. Unlinked d
 | FR-AUD-005: Authorised users shall search and filter the audit log by user, module, record,      M     | `src/modules/platform/platform.routes.ts` |
 | FR-AUD-006: Audit data shall be partitioned by month and retained for at least 7 years           S     | — |
 | FR-AUTH-001: The system shall let users sign in with work email and password.                      M    | — |
-| FR-AUTH-002: Passwords shall be hashed with Argon2id; existing bcrypt hashes shall be              M    | — |
-| FR-AUTH-003: Passwords shall be at least 10 characters and checked against a list of               M    | — |
+| FR-AUTH-002: Passwords shall be hashed with Argon2id; existing bcrypt hashes shall be              M    | `src/modules/auth/passwords.ts` |
+| FR-AUTH-003: Passwords shall be at least 10 characters and checked against a list of               M    | `src/modules/auth/passwords.ts` |
 | FR-AUTH-004: After 5 failed attempts an account shall be locked for 15 minutes; counters           M    | `src/modules/auth/auth.service.ts`, `tests/auth.test.ts`, `tests/review-v03.test.ts` |
 | FR-AUTH-005: Super Admin, HR Admin and Payroll Officer accounts shall require TOTP multi-          M    | `src/modules/auth/auth.service.ts`, `src/modules/rbac/catalog.ts`, `tests/auth.test.ts` |
 | FR-AUTH-006: Sessions shall use a short-lived access token held in memory and a rotating           M    | `src/modules/auth/auth.service.ts` |
@@ -147,7 +147,7 @@ A requirement counts as linked when its ID appears in a code comment. Unlinked d
 | FR-PAY-008: All amounts shall use fixed-point decimals with defined rounding rules.              M     | — |
 | FR-PAY-009: Payslips shall be generated as PDF, stored privately, and downloadable by the        M     | `src/modules/payroll/payroll.routes.ts` |
 | FR-PAY-010: The system shall produce payroll register, bank transfer file and statutory          S     | `src/modules/payroll/payroll-files.routes.ts`, `src/packs/in/files.ts` |
-| FR-PAY-011: Employees shall submit tax regime choice and investment declarations.                C     | `src/modules/payroll/declaration.routes.ts` |
+| FR-PAY-011: Employees shall submit tax regime choice and investment declarations.                C     | `src/modules/payroll/declaration.routes.ts`, `src/pages/TaxDeclaration.tsx` |
 | FR-PER-001: Performance          95% of API reads respond within 500 ms and writes within 1 s at the t | — |
 | FR-PER-002: Performance          Pages become interactive within 3 s on a standard broadband connectio | — |
 | FR-PER-003: Performance          Payroll for 1,000 employees completes within 5 minutes. | — |

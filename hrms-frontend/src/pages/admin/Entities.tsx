@@ -46,7 +46,7 @@ export default function Entities() {
         <Table head={['Pack', 'Version', 'Calculators', 'Claim tax', 'Final dues', 'Files']}>
           {packs.data?.items.map((p) => <tr key={p.code}>
             <td className="font-semibold">{p.name} <Badge>{p.code}</Badge></td><td>{p.version}</td>
-            <td className="text-[12.5px]">{p.calculators.map((c) => c.label).join(' · ')}</td>
+            <td className="text-label">{p.calculators.map((c) => c.label).join(' · ')}</td>
             <td>{p.claimTax?.label ?? '—'}</td><td>{p.settlementDue.days} {p.settlementDue.workingDays ? 'working days' : 'days'}</td>
             <td>{p.files.map((f) => f.label).join(', ') || 'Built-in'}</td>
           </tr>)}
@@ -81,13 +81,13 @@ function EntityModal({ entity, packs, onClose, onSaved }: { entity: Entity | nul
         <Field label="Pack"><Select value={f.pack} onChange={(e) => setPack(e.target.value)}>{packs.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}</Select></Field>
         <Field label="Applies from"><Input type="date" value={f.packFrom} onChange={(e) => setF({ ...f, packFrom: e.target.value })} /></Field>
         <Field label="Weekend" className="sm:col-span-2">
-          <div className="flex flex-wrap gap-3">{DAYS.map((d, i) => <label key={d} className="flex items-center gap-1.5 text-[13px]"><input type="checkbox" className="size-4 accent-brand-600" checked={f.weekendDays.includes(i)} onChange={(e) => setF({ ...f, weekendDays: e.target.checked ? [...f.weekendDays, i].sort() : f.weekendDays.filter((x) => x !== i) })} />{d}</label>)}</div>
+          <div className="flex flex-wrap gap-3">{DAYS.map((d, i) => <label key={d} className="flex items-center gap-1.5 text-label"><input type="checkbox" className="size-4 accent-brand-600" checked={f.weekendDays.includes(i)} onChange={(e) => setF({ ...f, weekendDays: e.target.checked ? [...f.weekendDays, i].sort() : f.weekendDays.filter((x) => x !== i) })} />{d}</label>)}</div>
         </Field>
         {(REG_FIELDS[f.pack] ?? []).map(([k, l]) => <Field key={k} label={l}><Input value={f.registrations[k] ?? ''} onChange={(e) => setF({ ...f, registrations: { ...f.registrations, [k]: e.target.value } })} /></Field>)}
         {choicesOf(pack).map(([ob, list]) => <Field key={ob} label={ob.replace(/_/g, ' ')} className="sm:col-span-2">
           <Select value={f.calculatorChoices[ob] ?? list.find((c) => c.isDefault)?.code ?? ''} onChange={(e) => setF({ ...f, calculatorChoices: { ...f.calculatorChoices, [ob]: e.target.value } })}>{list.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select>
         </Field>)}
-        {entity && <label className="flex items-center gap-1.5 text-[13px]"><input type="checkbox" className="size-4 accent-brand-600" checked={f.isActive} onChange={(e) => setF({ ...f, isActive: e.target.checked })} />Active</label>}
+        {entity && <label className="flex items-center gap-1.5 text-label"><input type="checkbox" className="size-4 accent-brand-600" checked={f.isActive} onChange={(e) => setF({ ...f, isActive: e.target.checked })} />Active</label>}
       </div>
       <ErrorText error={err} />
       <div className="mt-3 flex justify-end gap-2"><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={save} disabled={!f.name || (!entity && !f.code)}>Save</Button></div>

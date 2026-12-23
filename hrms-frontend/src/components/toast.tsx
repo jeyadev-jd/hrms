@@ -19,9 +19,9 @@ export const toast = {
 export function Toasts() {
   const items = useToasts((s) => s.items);
   return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-[60] flex flex-col gap-2" aria-live="polite">
+    <div className="pointer-events-none fixed bottom-4 right-4 z-[60] flex max-w-[min(28rem,100vw-2rem)] wrap-anywhere flex-col gap-2" aria-live="polite">
       {items.map((t) => (
-        <div key={t.id} className="pointer-events-auto flex items-center gap-2 rounded-lg bg-ink px-3.5 py-2.5 text-[13px] text-white shadow-lg">
+        <div key={t.id} className="pointer-events-auto flex items-center gap-2 rounded-lg bg-ink px-3.5 py-2.5 text-label text-white shadow-lg">
           {t.tone === 'ok' ? <CheckCircle2 className="size-4 text-brand" /> : <AlertCircle className="size-4 text-red-400" />}
           {t.text}
         </div>

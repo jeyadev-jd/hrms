@@ -26,19 +26,19 @@ export default function Privacy() {
         <Card title="Consents">
           {c.data?.items.map((i) => (
             <label key={i.purpose} className="flex items-center justify-between border-b border-line/60 py-2.5 last:border-0">
-              <span><span className="font-semibold">{LABEL[i.purpose] ?? titleCase(i.purpose)}</span>{i.at && <span className="block text-[12px] text-muted">changed {date(i.at)}</span>}</span>
+              <span><span className="font-semibold">{LABEL[i.purpose] ?? titleCase(i.purpose)}</span>{i.at && <span className="block text-xs text-muted">changed {date(i.at)}</span>}</span>
               <button type="button" role="switch" aria-checked={i.granted} onClick={() => set(i.purpose, !i.granted)}
-                className={cx('relative h-5 w-9 rounded-full transition-colors', i.granted ? 'bg-brand-600' : 'bg-line')}>
-                <span className={cx('absolute top-0.5 size-4 rounded-full bg-white shadow transition-all', i.granted ? 'left-[18px]' : 'left-0.5')} />
+                className={cx('relative h-5 w-9 shrink-0 rounded-full transition-colors', i.granted ? 'bg-brand-600' : 'bg-line')}>
+                <span className={cx('absolute top-0.5 size-4 rounded-full bg-white shadow transition-all', i.granted ? 'left-4.5' : 'left-0.5')} />
               </button>
             </label>
           ))}
         </Card>
         <Card title="My data">
           <div className="space-y-3">
-            <div className="flex items-center justify-between gap-3"><span>Download a copy of your personal data.</span><Button onClick={() => download('/me/data-export', 'my-data.json').catch(toast.err)}><Download className="size-4" />Download</Button></div>
-            <div className="flex items-center justify-between gap-3"><span>Ask for your data to be erased after you leave.</span><Button variant="danger" onClick={() => setErase(true)}>Request erasure</Button></div>
-            {mine.data?.items.map((r) => <div key={r.id} className="flex items-center justify-between rounded-md bg-canvas px-3 py-2 text-[12.5px]"><span>Erasure request · {date(r.createdAt)}{r.decisionNote && ` · ${r.decisionNote}`}</span><Status value={r.status} /></div>)}
+            <div className="flex flex-wrap items-center justify-between gap-3"><span>Download a copy of your personal data.</span><Button onClick={() => download('/me/data-export', 'my-data.json').catch(toast.err)}><Download className="size-4" />Download</Button></div>
+            <div className="flex flex-wrap items-center justify-between gap-3"><span>Ask for your data to be erased after you leave.</span><Button variant="danger" onClick={() => setErase(true)}>Request erasure</Button></div>
+            {mine.data?.items.map((r) => <div key={r.id} className="flex items-center justify-between rounded-md bg-canvas px-3 py-2 text-label"><span>Erasure request · {date(r.createdAt)}{r.decisionNote && ` · ${r.decisionNote}`}</span><Status value={r.status} /></div>)}
           </div>
         </Card>
       </div>
@@ -73,7 +73,7 @@ function HrRequests() {
         <Table head={['Employee', 'Requested', 'Can erase from', 'Status', '']}>
           {data.items.map((r) => (
             <tr key={r.id}>
-              <td><div className="font-semibold">{r.employee.name}</div><div className="text-[12px] text-muted">{r.employee.code} · {titleCase(r.employee.status)}</div></td>
+              <td><div className="font-semibold">{r.employee.name}</div><div className="text-xs text-muted">{r.employee.code} · {titleCase(r.employee.status)}</div></td>
               <td>{date(r.createdAt)}</td>
               <td>{r.eligibleFrom ? date(r.eligibleFrom) : <span className="text-muted">after separation</span>}</td>
               <td><Status value={r.status} /></td>

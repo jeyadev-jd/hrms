@@ -24,34 +24,34 @@ export default function Leave() {
 
   return (
     <>
-      <PageHeader title="Leave" actions={<Button variant="primary" onClick={() => setOpen(true)}><Plus className="size-4" />Apply</Button>} />
-      <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <PageHeader title="Leave" actions={<Button variant="primary" onClick={() => setOpen(true)}><Plus className="size-4" />Apply for leave</Button>} />
+      <div className="mb-5 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {bal.data?.items.map((b) => (
-          <div key={b.leaveType.id} className="rounded-[var(--radius-card)] border border-line bg-white px-4 py-3">
-            <div className="flex items-baseline justify-between">
+          <div key={b.leaveType.id} className="rounded-[var(--radius-card)] border border-line bg-white p-3 sm:p-5 shadow-[var(--shadow-card)]">
+            <div className="flex min-h-10 flex-wrap content-start items-baseline justify-between gap-1 sm:min-h-0">
               <span className="font-semibold">{b.leaveType.name}</span>
-              <span className="text-[11.5px] font-semibold text-muted">{b.leaveType.code}</span>
+              <span className="text-xs font-semibold text-muted">{b.leaveType.code}</span>
             </div>
-            <div className="num mt-2 text-[26px] font-semibold leading-none">{b.available}<span className="ml-1 text-[13px] font-medium text-muted">/ {b.allocated}</span></div>
+            <div className="num mt-2 text-[1.625rem] font-semibold leading-none">{b.available}<span className="ml-1 text-label font-medium text-muted">/ {b.allocated}</span></div>
             <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-canvas">
               <div className="h-full bg-brand" style={{ width: `${b.allocated ? Math.min(100, (b.used / b.allocated) * 100) : 0}%` }} />
             </div>
-            <div className="mt-1.5 text-[12px] text-muted">{b.used} used{b.pending ? ` · ${b.pending} pending` : ''}</div>
+            <div className="mt-1.5 text-xs text-muted">{b.used} used{b.pending ? ` · ${b.pending} pending` : ''}</div>
           </div>
         ))}
       </div>
       <Card title="My requests" pad={false} action={
-        <Select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="h-9 w-auto min-w-40 text-[13px]">
-          <option value="">All</option>{['pending', 'approved', 'rejected', 'cancelled'].map((s) => <option key={s} value={s}>{s}</option>)}
+        <Select aria-label="Filter by status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="w-48">
+          <option value="">All statuses</option>{['pending', 'approved', 'rejected', 'cancelled'].map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
         </Select>}>
-        <Table head={['Type', 'Dates', 'Days', 'Reason', 'Status', '']} empty={reqs.data?.items.length === 0}>
+        <Table stackOnMobile head={['Type', 'Dates', 'Days', 'Reason', 'Status', '']} emptyText="No leave requests match this status." empty={reqs.data?.items.length === 0}>
           {reqs.data?.items.map((r) => (
             <tr key={r.id}>
               <td className="font-semibold">{r.leaveType.code}</td>
-              <td className="whitespace-nowrap">{date(r.startDate)}{r.endDate !== r.startDate && ` – ${date(r.endDate)}`}</td>
-              <td className="num">{r.totalDays}{r.isHalfDay && ' (½)'}</td>
-              <td className="max-w-xs truncate text-muted">{r.reason}</td>
-              <td><Status value={r.status} /></td>
+              <td data-label="Dates" className="whitespace-nowrap">{date(r.startDate)}{r.endDate !== r.startDate && ` – ${date(r.endDate)}`}</td>
+              <td data-label="Days" className="num">{r.totalDays}{r.isHalfDay && ' (½)'}</td>
+              <td data-label="Reason" className="max-w-xs truncate text-muted">{r.reason || '—'}</td>
+              <td className="record-status"><Status value={r.status} /></td>
               <td className="text-right">{['pending', 'approved'].includes(r.status) && r.endDate >= today() && <Button size="sm" variant="ghost" onClick={() => cancel(r.id)}>Cancel</Button>}</td>
             </tr>
           ))}
@@ -95,7 +95,7 @@ function ApplyModal({ open, onClose, balances }: { open: boolean; onClose: () =>
             {balances.map((b) => <option key={b.leaveType.id} value={b.leaveType.id}>{b.leaveType.name}</option>)}
           </Select>
         </Field>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="From"><Input type="date" required value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value, endDate: e.target.value > f.endDate ? e.target.value : f.endDate })} /></Field>
           <Field label="To"><Input type="date" required min={f.startDate} value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value, isHalfDay: false })} /></Field>
         </div>

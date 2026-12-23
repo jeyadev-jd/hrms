@@ -40,7 +40,7 @@ export default function Flows() {
         return (
           <div key={t} className="flex flex-wrap items-center gap-3 border-b border-line/70 px-4 py-3 last:border-0">
             <div className="w-36 font-semibold">{titleCase(t)}</div>
-            <div className="flex flex-1 flex-wrap items-center gap-1.5 text-[12.5px]">
+            <div className="order-last flex w-full flex-wrap items-center gap-1.5 text-label sm:order-none sm:flex-1">
               {f?.steps.length ? f.steps.map((s, i) => (
                 <span key={i} className="flex items-center gap-1.5">{i > 0 && <ArrowRight className="size-3 text-muted" />}
                   <Badge tone="green">{s.approverRule === 'role' ? s.role : RULE[s.approverRule]}</Badge>{s.minDays ? <span className="text-muted">if ≥ {s.minDays} days</span> : null}</span>
@@ -49,27 +49,27 @@ export default function Flows() {
                 : <span className="text-muted">Not set — HR Admin approves</span>}
               {f && !f.isActive && <Badge tone="red">off</Badge>}
             </div>
-            <Button size="sm" onClick={() => setEdit(f ? { ...f, steps: f.steps.map((s) => ({ ...s })) } : { requestType: t, isActive: true, steps: [{ approverRule: 'manager', escalateAfterH: 48 }] })}>Edit</Button>
+            <Button size="sm" className="ml-auto" onClick={() => setEdit(f ? { ...f, steps: f.steps.map((s) => ({ ...s })) } : { requestType: t, isActive: true, steps: [{ approverRule: 'manager', escalateAfterH: 48 }] })}>Edit</Button>
           </div>
         );
       })}
-      <Modal open={!!edit} onClose={() => setEdit(null)} title={`${titleCase(edit?.requestType ?? '')} approvals`} width="max-w-2xl">
+      <Modal open={!!edit} onClose={() => setEdit(null)} title={`${titleCase(edit?.requestType ?? '')} approvals`} width="max-w-3xl">
         {edit && <div className="space-y-3">
           {edit.steps.map((s, i) => (
-            <div key={i} className="grid grid-cols-[auto_1fr_1fr_100px_110px_auto] items-end gap-2 rounded-md bg-canvas p-2.5">
+            <div key={i} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_7rem_7.5rem_auto] items-end gap-2 rounded-md bg-canvas p-2.5">
               <span className="num pb-2 font-semibold">L{i + 1}</span>
               <Field label="Approver"><Select value={s.approverRule} onChange={(e) => setStep(i, { approverRule: e.target.value as Step['approverRule'] })}>{Object.entries(RULE).filter(([k]) => k !== 'user').map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
               <Field label="Role">{s.approverRule === 'role' ? <Select value={s.role ?? ''} onChange={(e) => setStep(i, { role: e.target.value })}><option value="">Choose</option>{roleNames.map((r) => <option key={r}>{r}</option>)}</Select> : <Input disabled value="—" />}</Field>
-              <Field label="Only if days ≥"><Input type="number" min="0" step="0.5" value={s.minDays ?? ''} onChange={(e) => setStep(i, { minDays: e.target.value ? Number(e.target.value) : null })} /></Field>
+              <Field label="Minimum days"><Input type="number" min="0" step="0.5" value={s.minDays ?? ''} onChange={(e) => setStep(i, { minDays: e.target.value ? Number(e.target.value) : null })} /></Field>
               <Field label="Remind after (h)"><Input type="number" min="1" value={s.escalateAfterH ?? ''} onChange={(e) => setStep(i, { escalateAfterH: e.target.value ? Number(e.target.value) : null })} /></Field>
               <Button variant="ghost" aria-label="Remove step" disabled={edit.steps.length === 1} onClick={() => setEdit({ ...edit, steps: edit.steps.filter((_, j) => j !== i) })}><Trash2 className="size-4" /></Button>
             </div>
           ))}
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <Button size="sm" disabled={edit.steps.length >= 5} onClick={() => setEdit({ ...edit, steps: [...edit.steps, { approverRule: 'role', role: 'HR Admin', escalateAfterH: 48 }] })}><Plus className="size-3.5" />Add level</Button>
             <label className="flex items-center gap-2"><input type="checkbox" className="size-4 accent-brand-600" checked={edit.isActive} onChange={(e) => setEdit({ ...edit, isActive: e.target.checked })} />Active</label>
           </div>
-          <p className="text-[12px] text-muted">Nobody approves their own request. If no approver is found, HR Admin gets it.</p>
+          <p className="text-xs text-muted">Nobody approves their own request. If no approver is found, HR Admin gets it.</p>
           <ErrorText error={err} />
           <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setEdit(null)}>Cancel</Button><Button variant="primary" onClick={save}>Save</Button></div>
         </div>}

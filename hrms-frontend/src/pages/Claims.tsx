@@ -35,21 +35,21 @@ export default function Claims() {
 
   return (
     <>
-      <PageHeader title="Claims" sub="Paid with your next salary." actions={can('reimbursements:create') && <Button variant="primary" onClick={() => setOpen(true)}><Plus className="size-4" />New claim</Button>} />
+      <PageHeader title="Expense claims" sub="Approved claims are paid with your salary." actions={can('reimbursements:create') && <Button variant="primary" onClick={() => setOpen(true)}><Plus className="size-4" />New claim</Button>} />
       <Card pad={false} action={
-        <Select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="h-9 w-auto min-w-40 text-[13px]">
-          <option value="">All</option>{['pending', 'approved', 'paid', 'rejected', 'cancelled'].map((s) => <option key={s}>{s}</option>)}
-        </Select>} title="Claims">
-        <Table head={[...(others ? ['Employee'] : []), 'Bill', 'Category', 'Taxable', 'Tax', 'Total', 'Status', '']} empty={data?.items.length === 0}>
+        <Select aria-label="Filter by status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="w-48">
+          <option value="">All statuses</option>{['pending', 'approved', 'paid', 'rejected', 'cancelled'].map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
+        </Select>} title="Expense claims">
+        <Table head={[...(others ? ['Employee'] : []), 'Bill', 'Category', 'Taxable', 'Tax', 'Total', 'Status', '']} emptyText="No expense claims match this status." empty={data?.items.length === 0}>
           {data?.items.map((c) => (
             <tr key={c.id}>
-              {others && <td><div className="font-semibold">{c.employee.name}</div><div className="text-[12px] text-muted">{c.employee.code}</div></td>}
-              <td><div className="font-semibold">{c.vendorName}</div><div className="text-[12px] text-muted">{c.billNumber} · {date(c.billDate)}</div></td>
+              {others && <td><div className="font-semibold">{c.employee.name}</div><div className="text-xs text-muted">{c.employee.code}</div></td>}
+              <td><div className="font-semibold">{c.vendorName}</div><div className="text-xs text-muted">{c.billNumber} · {date(c.billDate)}</div></td>
               <td>{titleCase(c.category)}</td>
               <td className="num">{money(c.taxableValue, c.currency)}</td>
               <td className="num whitespace-nowrap">
-                {taxOf(c).rate ? <>{money(taxOf(c).amount, c.currency)} <span className="text-[11.5px] text-muted">{taxOf(c).label} {taxOf(c).rate}%</span></> : <span className="text-muted">—</span>}
-                {c.itcEligible ? <span className="ml-1"><Badge tone="green">{c.taxKind === 'gst' ? 'ITC' : 'Recoverable'}</Badge></span> : taxOf(c).rate > 0 && c.itcReason && <div className="text-[11.5px] text-muted" title={c.itcReason}>Not recovered: {c.itcReason}</div>}
+                {taxOf(c).rate ? <>{money(taxOf(c).amount, c.currency)} <span className="text-xs text-muted">{taxOf(c).label} {taxOf(c).rate}%</span></> : <span className="text-muted">—</span>}
+                {c.itcEligible ? <span className="ml-1"><Badge tone="green">{c.taxKind === 'gst' ? 'ITC' : 'Recoverable'}</Badge></span> : taxOf(c).rate > 0 && c.itcReason && <div className="text-xs text-muted" title={c.itcReason}>Not recovered: {c.itcReason}</div>}
               </td>
               <td className="num font-semibold">{money(c.total, c.currency)}</td>
               <td><Status value={c.status} /></td>
@@ -101,7 +101,7 @@ function ClaimModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Modal open={open} onClose={onClose} title="New claim" width="max-w-lg">
       <form onSubmit={submit} className="space-y-3">
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Category"><Select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value, supplyKind: kindFor(e.target.value) })}>{CATS.map((c) => <option key={c} value={c}>{titleCase(c)}</option>)}</Select></Field>
           <Field label="Supply" hint={f.supplyKind === 'hotel' || f.supplyKind === 'restaurant' ? 'Taxed in the state of the property' : undefined}><Select value={f.supplyKind} onChange={set('supplyKind')}>{KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
           <Field label="Bill date"><Input type="date" max={today()} required value={f.billDate} onChange={set('billDate')} /></Field>
@@ -111,16 +111,16 @@ function ClaimModal({ open, onClose }: { open: boolean; onClose: () => void }) {
         <Field label="Vendor GSTIN" hint="Needed to claim GST" error={gst && !gst.ok ? `Invalid (${gst.reason})` : undefined}>
           <div className="relative">
             <Input value={f.vendorGstin} maxLength={15} onChange={(e) => setF({ ...f, vendorGstin: e.target.value.toUpperCase(), gstRate: e.target.value ? f.gstRate : 0 })} className="font-mono uppercase" placeholder="33AAAAA0000A1Z5" />
-            {gst && <span className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1 text-[12px]">{gst.ok ? <><CheckCircle2 className="size-4 text-brand-600" />{gst.state}</> : <XCircle className="size-4 text-danger" />}</span>}
+            {gst && <span className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1 text-xs">{gst.ok ? <><CheckCircle2 className="size-4 text-brand-600" />{gst.state}</> : <XCircle className="size-4 text-danger" />}</span>}
           </div>
         </Field>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Field label="Taxable value (₹)"><Input type="number" min="1" step="0.01" required value={f.taxableValue} onChange={set('taxableValue')} className="num" /></Field>
           <Field label="GST %"><Select value={f.gstRate} disabled={!gst?.ok} onChange={(e) => setF({ ...f, gstRate: Number(e.target.value) })}>{RATES.map((r) => <option key={r} value={r}>{r}%</option>)}</Select></Field>
           <Field label="HSN/SAC"><Input value={f.hsnSac} onChange={set('hsnSac')} inputMode="numeric" maxLength={8} /></Field>
         </div>
         <Field label="Company GSTIN on the bill" hint="Leave empty if the bill has none"><Input value={f.buyerGstin} maxLength={15} onChange={(e) => setF({ ...f, buyerGstin: e.target.value.toUpperCase() })} className="font-mono uppercase" /></Field>
-        <Field label="Note"><Textarea value={f.description} onChange={set('description')} className="min-h-[52px]" /></Field>
+        <Field label="Note"><Textarea value={f.description} onChange={set('description')} className="min-h-13" /></Field>
         <div className="flex items-center justify-between rounded-md bg-canvas px-3 py-2">
           <span className="text-muted">GST {inr(tax.g)}</span>
           <span className="num font-semibold">Total {inr(tax.total)}</span>
@@ -156,19 +156,19 @@ function PackTaxClaimModal({ open, onClose, j }: { open: boolean; onClose: () =>
   return (
     <Modal open={open} onClose={onClose} title="New claim" width="max-w-lg">
       <form onSubmit={submit} className="space-y-3">
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Category"><Select value={f.category} onChange={set('category')}>{CATS.map((c) => <option key={c} value={c}>{titleCase(c)}</option>)}</Select></Field>
           <Field label="Bill date"><Input type="date" max={today()} required value={f.billDate} onChange={set('billDate')} /></Field>
           <Field label="Vendor"><Input required value={f.vendorName} onChange={set('vendorName')} /></Field>
           <Field label="Bill no."><Input required value={f.billNumber} onChange={set('billNumber')} /></Field>
         </div>
         <Field label={`Supplier ${ct.kind === 'vat' ? 'TRN' : 'tax ID'}`} hint={`Needed to claim ${ct.label}`}><Input value={f.vendorTaxId} maxLength={20} onChange={(e) => setF({ ...f, vendorTaxId: e.target.value.replace(/\s/g, ''), taxRate: e.target.value ? f.taxRate : 0 })} className="font-mono" placeholder="100XXXXXXXXXXXX" /></Field>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Field label={`Amount (${j.currency})`}><Input type="number" min="1" step="0.01" required value={f.taxableValue} onChange={set('taxableValue')} className="num" /></Field>
           <Field label={`${ct.label} %`}><Select value={f.taxRate} disabled={!f.vendorTaxId} onChange={(e) => setF({ ...f, taxRate: Number(e.target.value) })}>{ct.rates.map((r) => <option key={r} value={r}>{r}%</option>)}</Select></Field>
           <Field label={`${ct.label} on bill`}><Input type="number" min="0" step="0.01" value={f.printed} onChange={set('printed')} className="num" placeholder={String(Math.round(t * f.taxRate) / 100)} /></Field>
         </div>
-        <Field label="Note"><Textarea value={f.description} onChange={set('description')} className="min-h-[52px]" /></Field>
+        <Field label="Note"><Textarea value={f.description} onChange={set('description')} className="min-h-13" /></Field>
         <div className="flex items-center justify-between rounded-md bg-canvas px-3 py-2">
           <span className="text-muted">{ct.label} {money(tax, j.currency)}</span>
           <span className="num font-semibold">Total {money(t + tax, j.currency)}</span>

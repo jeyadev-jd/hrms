@@ -5,7 +5,7 @@ import { api, download, qs } from '../lib/api';
 import { useCan } from '../lib/auth';
 import { useOrg } from '../lib/org';
 import { today } from '../lib/format';
-import { cx, Button, Input, Select, Field, Card, Skeleton, PageHeader, Table } from '../components/ui';
+import { cx, Tabs, Toolbar, Button, Input, Select, Field, Card, Skeleton, PageHeader, Table } from '../components/ui';
 import { toast } from '../components/toast';
 
 type Col = { key: string; label: string; num?: boolean };
@@ -31,21 +31,20 @@ export default function Reports() {
     <>
       <PageHeader title="Reports" />
       <TrendChart />
-      <div className="mb-3 mt-5 flex flex-wrap gap-1.5">
-        {REPORTS.filter((x) => !('perm' in x) || can(x.perm, 'all')).map((x) => (
-          <button key={x.key} onClick={() => setKind(x.key)} className={cx('h-8 rounded-full px-3.5 text-[13px] font-semibold', kind === x.key ? 'bg-ink text-white' : 'bg-white ring-1 ring-line')}>{x.label}</button>
-        ))}
+      <div className="mt-5">
+        <Tabs value={kind} onChange={setKind}
+          items={REPORTS.filter((x) => !('perm' in x) || can(x.perm, 'all')).map((x) => [x.key, x.label])} />
       </div>
       <Card pad={false}>
-        <div className="flex flex-wrap items-end gap-3 border-b border-line p-3">
+        <Toolbar>
           {r.params === 'range' && <><Field label="From"><Input type="date" value={p.from} onChange={(e) => setP({ ...p, from: e.target.value })} /></Field><Field label="To"><Input type="date" value={p.to} onChange={(e) => setP({ ...p, to: e.target.value })} /></Field></>}
           {r.params === 'year' && <Field label="Year"><Input type="number" min="2000" max="2100" value={p.year} onChange={(e) => setP({ ...p, year: e.target.value })} className="w-28" /></Field>}
           {r.params === 'period' && <Field label="Month"><Input type="month" value={p.period} onChange={(e) => setP({ ...p, period: e.target.value })} /></Field>}
-          {r.params !== 'period' && <Field label="Department"><Select value={p.departmentId} onChange={(e) => setP({ ...p, departmentId: e.target.value })} className="w-44"><option value="">All</option>{org.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select></Field>}
-          <div className="ml-auto flex gap-2"><Button onClick={() => exp('xlsx')}><Download className="size-4" />Excel</Button><Button onClick={() => exp('pdf')}><Download className="size-4" />PDF</Button></div>
-        </div>
+          {r.params !== 'period' && <Field label="Department"><Select value={p.departmentId} onChange={(e) => setP({ ...p, departmentId: e.target.value })} className="w-52"><option value="">All departments</option>{org.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select></Field>}
+          <div className="ml-auto flex flex-wrap gap-2"><Button onClick={() => exp('xlsx')}><Download className="size-4" />Excel</Button><Button onClick={() => exp('pdf')}><Download className="size-4" />PDF</Button></div>
+        </Toolbar>
         {isFetching ? <div className="space-y-4 p-5">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-4" />)}</div> : error ? <p className="p-4 text-danger">{(error as Error).message}</p> : (
-          <Table head={data?.columns.map((c) => <span className={c.num ? 'block text-right' : ''}>{c.label}</span>) ?? []} empty={data?.items.length === 0}>
+          <Table head={data?.columns.map((c) => <span className={c.num ? 'block text-right' : ''}>{c.label}</span>) ?? []} emptyText="No records match these report filters." empty={data?.items.length === 0}>
             {data?.items.map((row, i) => (
               <tr key={i} className={row.department === 'Total' ? 'font-semibold' : ''}>
                 {data.columns.map((c) => <td key={c.key} className={c.num ? 'num text-right' : ''}>{typeof row[c.key] === 'number' ? (row[c.key] as number).toLocaleString('en-IN') : String(row[c.key] ?? '')}</td>)}
@@ -75,13 +74,13 @@ function TrendChart() {
           <Card key={c.key} title={<span>{c.label} <span className="num ml-1 text-muted">{last}% this month</span></span>}>
             <div className="flex h-32 items-end gap-1.5">
               {data.items.map((i) => (
-                <div key={i.month} className="group flex flex-1 flex-col items-center justify-end gap-1" title={`${i.month}: ${i[c.key]}%`}>
-                  <span className="num text-[10px] text-muted opacity-0 group-hover:opacity-100">{i[c.key]}</span>
+                <div key={i.month} className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" title={`${i.month}: ${i[c.key]}%`}>
+                  <span className="num text-[0.625rem] text-muted opacity-0 group-hover:opacity-100">{i[c.key]}</span>
                   <div className={cx('w-full rounded-t-sm', c.color)} style={{ height: `${Math.max(2, (i[c.key] / max) * 100)}%` }} />
                 </div>
               ))}
             </div>
-            <div className="mt-1.5 flex gap-1.5 text-center text-[10px] text-muted">{data.items.map((i) => <span key={i.month} className="flex-1">{new Date(`${i.month}-01T00:00:00`).toLocaleDateString('en-IN', { month: 'narrow' })}</span>)}</div>
+            <div className="mt-1.5 flex gap-1.5 text-center text-[0.625rem] text-muted">{data.items.map((i) => <span key={i.month} className="flex-1">{new Date(`${i.month}-01T00:00:00`).toLocaleDateString('en-IN', { month: 'narrow' })}</span>)}</div>
           </Card>
         );
       })}

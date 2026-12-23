@@ -32,9 +32,9 @@ export function OvertimeCard({ defaultDate }: { defaultDate: string | null }) {
   ].sort((a, b) => b.when.localeCompare(a.when));
 
   return (
-    <Card pad={false} title="Overtime & comp-off" action={<div className="flex gap-2"><Button size="sm" onClick={() => open('ot')}>Claim overtime</Button><Button size="sm" onClick={() => open('co')}>Claim comp-off</Button></div>}>
-      <Table head={['Type', 'Date', 'Amount', 'Status', '']} empty={!rows.length}>
-        {rows.map((r) => <tr key={r.id}><td className="font-semibold">{r.kind}</td><td>{date(r.when)}</td><td className="num">{r.amount}</td><td><Status value={r.status} /></td><td className="text-[12px] text-muted">{r.note}</td></tr>)}
+    <Card pad={false} title="Overtime & comp-off" action={<div className="flex flex-wrap justify-end gap-2"><Button size="sm" onClick={() => open('ot')}>Claim overtime</Button><Button size="sm" onClick={() => open('co')}>Claim comp-off</Button></div>}>
+      <Table head={['Type', 'Date', 'Amount', 'Status', '']} emptyText="No overtime or compensatory leave requests." empty={!rows.length}>
+        {rows.map((r) => <tr key={r.id}><td className="font-semibold">{r.kind}</td><td>{date(r.when)}</td><td className="num">{r.amount}</td><td><Status value={r.status} /></td><td className="text-xs text-muted">{r.note}</td></tr>)}
       </Table>
       <Modal open={!!mode} onClose={() => setMode(null)} title={mode === 'ot' ? 'Claim overtime' : 'Claim comp-off'}>
         <form onSubmit={submit} className="space-y-3">

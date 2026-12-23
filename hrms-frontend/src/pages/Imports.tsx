@@ -31,23 +31,23 @@ export default function Imports() {
 
   return (
     <>
-      <PageHeader title="Import" sub="Every file is checked first. Nothing is saved until you commit." />
+      <PageHeader title="Data imports" sub="Check the spreadsheet for errors before importing records." />
       <Card className="mb-4">
         <div className="flex flex-wrap items-end gap-3">
           <Field label="Data"><Select value={type} onChange={(e) => setType(e.target.value)} className="w-48">{TYPES.map((t) => <option key={t} value={t}>{titleCase(t)}</option>)}</Select></Field>
-          <Button onClick={() => download(`/imports/templates/${type}`, `${type}-template.xlsx`).catch(toast.err)}><Download className="size-4" />Template</Button>
-          <Field label="File (.xlsx)" className="min-w-60 flex-1"><input ref={ref} type="file" accept=".xlsx" className="block w-full text-[13px] file:mr-3 file:rounded-md file:border file:border-line file:bg-white file:px-3 file:py-1.5 file:font-semibold" /></Field>
+          <Button onClick={() => download(`/imports/templates/${type}`, `${type}-template.xlsx`).catch(toast.err)}><Download className="size-4" />Download template</Button>
+          <Field label="File (.xlsx)" className="flex-[1_1_15rem]"><input ref={ref} type="file" accept=".xlsx" className="block h-10 w-full truncate rounded-lg border border-control bg-white text-sm file:mr-3 file:h-full file:cursor-pointer file:border-r file:border-line file:bg-canvas file:px-3 file:font-semibold hover:file:bg-brand-50" /></Field>
           <Button variant="primary" loading={busy} onClick={send}><Upload className="size-4" />Check file</Button>
         </div>
       </Card>
-      <Card pad={false} title="Recent">
-        <Table head={['File', 'Data', 'Rows', 'Status', '']} empty={data?.items.length === 0}>
+      <Card pad={false} title="Recent imports">
+        <Table head={['File', 'Data', 'Rows', 'Status', '']} emptyText="No spreadsheets imported yet." empty={data?.items.length === 0}>
           {data?.items.map((j) => (
             <tr key={j.id}>
               <td className="font-semibold">{j.fileName}</td>
               <td>{titleCase(j.type)}</td>
               <td className="num">{j.okRows}/{j.totalRows}</td>
-              <td><Status value={TONE[j.status] ?? j.status} /> <span className="text-[12px] text-muted">{j.status === 'validated' ? 'checked, not saved' : j.status}</span></td>
+              <td><Status value={TONE[j.status] ?? j.status} /> <span className="text-xs text-muted">{j.status === 'validated' ? 'checked, not saved' : j.status}</span></td>
               <td className="whitespace-nowrap text-right">
                 {!!j.errorCount && <Button size="sm" variant="ghost" onClick={() => setView(j.id)}><Badge tone="red">{j.errorCount}</Badge> errors</Button>}
                 {j.status === 'validated' && j.dryRun && <Button size="sm" variant="primary" onClick={() => commit(j.id)}>Commit</Button>}
@@ -59,7 +59,7 @@ export default function Imports() {
       <Modal open={!!view} onClose={() => setView(null)} title="Problems to fix" width="max-w-xl">
         <div className="max-h-[60vh] overflow-y-auto">
           <Table head={['Row', 'Column', 'Problem']}>
-            {detail.data?.errors?.map((e, i) => <tr key={i}><td className="num">{e.row}</td><td className="font-mono text-[12px]">{e.field ?? '—'}</td><td>{e.message}</td></tr>)}
+            {detail.data?.errors?.map((e, i) => <tr key={i}><td className="num">{e.row}</td><td className="font-mono text-xs">{e.field ?? '—'}</td><td>{e.message}</td></tr>)}
           </Table>
         </div>
       </Modal>

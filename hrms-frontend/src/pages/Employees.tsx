@@ -6,7 +6,7 @@ import { api, qs } from '../lib/api';
 import { useAuth, useCan } from '../lib/auth';
 import { useOrg } from '../lib/org';
 import { date, inr, titleCase, today } from '../lib/format';
-import { cx, Button, Input, Select, Field, Card, Status, Skeleton, PageLoader, Empty, PageHeader, Table, Pager, Modal, ErrorText } from '../components/ui';
+import { Tabs, Toolbar, Button, Input, Select, Field, Card, Status, Skeleton, PageLoader, Empty, PageHeader, Table, Pager, Modal, ErrorText } from '../components/ui';
 import { Avatar } from '../layout/Shell';
 import { toast } from '../components/toast';
 import Payslips from './Payslips';
@@ -36,26 +36,26 @@ export default function Employees() {
 
   return (
     <>
-      <PageHeader title="Employees" sub={data ? `${data.total} ${status || 'total'}` : undefined} actions={can('employees:create', 'all') && <Button variant="primary" onClick={() => setOpen(true)}><Plus className="size-4" />Add</Button>} />
+      <PageHeader title="Employees" sub={data ? `${data.total} ${status ? status.replace('_', ' ') + ' ' : ''}${data.total === 1 ? 'employee' : 'employees'}` : undefined} actions={can('employees:create', 'all') && <Button variant="primary" onClick={() => setOpen(true)}><Plus className="size-4" />Add employee</Button>} />
       <Card pad={false}>
-        <div className="flex flex-wrap items-center gap-2.5 border-b border-line px-5 py-3.5">
-          <div className="relative min-w-52 flex-1">
+        <Toolbar>
+          <div className="relative min-w-0 flex-[1_1_14rem]">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, code or email" className="w-full pl-9" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search employees" placeholder="Name, employee code or email" className="w-full pl-9" />
           </div>
-          <Select value={dept} onChange={(e) => { setDept(e.target.value); setPage(1); }} className="w-44"><option value="">All departments</option>{org.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select>
-          <Select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="w-36"><option value="">Any status</option>{['active', 'on_notice', 'inactive', 'terminated'].map((s) => <option key={s} value={s}>{titleCase(s)}</option>)}</Select>
-        </div>
-        <Table head={['Name', 'Code', 'Department', 'Designation', 'Manager', 'Joined', 'Status']} empty={data?.items.length === 0}>
+          <Select aria-label="Department" value={dept} onChange={(e) => { setDept(e.target.value); setPage(1); }} className="w-56"><option value="">All departments</option>{org.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select>
+          <Select aria-label="Employment status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="w-44"><option value="">All statuses</option>{['active', 'on_notice', 'inactive', 'terminated'].map((s) => <option key={s} value={s}>{titleCase(s)}</option>)}</Select>
+        </Toolbar>
+        <Table stackOnMobile head={['Name', 'Code', 'Department', 'Designation', 'Manager', 'Joined', 'Status']} emptyText="No employees match these filters." empty={data?.items.length === 0}>
           {data?.items.map((e) => (
             <tr key={e.id} onClick={() => nav(`/employees/${e.id}`)} className="cursor-pointer">
-              <td><div className="flex items-center gap-2.5"><Avatar name={e.name} /><div><div className="font-semibold">{e.name}</div><div className="text-[12px] text-muted">{e.workEmail}</div></div></div></td>
-              <td className="num text-muted">{e.employeeCode}</td>
-              <td>{e.department?.name ?? '—'}</td>
-              <td>{e.designation?.name ?? '—'}</td>
-              <td className="text-muted">{e.manager?.name ?? '—'}</td>
-              <td className="whitespace-nowrap text-muted">{date(e.joiningDate)}</td>
-              <td><Status value={e.status} /></td>
+              <td><div className="flex items-center gap-2.5 sm:min-w-44"><Avatar name={e.name} /><div className="min-w-0"><Link to={`/employees/${e.id}`} onClick={(event) => event.stopPropagation()} className="font-semibold hover:text-brand">{e.name}</Link><div className="text-xs font-normal text-muted">{e.workEmail}</div></div></div></td>
+              <td data-label="Code" className="num text-muted">{e.employeeCode}</td>
+              <td data-label="Department">{e.department?.name ?? '—'}</td>
+              <td data-label="Designation">{e.designation?.name ?? '—'}</td>
+              <td data-label="Manager" className="text-muted">{e.manager?.name ?? '—'}</td>
+              <td data-label="Joined" className="whitespace-nowrap text-muted">{date(e.joiningDate)}</td>
+              <td className="record-status"><Status value={e.status} /></td>
             </tr>
           ))}
         </Table>
@@ -86,7 +86,7 @@ function NewEmployee({ open, onClose }: { open: boolean; onClose: () => void }) 
   };
   return (
     <Modal open={open} onClose={onClose} title="Add employee" width="max-w-lg">
-      <form onSubmit={submit} className="grid grid-cols-2 gap-3">
+      <form onSubmit={submit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="First name"><Input required value={f.firstName} onChange={set('firstName')} /></Field>
         <Field label="Last name"><Input value={f.lastName} onChange={set('lastName')} /></Field>
         <Field label="Work email"><Input type="email" value={f.workEmail} onChange={set('workEmail')} /></Field>
@@ -98,8 +98,8 @@ function NewEmployee({ open, onClose }: { open: boolean; onClose: () => void }) 
         <Field label="Location"><Select value={f.locationId} onChange={set('locationId')}><option value="">—</option>{org.locations.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select></Field>
         <Field label="PAN" hint="India only"><Input value={f.panNumber} onChange={set('panNumber')} maxLength={10} className="font-mono uppercase" /></Field>
         <Field label="Nationality" hint="Country code, e.g. IN, AE"><Input value={f.nationality} onChange={(e) => setF({ ...f, nationality: e.target.value.toUpperCase() })} maxLength={2} className="font-mono uppercase" /></Field>
-        <div className="col-span-2"><ErrorText error={err} /></div>
-        <div className="col-span-2 flex justify-end gap-2"><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy}>Create</Button></div>
+        <div className="col-span-full"><ErrorText error={err} /></div>
+        <div className="col-span-full flex justify-end gap-2"><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy}>Create</Button></div>
       </form>
     </Modal>
   );
@@ -122,24 +122,22 @@ export function EmployeeDetail({ self }: { self?: boolean }) {
   if (!e) return <PageLoader />;
   const tabs = [['overview', 'Overview'], ...(can('salary_structures:read') ? [['salary', 'Salary']] : []), ...(can('payslips:read') && (self || can('payslips:read', 'all')) ? [['payslips', 'Payslips']] : []), ...(can('documents:read') ? [['documents', 'Documents']] : []), ['history', 'History']];
   const kv = (rows: [string, React.ReactNode][]) => (
-    <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">{rows.map(([k, v]) => <div key={k}><dt className="text-[12px] text-muted">{k}</dt><dd className="font-medium">{v || '—'}</dd></div>)}</dl>
+    <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">{rows.map(([k, v]) => <div key={k}><dt className="text-xs text-muted">{k}</dt><dd className="font-medium">{v || '—'}</dd></div>)}</dl>
   );
 
   return (
     <>
-      {!self && <Link to="/employees" className="mb-3 inline-flex items-center gap-1 text-[12.5px] font-semibold text-muted hover:text-ink"><ArrowLeft className="size-3.5" />Employees</Link>}
+      {!self && <Link to="/employees" className="mb-3 inline-flex items-center gap-1 text-label font-semibold text-muted hover:text-ink"><ArrowLeft className="size-3.5" />Employees</Link>}
       <div className="mb-5 flex flex-wrap items-center gap-4">
         <Avatar name={e.name} size={52} />
-        <div className="flex-1">
-          <h1 className="text-[20px] font-semibold leading-tight">{e.name}</h1>
+        <div className="min-w-0 flex-1 wrap-anywhere">
+          <h1 className="page-title">{e.name}</h1>
           <p className="text-muted">{[e.designation?.name, e.department?.name, e.employeeCode].filter(Boolean).join(' · ')}</p>
         </div>
         {!self && can('probation:create', 'team') && <ProbationButton employeeId={e.id} endDate={e.probationEndDate} />}
         <Status value={e.status} />
       </div>
-      <div className="mb-4 flex gap-1 border-b border-line">
-        {tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={cx('-mb-px border-b-2 px-3 pb-2 text-[13px] font-semibold', tab === k ? 'border-brand-600 text-ink' : 'border-transparent text-muted hover:text-ink')}>{l}</button>)}
-      </div>
+      <Tabs value={tab} onChange={setTab} items={tabs.map(([key, label]) => [key, label])} />
 
       {tab === 'overview' && (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -162,7 +160,7 @@ export function EmployeeDetail({ self }: { self?: boolean }) {
       {tab === 'documents' && <DocumentsTab employeeId={id} />}
       {tab === 'history' && (
         <Card pad={false}>
-          <Table head={['Effective', 'Field', 'From', 'To']} empty={hist.data?.items.length === 0}>
+          <Table head={['Effective', 'Field', 'From', 'To']} emptyText="No changes to employment details." empty={hist.data?.items.length === 0}>
             {hist.data?.items.map((h, i) => <tr key={i}><td className="whitespace-nowrap">{date(h.effectiveFrom)}</td><td className="font-semibold">{titleCase(h.field)}</td><td className="text-muted">{show(h.oldValue)}</td><td>{show(h.newValue)}</td></tr>)}
           </Table>
         </Card>

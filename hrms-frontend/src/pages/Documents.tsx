@@ -24,16 +24,16 @@ export function DocumentsTab({ employeeId }: { employeeId: string }) {
   const soon = (d: Doc) => d.expiryDate && new Date(d.expiryDate).getTime() - Date.now() < 30 * 86_400_000;
 
   return (
-    <Card pad={false} title="Documents" action={<div className="flex gap-2">
+    <Card pad={false} title="Documents" action={<div className="flex flex-wrap justify-end gap-2">
       {can('letters:create', 'all') && <Button size="sm" onClick={() => setLetter(true)}><FilePlus2 className="size-3.5" />Letter</Button>}
       {can('documents:create') && <Button size="sm" variant="primary" onClick={() => setUp(true)}><Upload className="size-3.5" />Upload</Button>}
     </div>}>
       {isLoading ? <div className="space-y-4 p-5">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-4" />)}</div> : (
-        <Table head={['Type', 'File', 'Expiry', 'Added', '']} empty={data?.items.length === 0}>
+        <Table head={['Type', 'File', 'Expiry', 'Added', '']} emptyText="No documents uploaded." empty={data?.items.length === 0}>
           {data?.items.map((d) => (
             <tr key={d.id}>
               <td className="font-semibold">{titleCase(d.type)} {d.isSensitive && <Badge>private</Badge>}</td>
-              <td className="max-w-xs truncate"><FileText className="mr-1 inline size-3.5 text-muted" />{d.fileName} <span className="text-[12px] text-muted">{Math.ceil(d.size / 1024)} KB</span></td>
+              <td className="max-w-xs truncate"><FileText className="mr-1 inline size-3.5 text-muted" />{d.fileName} <span className="text-xs text-muted">{Math.ceil(d.size / 1024)} KB</span></td>
               <td>{d.expiryDate ? <span className={soon(d) ? 'font-semibold text-warn' : ''}>{date(d.expiryDate)}</span> : '—'}</td>
               <td className="text-muted">{date(d.createdAt)}</td>
               <td className="whitespace-nowrap text-right">
@@ -78,7 +78,7 @@ function UploadModal({ open, onClose, employeeId, onDone }: { open: boolean; onC
           {types.data && <optgroup label="Country">{types.data.items.filter((k) => k.pack).map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}</optgroup>}
           <optgroup label="General">{(types.data?.items.filter((k) => !k.pack) ?? KINDS.map((k) => ({ code: k, label: titleCase(k) }))).map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}</optgroup>
         </Select></Field>
-        <Field label="File" hint="PDF, JPG, PNG or DOCX. Max 10 MB."><input ref={ref} type="file" accept=".pdf,.jpg,.jpeg,.png,.docx" className="block w-full text-[13px] file:mr-3 file:rounded-md file:border file:border-line file:bg-white file:px-3 file:py-1.5 file:font-semibold" /></Field>
+        <Field label="File" hint="PDF, JPG, PNG or DOCX. Max 10 MB."><input ref={ref} type="file" accept=".pdf,.jpg,.jpeg,.png,.docx" className="block h-10 w-full truncate rounded-lg border border-control bg-white text-sm file:mr-3 file:h-full file:cursor-pointer file:border-r file:border-line file:bg-canvas file:px-3 file:font-semibold hover:file:bg-brand-50" /></Field>
         <Field label={kind?.expiryRequired ? 'Expiry date' : 'Expiry date (optional)'}><Input type="date" required={!!kind?.expiryRequired} value={expiry} onChange={(e) => setExpiry(e.target.value)} /></Field>
         <ErrorText error={err} />
         <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy}>Upload</Button></div>
@@ -103,7 +103,7 @@ function LetterModal({ open, onClose, employeeId, onDone }: { open: boolean; onC
     <Modal open={open} onClose={onClose} title="Generate letter" width="max-w-xl">
       <div className="space-y-3">
         <Field label="Template"><Select value={tpl} onChange={(e) => { setCode(e.target.value); setText(null); }}>{data?.items.filter((t) => t.isActive).map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}</Select></Field>
-        {text !== null && <Textarea readOnly value={text} className="min-h-56 font-mono text-[12px]" />}
+        {text !== null && <Textarea readOnly value={text} className="min-h-56 font-mono text-xs" />}
         <div className="flex justify-end gap-2"><Button onClick={preview}>Preview</Button><Button variant="primary" loading={busy} onClick={make}>Generate PDF</Button></div>
       </div>
     </Modal>

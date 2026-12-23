@@ -1,6 +1,6 @@
 import { NavLink, Navigate, Outlet } from 'react-router';
 import { useCan } from '../../lib/auth';
-import { cx, PageHeader } from '../../components/ui';
+import { PageHeader } from '../../components/ui';
 
 const TABS: [string, string, string][] = [
   ['entities', 'Entities', 'org:update'], ['leave-types', 'Leave types', 'leave_policies:read'], ['shifts', 'Shifts & holidays', 'shifts:read'], ['approval-flows', 'Approval flows', 'approval_flows:read'],
@@ -13,9 +13,9 @@ export default function Configuration() {
   return (
     <>
       <PageHeader title="Configuration" />
-      <div className="mb-4 flex flex-wrap gap-1 border-b border-line">
-        {tabs.map(([to, l]) => <NavLink key={to} to={to} className={({ isActive }) => cx('-mb-px border-b-2 px-3 py-2 text-[13px] font-semibold', isActive ? 'border-brand text-ink' : 'border-transparent text-muted hover:text-ink')}>{l}</NavLink>)}
-      </div>
+      <nav aria-label="Configuration" className="tab-bar">
+        {tabs.map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}
+      </nav>
       <Outlet />
     </>
   );

@@ -67,7 +67,7 @@ function Guest() {
   return useAuth((s) => s.me) ? <Navigate to="/" replace /> : <Outlet />;
 }
 
-const NotFound = () => <div className="py-20 text-center"><div className="num text-[40px] font-semibold text-brand-600">404</div><p className="text-muted">Page not found.</p></div>;
+const NotFound = () => <div className="py-20 text-center"><div className="num text-[2.5rem] font-semibold text-brand-600">404</div><p className="text-muted">Page not found.</p></div>;
 
 const router = createBrowserRouter([
   {

@@ -38,8 +38,8 @@ export default function Statutory() {
 
   return (
     <div className="space-y-4">
-      <Card title="PF & ESI rates" action={<div className="flex items-center gap-2"><span className="text-[12px] text-muted">Effective from</span><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-8 w-36" /><Button size="sm" variant="primary" onClick={() => run(() => api('/payroll/statutory/rates', { method: 'PUT', body: { validFrom: from, rates: Object.fromEntries(Object.entries(rates).filter(([k]) => RATE_FIELDS.some(([f]) => f === k))) } }))}>Save</Button></div>}>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <Card title="PF & ESI rates" action={<div className="flex flex-wrap items-center gap-2"><span className="text-xs text-muted">Effective from</span><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-44" /><Button variant="primary" onClick={() => run(() => api('/payroll/statutory/rates', { method: 'PUT', body: { validFrom: from, rates: Object.fromEntries(Object.entries(rates).filter(([k]) => RATE_FIELDS.some(([f]) => f === k))) } }))}>Save</Button></div>}>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {RATE_FIELDS.map(([k, l, t]) => (
             <Field key={k} label={t === 'pct' ? `${l} %` : l}>
               {t === 'bool' ? <Select value={String(!!rates[k])} onChange={(e) => setRates({ ...rates, [k]: e.target.value === 'true' })}><option value="false">No (cap at ceiling)</option><option value="true">Yes</option></Select>
@@ -47,11 +47,11 @@ export default function Statutory() {
             </Field>
           ))}
         </div>
-        <p className="mt-3 text-[12px] text-muted">A new date starts a new version; past payslips keep the rates they used.</p>
+        <p className="mt-3 text-xs text-muted">A new date starts a new version; past payslips keep the rates they used.</p>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card pad={false} title="Professional tax" action={<div className="flex gap-2"><Select value={st} onChange={(e) => setState(e.target.value)} className="h-8 w-36">{states.map((s) => <option key={s}>{s}</option>)}</Select><Button size="sm" variant="primary" disabled={!st} onClick={() => run(() => api(`/payroll/statutory/pt/${encodeURIComponent(st)}`, { method: 'PUT', body: pt.map(({ state: _s, gender, ...r }) => ({ ...r, ...(gender ? { gender } : {}) })) }))}>Save</Button></div>}>
+      <div className="grid gap-4 min-[108rem]:grid-cols-2">
+        <Card pad={false} title="Professional tax" action={<div className="flex flex-wrap justify-end gap-2"><Select aria-label="State" value={st} onChange={(e) => setState(e.target.value)} className="w-44">{states.map((s) => <option key={s}>{s}</option>)}</Select><Button variant="primary" disabled={!st} onClick={() => run(() => api(`/payroll/statutory/pt/${encodeURIComponent(st)}`, { method: 'PUT', body: pt.map(({ state: _s, gender, ...r }) => ({ ...r, ...(gender ? { gender } : {}) })) }))}>Save</Button></div>}>
           <Table head={['Monthly gross from', 'To', 'PT / month', 'Only month', '']}>
             {pt.map((r, i) => {
               const set = (p: Partial<Pt>) => setPt(pt.map((x, j) => (j === i ? { ...x, ...p } : x)));
@@ -70,11 +70,11 @@ export default function Statutory() {
           <div className="p-3"><Button size="sm" onClick={() => setPt([...pt, { state: st, minSalary: 0, maxSalary: null, amount: 0, month: null, gender: null }])}><Plus className="size-3.5" />Slab</Button></div>
         </Card>
 
-        <Card pad={false} title="Income tax slabs" action={tax && <div className="flex gap-2">
-          <Select value={`${tax.fyStartYear}:${tax.regime}`} onChange={(e) => { const [y, r] = e.target.value.split(':'); const f = data!.taxSlabs.find((t) => t.fyStartYear === +y && t.regime === r); if (f) setTax(structuredClone(f)); }} className="h-8 w-40">
+        <Card pad={false} title="Income tax slabs" action={tax && <div className="flex flex-wrap justify-end gap-2">
+          <Select aria-label="Financial year and regime" value={`${tax.fyStartYear}:${tax.regime}`} onChange={(e) => { const [y, r] = e.target.value.split(':'); const f = data!.taxSlabs.find((t) => t.fyStartYear === +y && t.regime === r); if (f) setTax(structuredClone(f)); }} className="w-52">
             {data?.taxSlabs.map((t) => <option key={`${t.fyStartYear}:${t.regime}`} value={`${t.fyStartYear}:${t.regime}`}>FY {t.fyStartYear}-{String(t.fyStartYear + 1).slice(2)} · {t.regime}</option>)}
           </Select>
-          <Button size="sm" variant="primary" onClick={() => run(() => api(`/payroll/statutory/tax/${tax.fyStartYear}/${tax.regime}`, { method: 'PUT', body: { standardDeduction: tax.standardDeduction, rebateLimit: tax.rebateLimit, rebateMax: tax.rebateMax, cessRate: tax.cessRate, slabs: tax.slabs } }))}>Save</Button></div>}>
+          <Button variant="primary" onClick={() => run(() => api(`/payroll/statutory/tax/${tax.fyStartYear}/${tax.regime}`, { method: 'PUT', body: { standardDeduction: tax.standardDeduction, rebateLimit: tax.rebateLimit, rebateMax: tax.rebateMax, cessRate: tax.cessRate, slabs: tax.slabs } }))}>Save</Button></div>}>
           {tax && <>
             <div className="grid grid-cols-2 gap-3 border-b border-line p-3 sm:grid-cols-4">
               <Field label="Std deduction"><Input type="number" value={tax.standardDeduction} onChange={(e) => setTax({ ...tax, standardDeduction: +e.target.value })} className="num" /></Field>
@@ -85,7 +85,7 @@ export default function Statutory() {
             <Table head={['Income up to', 'Rate %', '']}>
               {tax.slabs.map((s, i) => (
                 <tr key={i}>
-                  <td><Input type="number" value={s.upTo ?? ''} placeholder="above" onChange={(e) => setTax({ ...tax, slabs: tax.slabs.map((x, j) => (j === i ? { ...x, upTo: e.target.value === '' ? null : +e.target.value } : x)) })} className="h-8 w-36 num" />{s.upTo !== null && <span className="ml-2 text-[12px] text-muted">{inr(s.upTo)}</span>}</td>
+                  <td><Input type="number" value={s.upTo ?? ''} placeholder="above" onChange={(e) => setTax({ ...tax, slabs: tax.slabs.map((x, j) => (j === i ? { ...x, upTo: e.target.value === '' ? null : +e.target.value } : x)) })} className="w-44 num" />{s.upTo !== null && <span className="ml-2 text-xs text-muted">{inr(s.upTo)}</span>}</td>
                   <td><Input type="number" step="0.5" value={+(s.rate * 100).toFixed(2)} onChange={(e) => setTax({ ...tax, slabs: tax.slabs.map((x, j) => (j === i ? { ...x, rate: +e.target.value / 100 } : x)) })} className="h-8 w-20 num" /></td>
                   <td><Button size="sm" variant="ghost" aria-label="Remove" disabled={tax.slabs.length === 1} onClick={() => setTax({ ...tax, slabs: tax.slabs.filter((_, j) => j !== i) })}><Trash2 className="size-3.5" /></Button></td>
                 </tr>

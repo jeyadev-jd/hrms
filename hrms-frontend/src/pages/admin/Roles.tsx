@@ -40,29 +40,29 @@ export default function Roles() {
   return (
     <div className="space-y-5">
       {noRoles ? <Card><Empty icon={Lock} text="Role definitions are managed by the Super Admin." /></Card> :
-      <div className="grid gap-5 lg:grid-cols-[240px_1fr]">
+      <div className="grid gap-5 lg:grid-cols-[14rem_minmax(0,1fr)]">
         <Card pad={false} title="Roles" className="h-fit" action={editable && <Button size="sm" variant="ghost" onClick={() => setNewRole(true)} aria-label="New role"><Plus className="size-3.5" /></Button>}>
           {roles.data?.items.map((r) => (
-            <button key={r.id} onClick={() => setSel(r.id)} className={cx('flex w-full items-center justify-between border-b border-line/70 px-4 py-2.5 text-left last:border-0', role?.id === r.id ? 'bg-brand-50 font-semibold' : 'hover:bg-canvas')}>
+            <button key={r.id} onClick={() => setSel(r.id)} className={cx('flex w-full items-center justify-between border-b border-line/70 px-4 py-2.5 text-left last:border-0', role?.id === r.id ? 'bg-brand-50 font-semibold text-brand-700' : 'hover:bg-canvas')}>
               {r.name}{r.requiresMfa && <Badge>MFA</Badge>}
             </button>
           ))}
         </Card>
         {role && meta.data && (
-          <Card pad={false} title={<span>{role.name} <span className="font-normal text-muted">{role.description}</span></span>} action={editable && <Button size="sm" variant="primary" disabled={!dirty} onClick={save}>Save</Button>}>
-            <div className="overflow-x-auto">
-              <table className="w-full text-[12.5px]">
-                <thead><tr className="border-b border-line text-[11px] uppercase tracking-wide text-muted"><th className="px-3 py-2 text-left">Resource</th>{meta.data.actions.map((a) => <th key={a} className="px-1 py-2">{a}</th>)}</tr></thead>
+          <Card pad={false} title={role.name} sub={role.description} action={editable && <Button size="sm" variant="primary" disabled={!dirty} onClick={save}>Save</Button>}>
+            <div className="max-h-[65vh] overflow-auto overscroll-contain">
+              <table className="w-full text-label">
+                <thead className="sticky top-0 z-10"><tr className="border-b border-line bg-canvas text-label capitalize text-ink-2"><th className="sticky left-0 bg-canvas px-3 py-2 text-left">Resource</th>{meta.data.actions.map((a) => <th key={a} className="px-1 py-2">{a}</th>)}</tr></thead>
                 <tbody>
                   {meta.data.resources.map((res) => (
                     <tr key={res} className="border-b border-line/60">
-                      <td className="px-3 py-1.5 font-medium">{titleCase(res)}</td>
+                      <td className="sticky left-0 border-r border-line bg-white px-3 py-1.5 font-medium">{titleCase(res)}</td>
                       {meta.data.actions.map((a) => {
                         const k = `${res}:${a}`;
                         return (
                           <td key={a} className="px-1 py-1 text-center">
-                            <select disabled={!editable} value={grid[k] ?? ''} onChange={(e) => { setGrid({ ...grid, [k]: e.target.value }); setDirty(true); }}
-                              className={cx('h-7 w-16 rounded border text-[11.5px]', grid[k] ? 'border-brand/60 bg-brand-50 font-semibold' : 'border-line bg-white text-muted')}>
+                            <select aria-label={`${titleCase(res)} · ${titleCase(a)}`} disabled={!editable} value={grid[k] ?? ''} onChange={(e) => { setGrid({ ...grid, [k]: e.target.value }); setDirty(true); }}
+                              className={cx('h-9 w-24 cursor-pointer appearance-none rounded-lg border px-2 pr-7 text-label hover:border-brand', grid[k] ? 'border-brand/60 bg-brand-50 font-semibold text-brand-700' : 'border-control bg-white text-muted')}>
                               {SCOPES.map((s) => <option key={s} value={s}>{s || '—'}</option>)}
                             </select>
                           </td>
@@ -106,7 +106,7 @@ function Users({ roles }: { roles: string[] }) {
     try { await api(`/users/${u.id}/status`, { method: 'PATCH', body: { isActive: !u.isActive } }); qc.invalidateQueries({ queryKey: ['users'] }); } catch (e) { toast.err(e); }
   };
   return (
-    <Card pad={false} title="Users" action={<Input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Search email" className="h-8 w-56" />}>
+    <Card pad={false} title="Users" action={<Input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} aria-label="Search users" placeholder="Search by email" className="w-56" />}>
       <Table head={['Email', 'Roles', '2-step', 'Last login', 'Status', '']}>
         {data?.items.map((u) => (
           <tr key={u.id}>

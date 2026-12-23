@@ -42,20 +42,20 @@ export default function PayrollRuns() {
         <Button variant="primary" onClick={() => setOpen(true)}><Plus className="size-4" />New run</Button>
       </>} />
       <Card pad={false}>
-        <Table head={['Month', 'Entity', 'Status', 'Employees', 'Gross', 'Net pay', 'Employer cost', '']} empty={data?.items.length === 0}>
+        <Table stackOnMobile head={['Month', 'Entity', 'Status', 'Employees', 'Gross', 'Net pay', 'Employer cost', '']} emptyText="No payroll runs yet." empty={data?.items.length === 0}>
           {data?.items.map((r) => (
             <tr key={r.id}>
               <td>
                 <Link to={`/payroll/${r.id}`} className="font-semibold hover:text-brand-700">{monthLabel(r.period)}</Link>
-                {r.kind === 'off_cycle' && <div className="text-[12px] text-muted">Off-cycle · {r.reason === 'final_settlement' ? 'Final settlement' : 'Correction'}{r.dueDate && ` · due ${r.dueDate}`}</div>}
+                {r.kind === 'off_cycle' && <div className="text-xs text-muted">Off-cycle · {r.reason === 'final_settlement' ? 'Final settlement' : 'Correction'}{r.dueDate && ` · due ${r.dueDate}`}</div>}
               </td>
-              <td>{r.entity?.code ?? '—'}</td>
-              <td><Status value={r.status} /></td>
-              <td className="num">{r.totals?.employees ?? '—'}</td>
-              <td className="num">{money(r.totals?.gross, r.currency)}</td>
-              <td className="num font-semibold">{money(r.totals?.net, r.currency)}</td>
-              <td className="num text-muted">{money(r.totals?.employerCost, r.currency)}</td>
-              <td className="text-right"><Link to={`/payroll/${r.id}`} className="text-[12.5px] font-semibold text-brand-700">Open</Link></td>
+              <td data-label="Entity">{r.entity?.code ?? '—'}</td>
+              <td className="record-status"><Status value={r.status} /></td>
+              <td data-label="Employees" className="num">{r.totals?.employees ?? '—'}</td>
+              <td data-label="Gross" className="num">{money(r.totals?.gross, r.currency)}</td>
+              <td data-label="Net pay" className="num font-semibold">{money(r.totals?.net, r.currency)}</td>
+              <td data-label="Employer cost" className="num text-muted">{money(r.totals?.employerCost, r.currency)}</td>
+              <td className="text-right"><Link to={`/payroll/${r.id}`} className="text-label font-semibold text-brand-700">Open</Link></td>
             </tr>
           ))}
         </Table>
@@ -94,7 +94,7 @@ function OffCycleModal({ open, onClose }: { open: boolean; onClose: () => void }
         {people.map((e) => (
           <label key={e.id} className="flex items-center gap-2">
             <input type="checkbox" className="size-4 accent-brand-600" checked={ids.includes(e.id)} onChange={(x) => setIds(x.target.checked ? [...ids, e.id] : ids.filter((i) => i !== e.id))} />
-            <span className="font-semibold">{e.firstName} {e.lastName}</span><span className="text-[12px] text-muted">{e.employeeCode} · last day {e.lastWorkingDate}</span>
+            <span className="font-semibold">{e.firstName} {e.lastName}</span><span className="text-xs text-muted">{e.employeeCode} · last day {e.lastWorkingDate}</span>
           </label>
         ))}
         <ErrorText error={err} />
@@ -150,25 +150,25 @@ export function PayrollRun() {
 
   return (
     <>
-      <Link to="/payroll" className="mb-3 inline-flex items-center gap-1 text-[12.5px] font-semibold text-muted hover:text-ink"><ArrowLeft className="size-3.5" />Runs</Link>
+      <Link to="/payroll" className="mb-3 inline-flex items-center gap-1 text-label font-semibold text-muted hover:text-ink"><ArrowLeft className="size-3.5" />Payroll runs</Link>
       <PageHeader title={monthLabel(r.period)} actions={can('payroll_runs:update', 'all') && <>
         {['draft', 'review'].includes(r.status) && <Button loading={busy === 'process'} onClick={() => act('process')} variant={r.status === 'draft' ? 'primary' : 'secondary'}>{r.status === 'draft' ? 'Process' : 'Re-process'}</Button>}
         {r.status === 'review' && <Button variant="primary" loading={busy === 'finalise'} onClick={() => act('finalise')}>Finalise</Button>}
         {r.status === 'finalised' && <Button variant="primary" onClick={() => setPaid(true)}>Mark paid</Button>}
       </>} />
 
-      <ol className="mb-5 flex items-center gap-2 text-[12.5px]">
+      <ol className="mb-5 flex flex-wrap items-center gap-2 text-label">
         {STEPS.map((s, i) => (
           <li key={s} className="flex items-center gap-2">
-            <span className={cx('flex size-5 items-center justify-center rounded-full text-[11px] font-bold', i <= step ? 'bg-brand text-ink' : 'bg-white text-muted ring-1 ring-line')}>{i + 1}</span>
+            <span className={cx('flex size-5 items-center justify-center rounded-full text-[0.6875rem] font-bold', i <= step ? 'bg-brand text-white' : 'bg-white text-muted ring-1 ring-line')}>{i + 1}</span>
             <span className={cx('font-semibold capitalize', i <= step ? 'text-ink' : 'text-muted')}>{s}</span>
             {i < STEPS.length - 1 && <span className={cx('h-px w-8', i < step ? 'bg-brand' : 'bg-line')} />}
           </li>
         ))}
         {r.paymentRef && <span className="ml-2 text-muted">Ref {r.paymentRef}</span>}
       </ol>
-      {r.kind === 'off_cycle' && <p className="mb-4 text-[12.5px] text-muted">Off-cycle {r.reason === 'final_settlement' ? 'final settlement' : 'correction'} for {r.employeeCount} {r.employeeCount === 1 ? 'person' : 'people'}{r.dueDate && <> · pay by <b>{r.dueDate}</b></>}</p>}
-      {r.status === 'review' && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-[12.5px] text-amber-800">A second person finalises unless the payroll policy allows otherwise. Once finalised, payslips can't change.</p>}
+      {r.kind === 'off_cycle' && <p className="mb-4 text-label text-muted">Off-cycle {r.reason === 'final_settlement' ? 'final settlement' : 'correction'} for {r.employeeCount} {r.employeeCount === 1 ? 'person' : 'people'}{r.dueDate && <> · pay by <b>{r.dueDate}</b></>}</p>}
+      {r.status === 'review' && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-label text-amber-800">A second person finalises unless the payroll policy allows otherwise. Once finalised, payslips can't change.</p>}
       <Modal open={self} onClose={() => setSelf(false)} title="Finalise your own run">
         <div className="space-y-3">
           <Field label="Reason" hint="Recorded in the audit log"><Input value={why} onChange={(e) => setWhy(e.target.value)} minLength={10} /></Field>
@@ -178,7 +178,7 @@ export function PayrollRun() {
 
       {t && (
         <>
-          <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
             <Stat label="Net payout" value={inr(t.net)} accent sub={`${t.employees} employees`} />
             <Stat label="Gross" value={inr(t.gross)} />
             <Stat label="Deductions" value={inr(t.deductions)} />
@@ -186,10 +186,10 @@ export function PayrollRun() {
           </div>
           <div className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-card)] border border-line bg-line sm:grid-cols-5 empty:hidden">
             {Object.entries(t).filter(([k, v]) => !CORE_TOTALS.has(k) && typeof v === 'number').map(([k, v]) => [TOTAL_LABELS[k] ?? k, v]).map(([k, v]) => (
-              <div key={k as string} className="bg-white px-4 py-2.5"><div className="text-[11.5px] text-muted">{String(k)}</div><div className="num font-semibold">{inr(v as number)}</div></div>
+              <div key={k as string} className="bg-white px-4 py-2.5"><div className="text-xs text-muted">{String(k)}</div><div className="num font-semibold">{inr(v as number)}</div></div>
             ))}
           </div>
-          {t.skipped?.length > 0 && <p className="mb-4 rounded-md bg-red-50 px-3 py-2 text-[12.5px] text-red-700">Skipped: {t.skipped.map((s) => `${s.employee} (${s.reason})`).join(', ')}</p>}
+          {t.skipped?.length > 0 && <p className="mb-4 rounded-md bg-red-50 px-3 py-2 text-label text-red-700">Skipped: {t.skipped.map((s) => `${s.employee} (${s.reason})`).join(', ')}</p>}
         </>
       )}
 
@@ -208,16 +208,16 @@ export function PayrollRun() {
 
       {r.status !== 'draft' && (
         <Card pad={false} title="Payslips">
-          <Table head={['Employee', 'Paid days', 'LOP', 'Gross', 'Deductions', 'Net', '']} empty={slips.data?.items.length === 0}>
+          <Table stackOnMobile head={['Employee', 'Paid days', 'LOP', 'Gross', 'Deductions', 'Net', '']} emptyText="No payslips for this run." empty={slips.data?.items.length === 0}>
             {slips.data?.items.map((s) => (
               <tr key={s.id}>
-                <td><div className="font-semibold">{s.employee?.name}</div><div className="text-[12px] text-muted">{s.employee?.code}</div></td>
-                <td className="num">{s.days.forSalary}</td>
-                <td className="num">{s.days.lop ? <Badge tone="amber">{s.days.lop}</Badge> : '0'}</td>
-                <td className="num">{inr(s.gross)}</td>
-                <td className="num">{inr(s.deductions)}</td>
-                <td className="num font-semibold">{inr(s.net)}</td>
-                <td className="text-right"><Button size="sm" variant="ghost" onClick={() => setView(s.id)}>View</Button></td>
+                <td><div className="font-semibold">{s.employee?.name}</div><div className="text-xs text-muted">{s.employee?.code}</div></td>
+                <td data-label="Paid days" className="num">{s.days.forSalary}</td>
+                <td data-label="LOP" className="num">{s.days.lop ? <Badge tone="amber">{s.days.lop}</Badge> : '0'}</td>
+                <td data-label="Gross" className="num">{inr(s.gross)}</td>
+                <td data-label="Deductions" className="num">{inr(s.deductions)}</td>
+                <td data-label="Net pay" className="num font-semibold">{inr(s.net)}</td>
+                <td className="record-status text-right"><Button size="sm" variant="ghost" onClick={() => setView(s.id)}>View</Button></td>
               </tr>
             ))}
           </Table>
