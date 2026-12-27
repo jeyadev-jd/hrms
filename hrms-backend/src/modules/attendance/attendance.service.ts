@@ -138,3 +138,42 @@ export async function lockPeriod(ctx: AuthContext, m: RequestMeta, from: string,
 }
 
 export { prisma };
+
+export interface DevicePunch { employeeCode: string; at: string; type?: 'in' | 'out' }
+/**
+ * FR-ATT-013: punches from a biometric device or its middleware, in bulk. Each punch is stored as a 'device'
+ * event; a repeat of the same employee + second is skipped, so a device may resend safely. Unknown codes and
+ * punches on locked days are reported, not stored. Affected days are recomputed like a web punch.
+ */
+export async function importPunches(ctx: AuthContext, m: RequestMeta, deviceId: string, punches: DevicePunch[]) {
+  const codes = [...new Set(punches.map((p) => p.employeeCode))];
+  const emps = await prisma.employee.findMany({ where: { employeeCode: { in: codes }, deletedAt: null }, select: { id: true, employeeCode: true, status: true, location: { select: { timeZone: true } } } });
+  const byCode = new Map(emps.map((e) => [e.employeeCode, e]));
+  const rejected: { index: number; employeeCode: string; reason: string }[] = [];
+  let stored = 0, duplicates = 0;
+  const deviceHash = sha256(deviceId);
+  await withTx(async (tx) => {
+    const days = new Map<string, { employeeId: bigint; date: string }>();
+    const ordered = punches.map((p, index) => ({ ...p, index, when: new Date(p.at) })).sort((a, b) => a.when.getTime() - b.when.getTime());
+    for (const p of ordered) {
+      const e = byCode.get(p.employeeCode);
+      if (!e) { rejected.push({ index: p.index, employeeCode: p.employeeCode, reason: 'UNKNOWN_EMPLOYEE' }); continue; }
+      if (e.status === 'inactive' || e.status === 'terminated') { rejected.push({ index: p.index, employeeCode: p.employeeCode, reason: 'NOT_ACTIVE' }); continue; }
+      const tz = e.location?.timeZone ?? 'Asia/Kolkata';
+      const sec = new Date(Math.floor(p.when.getTime() / 1000) * 1000);
+      if (await tx.attendanceEvent.findFirst({ where: { employeeId: e.id, punchedAt: { gte: sec, lt: new Date(sec.getTime() + 1000) } }, select: { id: true } })) { duplicates++; continue; }
+      const last = await tx.attendanceEvent.findFirst({ where: { employeeId: e.id, punchedAt: { lt: p.when } }, orderBy: { punchedAt: 'desc' } });
+      const type = p.type ?? (last && last.type === 'in' && p.when.getTime() - last.punchedAt.getTime() < 20 * 3_600_000 ? 'out' : 'in');
+      const date = type === 'out' && last?.type === 'in' ? localDate(last.punchedAt, tz) : localDate(p.when, tz);
+      if (await periodLocked(tx, date, e.id) || (await tx.attendanceDay.findUnique({ where: { employeeId_date: { employeeId: e.id, date: toDate(date) } }, select: { isLocked: true } }))?.isLocked) {
+        rejected.push({ index: p.index, employeeCode: p.employeeCode, reason: 'LOCKED' }); continue;
+      }
+      await tx.attendanceEvent.create({ data: { employeeId: e.id, punchedAt: p.when, type, source: 'device', deviceHash } });
+      days.set(`${e.id}:${date}`, { employeeId: e.id, date });
+      stored++;
+    }
+    for (const d of days.values()) await recomputeDay(tx, d.employeeId, d.date);
+    await audit(tx, ctx, m, { action: 'punch_import', module: 'attendance', entityId: deviceHash.slice(0, 16), newValue: { received: punches.length, stored, duplicates, rejected: rejected.length, days: days.size } });
+  });
+  return { received: punches.length, stored, duplicates, rejected };
+}

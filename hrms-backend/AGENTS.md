@@ -163,6 +163,8 @@ Modules:
   - Each pack also declares `retention` (S-08): statutory minimum years, breach-notice hours, legal sources, and `verified` (false until counsel signs off). `retentionFor()` in `modules/privacy` takes the longest of the pack minimums and the company setting.
   - Add a country: new folder under `src/packs/`, one line in `registry.ts`, its settings in `settings-index.ts`, tests. If the core must change, that is a core defect: fix the core generically.
   - `tests/core-neutral.test.ts` fails if core code names a statutory scheme beyond the shrinking legacy list. Never raise a number there; lower it when you move code into a pack.
+  - Client-specific behaviour (FR-EXT-001) is a client extension: a `ClientExtension` in `src/packs/clients/`, listed in `clients/index.ts`, built with `extendPack()` (`src/packs/extensions.ts`) and registered as `<BASE>+<CLIENT>`. It may add or replace calculators and add settings and document types. Never fork the core or edit a pack for one client.
+  - Company salary components may carry a formula (FR-CFG-003, `lib/formula.ts`): numbers, CTC, CTC_M and earlier component codes, `+ - * / ( )`, `min`, `max`, `round`. No other syntax is ever added; statutory logic never goes in a formula.
   - `src/packs/in/reference-engine.ts` is the frozen v0.3 engine for `tests/pack-parity.test.ts`. Do not change or use it.
 - **Payroll.**
   - `src/packs/engine.ts` is pure (no I/O); `modules/payroll/engine.ts` is the v0.3 India adapter over it; `payroll.service.ts` gathers inputs and calls the entity's pack.
@@ -176,6 +178,8 @@ Modules:
   - Dev: Mailpit (`docker compose up -d mail`, inbox http://localhost:8025).
   - No `SMTP_HOST` set = log only.
   - Production requires TLS.
+- **Other building blocks.** Large exports run in the worker (`EXPORT_SYNC_MAX`, My exports). Rate limits share Postgres (`PgRateStore`). Reports read through `reportsDb` (`REPORTS_DATABASE_URL` replica, else the main pool). Talent modules: recruitment, performance, training, assets (`modules/talent`); onboarding/exit checklists; SSO (OpenID Connect) in `modules/auth`; System health at `/system/health`.
+- **Production and measurements.** `../deploy/` holds the production compose stack (nginx TLS, migrate step, ClamAV, limits). `scripts/perf/` has the load and timing scripts; results in `../docs/NFR_VERIFICATION.md`. `npm run test:coverage` gates business-rule line coverage at 80%.
 - **Settings.** Add a new setting to `SETTINGS` in `lib/settings.ts` (fields, type, default, owner, pack). The API and the Settings screen pick it up; no other registration.
 - **Review of v0.3.** `../docs/REVIEW_v0.3_RESPONSE.md` tracks each drawback (D) and change (CR): done, partial, open.
 - **Requirement IDs.** Cite the ID in a comment where you implement it (`// FR-LEV-004: …`). The SRS map and the graph rely on it.

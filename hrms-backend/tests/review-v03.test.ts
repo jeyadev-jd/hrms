@@ -161,7 +161,7 @@ describe('access control (CR-09)', () => {
   it('CR-04/05: settings come with declarations; LWF empty list falls back to built-in rules (table 4.2a)', async () => {
     const r = await api(hr).get('/settings');
     const policy = r.body.items.find((i: { key: string }) => i.key === 'payroll.policy');
-    expect(policy.fields.map((f: { name: string }) => f.name)).toEqual(['payableDaysBasis', 'missingAttendanceIsLop', 'encashmentDivisor', 'makerChecker']);
+    expect(policy.fields.map((f: { name: string }) => f.name)).toEqual(['payableDaysBasis', 'missingAttendanceIsLop', 'encashmentDivisor', 'makerChecker', 'attendanceCutoffDay']); // + D28 cut-off (CR-13)
     expect((await api(hr).put('/settings/payroll.policy', { value: { payableDaysBasis: 'fixed_31' } })).status).toBe(400);
     expect((await api(hr).put('/settings/payroll.lwf', { value: { rules: [] } })).status).toBe(204);
     expect(await lwfRules()).toEqual(DEFAULT_LWF);

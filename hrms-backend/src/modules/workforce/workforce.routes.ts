@@ -313,6 +313,7 @@ workforceRouter.get('/separation-requests', permit('employees:update'), async (r
   res.json(pageResult(rows.map((r) => ({ ...sepOut(r), employee: { id: r.employee.publicId, code: r.employee.employeeCode, name: [r.employee.firstName, r.employee.lastName].filter(Boolean).join(' ') } })), total, q));
 });
 
+import { createChecklist } from '../checklists/checklists';
 registerApprovalHandler('separation', {
   permission: 'employees:update',
   async describe(a) {
@@ -323,6 +324,7 @@ registerApprovalHandler('separation', {
     const r = await tx.separationRequest.update({ where: { id: a.separationRequestId! }, data: { status: 'approved' } });
     const e = await tx.employee.findUniqueOrThrow({ where: { id: r.employeeId } });
     await tx.employee.update({ where: { id: e.id }, data: { status: 'on_notice', lastWorkingDate: r.lastWorkingDate, version: { increment: 1 } } });
+    await createChecklist(tx, e.id, 'exit', r.lastWorkingDate); // FR-LTR-002
     await tx.employmentHistory.create({ data: { employeeId: e.id, field: 'status', oldValue: e.status, newValue: 'on_notice (resigned)', effectiveFrom: r.lastWorkingDate, changedBy: ctx.userId } });
     await audit(tx, ctx, m, { action: 'separate', module: 'employees', entityId: e.publicId, oldValue: { status: e.status }, newValue: { status: 'on_notice', lastWorkingDate: ymd(r.lastWorkingDate), via: r.publicId } });
     await notify(tx, e.userId, { type: 'separation', title: `Your resignation is accepted. Last working day ${ymd(r.lastWorkingDate)}` });

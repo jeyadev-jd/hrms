@@ -18,6 +18,7 @@ import { calculate } from './engine';
 import { DEFAULT_RATES, ptOverlap, ratesFor } from './statutory';
 import { BUILT_IN_REGIMES, financialYearOf, pickRegime, slabError } from './tds';
 import * as svc from './payroll.service';
+import { evaluateFormula, formulaRefs, FormulaError } from '../../lib/formula';
 
 export const payrollRouter = Router();
 const money = z.number().min(0).max(99_99_99_999.99);
@@ -26,16 +27,98 @@ const periodStr = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'expected YYYY-MM'
 // ---------- salary components (FR-PAY-001) ----------
 const compBody = z.object({
   code: reqStr(20).regex(/^[A-Z0-9_]+$/i), name: reqStr(80), kind: z.enum(['earning', 'deduction']),
-  calc: z.enum(['fixed', 'percent_of_basic', 'balance']).default('fixed'), percent: z.number().min(0).max(100).optional(),
+  calc: z.enum(['fixed', 'percent_of_basic', 'balance', 'formula']).default('fixed'), percent: z.number().min(0).max(100).optional(),
+  formula: z.string().trim().min(1).max(200).nullable().optional(),
   isTaxable: z.boolean().default(true), isPfWage: z.boolean().default(false), isEsiWage: z.boolean().default(true), sortOrder: z.number().int().min(0).max(999).default(0),
 }).strict();
-const compDto = (c: Prisma.SalaryComponentGetPayload<object>) => ({ id: c.publicId, code: c.code, name: c.name, kind: c.kind, calc: c.calc, percent: c.percent ? Number(c.percent) : null, isTaxable: c.isTaxable, isPfWage: c.isPfWage, isEsiWage: c.isEsiWage, sortOrder: c.sortOrder, isActive: c.isActive });
+const compDto = (c: Prisma.SalaryComponentGetPayload<object>) => ({ id: c.publicId, code: c.code, name: c.name, kind: c.kind, calc: c.calc, formula: c.formula, percent: c.percent ? Number(c.percent) : null, isTaxable: c.isTaxable, isPfWage: c.isPfWage, isEsiWage: c.isEsiWage, sortOrder: c.sortOrder, isActive: c.isActive });
 
 payrollRouter.get('/salary-components', permit('payroll_config:read', 'salary_structures:read'), async (_req, res) => {
   res.json({ items: (await prisma.salaryComponent.findMany({ orderBy: { sortOrder: 'asc' } })).map(compDto) });
 });
+// FR-CFG-003: variables a component formula may read besides other components' codes.
+const FORMULA_VARS = ['CTC', 'CTC_M'];
+type Comp = { code: string; kind: string; calc: string; formula: string | null; percent: Prisma.Decimal | number | null; sortOrder: number; isActive: boolean };
+
+/** A formula may read the variables and earlier components (lower sort order); no cycles, nothing unknown. */
+function checkFormula(code: string, formula: string, sortOrder: number, comps: Comp[]) {
+  let refs: string[];
+  try { refs = formulaRefs(formula); } catch (e) { throw badRequest(`Formula: ${(e as Error).message}`); }
+  const earlier = new Map(comps.filter((c) => c.isActive && c.code !== code && c.sortOrder < sortOrder).map((c) => [c.code, c]));
+  for (const n of refs) {
+    if (FORMULA_VARS.includes(n)) continue;
+    if (n === code) throw badRequest('Formula: a component cannot refer to itself');
+    if (!earlier.has(n)) throw badRequest(`Formula: "${n}" is not a variable (CTC, CTC_M) or an active component earlier in the order`);
+    const ref = earlier.get(n)!;
+    if (ref.calc !== 'formula' && ref.calc !== 'percent_of_basic')
+      throw badRequest(`Formula: ${n} is entered per employee (no rule), so a formula cannot use it. Give ${n} a formula first.`);
+  }
+}
+
+/** Monthly lines from CTC using each active earning component's rule, in sort order. Fixed components need an amount, so they are skipped. */
+export function linesFromFormulas(comps: Comp[], ctcAnnual: number) {
+  const vars: Record<string, number> = { CTC: ctcAnnual, CTC_M: ctcAnnual / 12 };
+  const lines: { code: string; monthly: number }[] = [];
+  const earn = comps.filter((c) => c.isActive && c.kind === 'earning').sort((a, b) => a.sortOrder - b.sortOrder);
+  const balance = earn.filter((c) => c.calc === 'balance');
+  if (balance.length > 1) throw badRequest('Only one component may take the balance');
+  for (const c of earn) {
+    let v: number | null = null;
+    try {
+      if (c.calc === 'formula' && c.formula) v = evaluateFormula(c.formula, vars);
+      else if (c.calc === 'percent_of_basic' && c.percent != null) v = ((vars.BASIC ?? 0) * Number(c.percent)) / 100;
+    } catch (e) { if (e instanceof FormulaError) throw badRequest(`${c.code}: ${e.message}`); throw e; }
+    if (v === null) continue;
+    v = Math.round(v * 100) / 100;
+    if (v < 0) throw badRequest(`${c.code} comes out negative (${v})`);
+    vars[c.code] = v; lines.push({ code: c.code, monthly: v });
+  }
+  if (balance[0]) {
+    const rest = Math.round((vars.CTC_M - lines.reduce((x, l) => x + l.monthly, 0)) * 100) / 100;
+    if (rest < 0) throw badRequest(`The components add up to more than CTC / 12 (over by ${-rest})`);
+    lines.push({ code: balance[0].code, monthly: rest });
+  }
+  if (!lines.length) throw badRequest('No component has a formula, percentage or balance rule');
+  return lines;
+}
+
+payrollRouter.post('/salary-components/preview', permit('payroll_config:read', 'salary_structures:read'), async (req, res) => {
+  const b = parse(z.object({ ctcAnnual: z.number().positive().max(1e9) }).strict(), req.body);
+  const lines = linesFromFormulas(await prisma.salaryComponent.findMany(), b.ctcAnnual);
+  res.json({ lines, monthlyTotal: Math.round(lines.reduce((x, l) => x + l.monthly, 0) * 100) / 100 });
+});
+
+payrollRouter.patch('/salary-components/:id', permit('payroll_config:update'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const b = parse(z.object({
+    name: reqStr(80).optional(), calc: compBody.shape.calc.optional(), percent: z.number().min(0).max(100).nullable().optional(),
+    formula: z.string().trim().min(1).max(200).nullable().optional(), sortOrder: z.number().int().min(0).max(999).optional(), isActive: z.boolean().optional(),
+  }).strict(), req.body);
+  const c = await withTx(async (tx) => {
+    const old = await tx.salaryComponent.findUnique({ where: { publicId: id } });
+    if (!old) throw notFound('Salary component');
+    const next = { ...old, ...b };
+    if (next.calc === 'formula' && !next.formula) throw badRequest('A formula component needs a formula');
+    // Re-check every formula against the setup after this change (this one, and any that read this component).
+    const after = (await tx.salaryComponent.findMany()).map((c) => (c.id === old.id ? { ...next, formula: next.calc === 'formula' ? next.formula : null } : c));
+    for (const c of after) if (c.isActive && c.calc === 'formula' && c.formula) {
+      try { checkFormula(c.code, c.formula, c.sortOrder, after); } catch (e) {
+        throw c.code === old.code ? e : badRequest(`${c.code} uses ${old.code} in its formula; change ${c.code} first (${(e as Error).message.replace(/^Formula: /, '')})`);
+      }
+    }
+    const row = await tx.salaryComponent.update({ where: { id: old.id }, data: { ...b, formula: next.calc === 'formula' ? next.formula : null } });
+    await audit(tx, req.auth!, meta(req), { action: 'update', module: 'payroll.component', entityId: row.publicId, oldValue: compDto(old), newValue: b });
+    return row;
+  });
+  res.json(compDto(c));
+});
+
 payrollRouter.post('/salary-components', permit('payroll_config:create'), async (req, res) => {
   const b = parse(compBody, req.body);
+  if (b.calc === 'formula') {
+    if (!b.formula) throw badRequest('A formula component needs a formula');
+    checkFormula(b.code.toUpperCase(), b.formula, b.sortOrder, await prisma.salaryComponent.findMany());
+  } else b.formula = null;
   const c = await withTx(async (tx) => {
     const row = await tx.salaryComponent.create({ data: { ...b, code: b.code.toUpperCase() } });
     await audit(tx, req.auth!, meta(req), { action: 'create', module: 'payroll.component', entityId: row.publicId, newValue: b });
@@ -133,7 +216,8 @@ payrollRouter.post('/employees/:id/salary-structures', permit('salary_structures
     pfApplicable: z.boolean().default(true), esiApplicable: z.boolean().default(true), ptApplicable: z.boolean().default(true), declaredDeductions: money.default(0),
     lines: z.array(z.object({ code: reqStr(20), monthly: money }).strict()).max(30).optional(),
     split: z.object({ basicPercentOfGross: z.number().min(30).max(80).default(50), hraPercentOfBasic: z.number().min(0).max(50).default(40) }).strict().optional(),
-  }).strict().refine((x) => x.lines || x.split, 'lines or split is required'), req.body);
+    useFormulas: z.literal(true).optional(), // FR-CFG-003: derive lines from the company's component rules
+  }).strict().refine((x) => x.lines || x.split || x.useFormulas, 'lines, split or useFormulas is required'), req.body);
   if (!can(req.auth!, 'salary_structures:create', 'all')) throw forbidden();
   const e = await prisma.employee.findUnique({ where: { publicId: id }, select: { id: true, publicId: true } });
   if (!e) throw notFound('Employee');
@@ -141,7 +225,7 @@ payrollRouter.post('/employees/:id/salary-structures', permit('salary_structures
   const s = await withTx(async (tx) => {
     const comps = await tx.salaryComponent.findMany({ where: { isActive: true } });
     const byCode = new Map(comps.map((c) => [c.code, c]));
-    let lines = b.lines;
+    let lines = b.lines ?? (b.useFormulas ? linesFromFormulas(comps, b.ctcAnnual) : undefined);
     if (!lines) {
       // Derive monthly gross from CTC: employer PF (capped) is part of CTC, so gross = CTC/12 − employer PF.
       const monthlyCtc = b.ctcAnnual / 12;

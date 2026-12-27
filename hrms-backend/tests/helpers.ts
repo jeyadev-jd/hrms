@@ -39,6 +39,7 @@ export const api = (s: Session) => ({
   post: (url: string, body?: object) => request(app).post(`/api/v1${url}`).set('Authorization', `Bearer ${s.token}`).send(body ?? {}),
   patch: (url: string, body?: object) => request(app).patch(`/api/v1${url}`).set('Authorization', `Bearer ${s.token}`).send(body ?? {}),
   put: (url: string, body?: object) => request(app).put(`/api/v1${url}`).set('Authorization', `Bearer ${s.token}`).send(body ?? {}),
+  delete: (url: string) => request(app).delete(`/api/v1${url}`).set('Authorization', `Bearer ${s.token}`),
 });
 
 /** Next working weekday (Mon-Fri) at least `ahead` days from today, as YYYY-MM-DD. */

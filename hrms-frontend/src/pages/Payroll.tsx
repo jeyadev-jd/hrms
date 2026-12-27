@@ -264,7 +264,8 @@ export function PayrollRun() {
 
       {can('payroll_runs:export', 'all') && r.status !== 'draft' && (
         <div className="mb-4 flex flex-wrap gap-2">
-          {FILES.filter(([f]) => isIndia || f === 'register').map(([f, label]) => (
+          {/* The register is core; statutory files come from the entity's pack. The fixed India list is only a fallback for a pack that lists none. */}
+          {FILES.filter(([f]) => f === 'register' || (isIndia && !r.files?.length)).map(([f, label]) => (
             <Button key={f} size="sm" disabled={f !== 'register' && !locked} onClick={() => file(f)} title={f !== 'register' && !locked ? tt("Available after finalise") : undefined}>
               <Download className="size-3.5" />{label}
             </Button>

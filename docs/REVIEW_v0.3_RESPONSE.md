@@ -90,3 +90,12 @@ Migrations: `20261216000100_review_v03`, `20261216000200_finance_claim_level` (f
 | Regular-run lookups per entity | Done: period lock, adjustments, claim payout, overtime payout and reports use the employee's entity | `org/entities.ts` (`regularRunFor`, `runEntityWhere`) |
 | Letters in Arabic | Open | — |
 | UI redesign | Done: new tokens, skeleton loading, top progress bar, page transitions, full-width layout, modal portal, scroll handling | `index.css`, `components/ui.tsx`, `layout/Shell.tsx` |
+
+## Round 4 (27 Dec 2026)
+
+| Item | Status | Where |
+|---|---|---|
+| CR-04 settings generated from declarations | Done: settings and company salary components from declarations; India's dated rate tables keep a pack-owned tab ("Statutory (India)") | `lib/settings.ts`, `pages/admin/Components.tsx` |
+| CR-08 SRS v0.4 | Done: generated, Verified / Implemented / In progress, code and test links, counted totals, 4.2a resolved | `docs/HRMS_SRS_v0.4.md` / `.pdf`, `docs/source/make_srs_v04.py` |
+| FR-CFG-003 component formulas | Done: restricted grammar (numbers, codes, + - * / ( ), min, max, round), earlier components only, dependants re-checked; "Company rules" in salary revision | `lib/formula.ts`, `tests/formula.test.ts` |
+| FR-EXT-001 client extensions | Done: `extendPack()` adds/replaces calculators, settings, document types; registered as `<BASE>+<CLIENT>` | `src/packs/extensions.ts`, `src/packs/clients/`, `tests/client-extension.test.ts` |

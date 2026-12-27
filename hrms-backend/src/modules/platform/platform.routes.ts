@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { OPTIONAL_TYPES } from '../../lib/jobs';
+import { enabledModules, resetModuleCache } from '../../middleware/modules';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
 import { prisma, withTx } from '../../lib/prisma';
@@ -95,6 +97,7 @@ platformRouter.put('/settings/:key', permit('settings:update'), async (req, res)
     await tx.setting.upsert({ where: { key }, create: { key, ...data }, update: data });
     await audit(tx, req.auth!, meta(req), { action: 'update', module: 'settings', entityId: key, oldValue: before?.value ?? null, newValue: b });
   });
+  if (key === 'platform.modules') resetModuleCache();
   res.status(204).end();
 });
 
@@ -129,6 +132,26 @@ platformRouter.delete('/notification-templates/:code', permit('settings:update')
     if (!t) throw notFound('Template');
     await tx.notificationTemplate.delete({ where: { code } });
     await audit(tx, req.auth!, meta(req), { action: 'delete', module: 'notification_template', entityId: code, oldValue: { subject: t.subject } });
+  });
+  res.status(204).end();
+});
+
+/** FR-MOD-001: which optional modules are on, so the menu can hide the rest. */
+platformRouter.get('/modules', async (_req, res) => { res.json(await enabledModules()); });
+
+/** FR-NOT-005: email preferences for non-critical notifications. In-app notices are always kept. */
+platformRouter.get('/me/notification-preferences', async (req, res) => {
+  const u = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.userId }, select: { notificationPrefs: true } });
+  const saved = (u.notificationPrefs ?? {}) as Record<string, boolean>;
+  res.json({ items: Object.entries(OPTIONAL_TYPES).map(([type, label]) => ({ type, label, email: saved[type] !== false })) });
+});
+platformRouter.put('/me/notification-preferences', async (req, res) => {
+  const b = parse(z.object({ email: z.record(z.enum(Object.keys(OPTIONAL_TYPES) as [string, ...string[]]), z.boolean()) }).strict(), req.body);
+  await withTx(async (tx) => {
+    const u = await tx.user.findUniqueOrThrow({ where: { id: req.auth!.userId }, select: { notificationPrefs: true } });
+    const next = { ...((u.notificationPrefs ?? {}) as Record<string, boolean>), ...b.email };
+    await tx.user.update({ where: { id: req.auth!.userId }, data: { notificationPrefs: next } });
+    await audit(tx, req.auth!, meta(req), { action: 'update', module: 'notifications', entityId: 'email-preferences', oldValue: u.notificationPrefs, newValue: next });
   });
   res.status(204).end();
 });

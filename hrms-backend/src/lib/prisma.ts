@@ -14,6 +14,14 @@ prisma.$on('error', (e) => logger.error(e.message));
 
 export type Tx = Prisma.TransactionClient;
 
+/**
+ * NFR-SCL-003: report queries can go to a read replica. Set REPORTS_DATABASE_URL when measured load needs it;
+ * unset, reports read the primary. Read-only use only: writes (audit rows) always go to `prisma`.
+ */
+export const reportsDb: PrismaClient = process.env.REPORTS_DATABASE_URL
+  ? new PrismaClient({ datasourceUrl: process.env.REPORTS_DATABASE_URL })
+  : prisma;
+
 const RETRYABLE = new Set(['P2034', '40001', '40P01']);
 
 /** NFR-DB-003: run a transaction, retrying deadlock / serialization failures up to 3 attempts. */

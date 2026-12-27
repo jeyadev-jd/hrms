@@ -12,6 +12,7 @@ import { creditOnJoin } from '../leave/leave.service';
 import { lockBalance, post } from '../leave/ledger';
 
 /** FR-DIM-001..004: spreadsheet imports, dry run first, all-or-nothing commit. */
+import { createChecklist } from '../checklists/checklists';
 export const MAX_ROWS = 5000;
 
 export const COLUMNS: Record<ImportType, { key: string; required?: boolean; note?: string }[]> = {
@@ -120,6 +121,7 @@ async function process(tx: Tx, type: ImportType, rows: { n: number; data: Record
           locationId: b.locationName ? lMap.get(b.locationName.toLowerCase()) : undefined, panNumber: b.panNumber ? encrypt(b.panNumber) : undefined, panBidx: b.panNumber ? blindIndex('tax_id', b.panNumber) : undefined, uan: b.uan, esiNumber: b.esiNumber,
         },
       });
+      await createChecklist(tx, e.id, 'onboarding', e.joiningDate); // FR-LTR-002
       created.set(e.employeeCode, e.id);
       if (b.managerCode) pendingManagers.push([e.id, b.managerCode.toUpperCase()]);
       await creditOnJoin(tx, e.id, b.joiningDate, actor);

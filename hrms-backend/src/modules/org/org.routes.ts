@@ -8,6 +8,7 @@ import { notFound, badRequest } from '../../lib/errors';
 import { toDate, ymd } from '../../lib/dates';
 import { permit } from '../../middleware/core';
 import { defaultEntity } from './entities';
+import { recomputeDay } from '../attendance/attendance.service';
 
 export const orgRouter = Router();
 
@@ -164,6 +165,7 @@ orgRouter.post('/locations/:id/holidays', permit('holidays:create'), async (req,
     const locationId = (await idOf(tx, 'location', id))!;
     const row = await tx.holiday.create({ data: { locationId, date: toDate(b.date), name: b.name, isOptional: b.isOptional } });
     await audit(tx, req.auth!, meta(req), { action: 'create', module: 'org.holiday', entityId: row.publicId, newValue: { location: id, ...b } });
+    if (b.date <= ymd(new Date())) await recalcHoliday(tx, locationId, b.date); // CR-17
     return row;
   });
   res.status(201).json({ id: h.publicId, date: b.date, name: h.name, isOptional: h.isOptional });
@@ -175,6 +177,7 @@ orgRouter.delete('/holidays/:id', permit('holidays:delete'), async (req, res) =>
     const h = await tx.holiday.findUnique({ where: { publicId: id } });
     if (!h) throw notFound('Holiday');
     await tx.holiday.delete({ where: { id: h.id } });
+    if (ymd(h.date) <= ymd(new Date())) await recalcHoliday(tx, h.locationId, ymd(h.date)); // CR-17
     await audit(tx, req.auth!, meta(req), { action: 'delete', module: 'org.holiday', entityId: id, oldValue: h });
   });
   res.status(204).end();
@@ -211,3 +214,13 @@ orgRouter.delete('/weekly-offs/:id', permit('weekly_offs:delete'), async (req, r
   });
   res.status(204).end();
 });
+
+/**
+ * CR-17 / FR-CAL-001: a holiday added or removed for a day that has already passed changes attendance.
+ * Recompute that day for everyone at the location, except locked days (payroll processed) — those stay as paid.
+ */
+async function recalcHoliday(tx: Tx, locationId: bigint, date: string) {
+  const emps = await tx.employee.findMany({ where: { locationId, deletedAt: null, joiningDate: { lte: toDate(date) } }, select: { id: true } });
+  for (const e of emps) await recomputeDay(tx, e.id, date);
+  return emps.length;
+}

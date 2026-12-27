@@ -10,7 +10,7 @@ Production-readiness controls added from the security checklist. Each section: w
 | Verify | `npm run backup:verify` restores the newest dump into a throwaway `hrms_restore_test`, compares row counts with live, checks migrations, drops the copy |
 | Encrypt | set `BACKUP_GPG_RECIPIENT` (public key on the server, private key offline) |
 | Off-site | set `BACKUP_UPLOAD_CMD`, e.g. `aws s3 cp --sse AES256 <file> s3://hrms-backups/` style wrapper script |
-| Keep | `BACKUP_KEEP_DAYS` (default 14) local copies |
+| Keep | `BACKUP_KEEP_DAYS` (default 30) local copies |
 | Production | `PG_DUMP=host` and run from a backup host; files on S3: turn on bucket versioning + cross-region replication |
 
 Schedule (cron on the backup host):
@@ -55,3 +55,30 @@ Open exceptions: Prisma CLI tooling (needs Prisma 8), zod 3 (needs zod 4 migrati
 ## 6. Breached passwords
 
 New and reset passwords are checked against Have I Been Pwned (k-anonymity: only the first 5 characters of the SHA-1 hash leave the server). Setting `security.password.breachCheck` = `hibp` (default) or `off`. If the service is unreachable the check is skipped and logged, so password resets keep working.
+
+## 7. Production deployment (one server)
+
+`deploy/` at the repo root holds the stack: `docker-compose.prod.yml` (db, one-shot migrate, api, worker, ClamAV, nginx), `nginx.conf` + `security-headers.conf` (TLS 1.2/1.3 only, HSTS, `/assets` cached a year, `index.html` no-cache, `/api` proxy with a rate limit), `web.Dockerfile`, `db-init.sql` (pg_stat_statements), `env.prod.example`.
+
+```
+cd deploy
+cp env.prod.example .env.prod        # real secrets; never commit (.gitignore covers it)
+mkdir certs && cp fullchain.pem privkey.pem certs/
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+```
+- Migrations run in the `migrate` container before the API starts (forward only). Take a backup first; `npm run backup:verify` also applies pending migrations to a restored copy (NFR-DB-004).
+- Every container: CPU/memory limit, `restart: unless-stopped`, logs rotated (50 MB × 20). Keep 90 days of logs by shipping them to the hosting log service (NFR-OPS-002).
+- Postgres logs statements over 500 ms; review `pg_stat_statements` weekly (NFR-DB-002).
+- Reports can read a replica: set `REPORTS_DATABASE_URL` (read-only user) (NFR-SCL-003).
+- Outside the stack (hosting): disk encryption on the volume, a 1-minute uptime check on `https://<host>/health`, off-site backup target and the GPG key, key rotation every 90 days (`scripts/rotate-field-keys.ts`).
+- Checked 27 Dec 2026 by running the whole stack locally: see `../docs/NFR_VERIFICATION.md`.
+
+## 8. Re-running the performance checks
+
+Never against the dev or production database.
+1. Reset and seed the throwaway database, then add 1,000 synthetic employees:
+   `npx tsx scripts/perf/seed-1000.ts 1000 2026-11` with `DATABASE_URL=…/hrms_test` (the script refuses any other database).
+2. `npm run build`, then start the API on port 4100 against `hrms_test` with `API_RATE_LIMIT=1000000` (one machine sends all the load).
+3. `node scripts/perf/load.mjs` (per-endpoint and 200-user mix), `node scripts/perf/load-payroll.mjs payroll` (payroll for all employees).
+4. Frontend: `npx vite preview --port 4173` in `hrms-frontend`, then `node scripts/perf/page-timing.mjs`.
+Record the date and machine with each result.

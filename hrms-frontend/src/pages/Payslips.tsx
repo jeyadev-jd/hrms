@@ -16,6 +16,7 @@ export type Slip = {
   gross: number; deductions: number; net: number; employerCost: number; currency?: string; lines?: Line[];
 };
 
+import { TaxStatement } from './Partials';
 export default function Payslips({ employeeId }: { employeeId?: string }) {
   const list = useQuery({ queryKey: ['payslips', employeeId], queryFn: () => call('/payslips', 'get', { query: { employeeId, pageSize: 24 } }) });
   const [sel, setSel] = useState<string | null>(null);
@@ -24,7 +25,7 @@ export default function Payslips({ employeeId }: { employeeId?: string }) {
 
   return (
     <>
-      {!employeeId && <PageHeader title={tt("Payslips")} actions={<Form16 />} />}
+      {!employeeId && <PageHeader title={tt("Payslips")} actions={<div className="flex flex-wrap items-end gap-3"><TaxStatement /><Form16 /></div>} />}
       {list.isLoading ? <Card><div className="space-y-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-4" />)}</div></Card> : !list.data?.items.length ? <Card><Empty text="No payslips yet. They appear once payroll is finalised." /></Card> : (
         <div className="grid gap-4 lg:grid-cols-[14rem_minmax(0,1fr)]">
           <Card pad={false} className="h-fit">

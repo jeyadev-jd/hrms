@@ -68,7 +68,13 @@ const CORE_SETTINGS: SettingDecl[] = [
   },
   {
     key: 'leave.policy', label: 'Leave requests', owner: 'hr', pack: 'core', help: 'How far back an employee may apply.',
-    fields: [{ name: 'allowBackdatedDays', label: 'Back-dated up to (days)', type: 'integer', default: 7, min: 0, max: 90 }],
+    fields: [
+      { name: 'allowBackdatedDays', label: 'Back-dated up to (days)', type: 'integer', default: 7, min: 0, max: 90 },
+      // CR-14 / D30: company leave options
+      { name: 'sandwichRule', label: 'Sandwich rule', type: 'boolean', default: false, help: 'Holidays and weekly offs between two leave days count as leave' },
+      { name: 'proRataOnJoin', label: 'Pro-rata credit for joiners', type: 'boolean', default: true, help: 'Off: joiners get the full yearly quota' },
+      { name: 'negativeBalanceDays', label: 'Negative balance allowed (days)', type: 'number', default: 0, min: 0, max: 30, help: 'Paid leave may go below zero by this much' },
+    ],
   },
   {
     key: 'payroll.policy', label: 'Payroll policy', owner: 'hr', pack: 'core', help: 'CR-13: company choices for pay days, loss of pay and sign-off.',
@@ -77,6 +83,22 @@ const CORE_SETTINGS: SettingDecl[] = [
       { name: 'missingAttendanceIsLop', label: 'No punch = loss of pay', type: 'boolean', default: false, help: 'Off by default: a missing punch is flagged, not deducted' },
       { name: 'encashmentDivisor', label: 'Leave encashment divisor', type: 'integer', default: 26, min: 20, max: 31 },
       { name: 'makerChecker', label: 'Finalising a run', type: 'enum', default: 'different_user', options: ['different_user', 'self_with_reason'], help: 'self_with_reason: one-person payroll teams; the reason is audited' },
+      { name: 'attendanceCutoffDay', label: 'Attendance cut-off day', type: 'integer', default: 0, min: 0, max: 28, help: 'D28: 0 = calendar month. 20 = the run counts attendance from the 21st of last month to the 20th' },
+    ],
+  },
+  {
+    key: 'platform.modules', label: 'Modules', owner: 'system', pack: 'core', help: 'FR-MOD-001: switch optional modules off for this client.',
+    fields: [
+      { name: 'claims', label: 'Expense claims', type: 'boolean', default: true },
+      { name: 'overtime', label: 'Overtime and comp-off', type: 'boolean', default: true },
+      { name: 'documents', label: 'Documents and letters', type: 'boolean', default: true },
+      { name: 'announcements', label: 'Announcements and policies', type: 'boolean', default: true },
+      { name: 'imports', label: 'Excel imports', type: 'boolean', default: true },
+      { name: 'reports', label: 'Reports', type: 'boolean', default: true },
+      { name: 'assets', label: 'Assets', type: 'boolean', default: true },
+      { name: 'training', label: 'Training', type: 'boolean', default: true },
+      { name: 'performance', label: 'Performance reviews', type: 'boolean', default: true },
+      { name: 'recruitment', label: 'Recruitment', type: 'boolean', default: true },
     ],
   },
   {

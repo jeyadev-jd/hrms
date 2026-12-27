@@ -119,6 +119,11 @@ export interface JurisdictionPack {
    * longer, never shorter. `verified` stays false until counsel signs the figures off (S-08 open item).
    */
   retention: PackRetention;
+  /**
+   * FR-ESS-001: one row of the employee's in-year tax statement from a finalised payslip snapshot. Optional;
+   * without it (no personal income tax, e.g. UAE) the statement shows pay only.
+   */
+  taxStatementRow?(snapshot: Record<string, unknown>): { taxable: number; taxDeducted: number; otherTax: number };
   /** FR-PEN-004: final dues deadline after the last working day. */
   settlementDue: { days: number; workingDays: boolean };
   documentTypes: DocumentTypeDecl[];

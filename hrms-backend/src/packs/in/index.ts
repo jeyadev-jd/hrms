@@ -105,6 +105,11 @@ export const INDIA: JurisdictionPack = {
     { code: 'passport', label: 'Passport', sensitive: true, expiryRequired: true },
   ],
   files: INDIA_FILES,
+  // FR-ESS-001: taxable pay, TDS and professional tax per month for the tax statement.
+  taxStatementRow(snap) {
+    const st = (snap.statutory ?? {}) as { taxableThisMonth?: number; tds?: number; pt?: number };
+    return { taxable: Number(st.taxableThisMonth ?? 0), taxDeducted: Number(st.tds ?? 0), otherTax: Number(st.pt ?? 0) };
+  },
   claimTax: GST_CLAIM_TAX,
   totals: { epf: ['epfEmployee', 'epfEmployer'], eps: ['eps'], esi: ['esiEmployee', 'esiEmployer'], pt: ['pt'], tds: ['tds'] },
   amountInWords: (n) => amountInWords(n),

@@ -11,10 +11,13 @@ import { assertPasswordPolicy, passwordSchema } from './passwords';
 import { REFRESH_COOKIE, clearAuthCookies, setAuthCookies } from './sessions';
 import * as svc from './auth.service';
 
+import { ssoRouter } from './sso';
+import { rateStore } from '../../lib/rate-limit';
 export const authRouter = Router();
+authRouter.use(ssoRouter); // FR-AUTH-012
 
 const email = z.string().trim().toLowerCase().email().max(254);
-const loginLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: 'draft-7', legacyHeaders: false,
+const loginLimiter = rateLimit({ ...rateStore('login'), windowMs: 15 * 60_000, limit: 30, standardHeaders: 'draft-7', legacyHeaders: false,
   handler: (req, res) => res.status(429).type('application/problem+json').json(problem(req, 429, 'RATE_LIMITED', 'Too many attempts, try again later', undefined, 900)) });
 
 function sendSession(res: import('express').Response, r: { accessToken: string; refreshToken: string; expiresAt: Date; mustChangePassword?: boolean }) {

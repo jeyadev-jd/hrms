@@ -102,7 +102,7 @@ src/
                          leave ledger/year-end/calendar, salary preview, LOP override, GST summary, anomaly rules,
                          letter templates), Delegations, LeaveEncash, Overtime
   pages/admin/           Configuration tabs: LeaveTypes, Shifts (+ weekly offs, holidays), Flows,
-                         Statutory (PF/ESI, PT, tax slabs), Roles (+ users), Settings, SalaryEditor
+                         Components (salary components + formulas), Statutory (India pack: PF/ESI, PT, tax slabs), Roles (+ users), Settings, SalaryEditor
 ```
 
 ## 4. Patterns

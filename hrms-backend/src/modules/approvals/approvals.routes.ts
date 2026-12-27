@@ -10,7 +10,8 @@ import { meta } from '../../lib/context';
 import { audit } from '../../lib/audit';
 import { notFound, unprocessable } from '../../lib/errors';
 import { permit } from '../../middleware/core';
-import { canAct, decide, pendingFor } from './approvals.service';
+import { canAct, decide, myRequests, pendingFor } from './approvals.service';
+import { listPageQuery, pageResult } from '../../lib/pagination';
 
 export const approvalsRouter = Router();
 
@@ -66,6 +67,24 @@ approvalsRouter.put('/approval-flows/:type', permit('approval_flows:update'), as
     await audit(tx, req.auth!, meta(req), { action: 'update', module: 'approval_flows', entityId: type, oldValue: before, newValue: b });
   });
   res.status(204).end();
+});
+
+// FR-ESS-003: one list of everything I raised that goes through approval, plus tax declarations and privacy requests.
+approvalsRouter.get('/me/requests', async (req, res) => {
+  const q = parse(z.object(listPageQuery).strict(), req.query);
+  const me = req.auth!.employeeId;
+  if (!me) return void res.json({ items: [], page: 1, pageSize: q.pageSize, total: 0, other: [] });
+  const { page, pageSize } = q;
+  const r = await myRequests(me, page, pageSize);
+  const [tax, data] = await Promise.all([
+    prisma.taxDeclaration.findMany({ where: { employeeId: me }, orderBy: { taxYear: 'desc' }, take: 5 }),
+    prisma.dataRequest.findMany({ where: { employeeId: me }, orderBy: { createdAt: 'desc' }, take: 10 }),
+  ]);
+  const other = [
+    ...tax.map((t) => ({ id: t.publicId, type: 'tax_declaration', title: `Tax declaration ${t.taxYear}-${String((t.taxYear + 1) % 100).padStart(2, '0')}`, status: t.status, createdAt: t.createdAt })),
+    ...data.map((d) => ({ id: d.publicId, type: `privacy_${d.type}`, title: `Privacy request: ${d.type}`, status: d.status, createdAt: d.createdAt })),
+  ];
+  res.json({ ...pageResult(r.items, r.total, { page, pageSize }), other });
 });
 
 approvalsRouter.get('/approvals/:id', async (req, res) => {

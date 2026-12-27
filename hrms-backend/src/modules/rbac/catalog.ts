@@ -9,6 +9,8 @@ export const RESOURCES = [
   'letters', 'announcements', 'imports', 'overtime', 'probation', 'privacy',
   // C-09: dedicated resources that used to borrow another resource's permission.
   'tax_declarations', 'policies', 'holidays', 'weekly_offs',
+  // FR-LTR-001/003/005/006
+  'assets', 'training', 'performance', 'recruitment',
 ] as const;
 
 type Grant = [resource: string, actions: readonly string[], scope: Scope];
@@ -82,12 +84,22 @@ export const DEFAULT_ROLES: Record<string, { requiresMfa: boolean; description: 
   },
 };
 
+// FR-LTR-001/003/005/006: talent modules. Candidates' data (recruitment) stays with HR; managers see their team.
+const TALENT: Record<string, Grant[]> = {
+  'Super Admin': [['assets', F, 'all'], ['training', F, 'all'], ['performance', F, 'all'], ['recruitment', F, 'all']],
+  'HR Admin': [['assets', F, 'all'], ['training', F, 'all'], ['performance', F, 'all'], ['recruitment', F, 'all']],
+  Manager: [['assets', R, 'team'], ['training', R, 'team'], ['performance', ['read', 'update'], 'team']],
+  Employee: [['assets', R, 'own'], ['training', R, 'own'], ['performance', ['read', 'update'], 'own']],
+  Auditor: [['assets', R, 'all'], ['training', R, 'all']],
+};
+for (const [role, grants] of Object.entries(TALENT)) DEFAULT_ROLES[role]?.grants.push(...grants);
+
 /**
  * FR-AUTH-005 / CR-09 (D14): resources whose read access at department or all scope forces 2-step sign-in,
  * whatever the role is called. Custom roles such as "Finance Head" are covered automatically.
  */
 export const SENSITIVE_RESOURCES = new Set([
-  'users', 'roles', 'settings', 'audit', 'employee_sensitive', 'documents', 'privacy',
+  'users', 'roles', 'settings', 'audit', 'employee_sensitive', 'documents', 'privacy', 'recruitment',
   'payroll_config', 'salary_structures', 'payroll_runs', 'payslips', 'reimbursements', 'tax_declarations',
 ]);
 export const BROAD_SCOPES = new Set<Scope>(['dept', 'all']);

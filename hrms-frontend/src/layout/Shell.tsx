@@ -1,8 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { NavLink, Outlet, useNavigate, Link, useLocation, useNavigation } from 'react-router';
 import { useIsFetching, useIsMutating, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  LayoutGrid, Clock, CalendarDays, Inbox, Users, Wallet, Receipt, FileText, ShieldAlert, ScrollText, Building2, Bell, Search, Menu, X, LogOut, KeyRound, ChevronDown, Languages, Megaphone, BarChart3, FileUp, Lock, Settings2, Landmark, ClipboardList, ClipboardCheck } from 'lucide-react';
+import { Network,
+  LayoutGrid, Clock, CalendarDays, Inbox, Users, Wallet, Receipt, FileText, ShieldAlert, ScrollText, Building2, Bell, Search, Menu, X, LogOut, KeyRound, ChevronDown, Languages, Megaphone, BarChart3, FileUp, Lock, Settings2, Landmark, ClipboardList, ClipboardCheck, Target, GraduationCap, Laptop, UserPlus, Activity, ListChecks, Download } from 'lucide-react';
 import { api} from '../lib/api';
 import { useAuth, useCan } from '../lib/auth';
 import { cx } from '../components/ui';
@@ -58,6 +58,7 @@ export default function Shell() {
     return () => observer.disconnect();
   }, [pathname]);
 
+  const mods = useQuery({ queryKey: ['modules'], queryFn: () => call('/modules', 'get'), staleTime: 60_000 });
   const groups: { label: string; items: Item[] }[] = [
     { label: '', items: [
       { to: '/', label: tt("Dashboard"), icon: LayoutGrid, show: true },
@@ -65,6 +66,7 @@ export default function Shell() {
       { to: '/leave', label: tt("Leave"), icon: CalendarDays, show: can('leave_requests:read') },
       { to: '/team-attendance', label: tt("Team attendance"), icon: ClipboardList, show: can('attendance:read', 'team') },
       { to: '/approvals', label: tt("Approvals"), icon: Inbox, show: true },
+      { to: '/my-requests', label: tt("My requests"), icon: ListChecks, show: true },
       { to: '/announcements', label: tt("Announcements"), icon: Megaphone, show: true },
     ] },
     { label: tt("Pay"), items: [
@@ -75,15 +77,26 @@ export default function Shell() {
     ] },
     { label: tt("Organisation"), items: [
       { to: '/employees', label: tt("Employees"), icon: Users, show: can('employees:read', 'team') },
+      { to: '/org-chart', label: tt("Org chart"), icon: Network, show: can('employees:read', 'team') },
+      { to: '/performance', label: tt("Performance"), icon: Target, show: can('performance:read') },
+      { to: '/training', label: tt("Training"), icon: GraduationCap, show: can('training:read', 'team') },
+      { to: '/assets', label: tt("Assets"), icon: Laptop, show: can('assets:read', 'all') },
+      { to: '/recruitment', label: tt("Recruitment"), icon: UserPlus, show: can('recruitment:read', 'all') },
       { to: '/hr-requests', label: tt("HR requests"), icon: ClipboardCheck, show: can('employee_sensitive:update', 'team') || can('employees:update', 'dept') || can('documents:read', 'team') },
       { to: '/reports', label: tt("Reports"), icon: BarChart3, show: can('reports:read', 'team') },
       { to: '/imports', label: tt("Data imports"), icon: FileUp, show: can('imports:create', 'all') },
       { to: '/org', label: tt("Organisation setup"), icon: Building2, show: can('org:update', 'all') },
       { to: '/config', label: tt("Configuration"), icon: Settings2, show: ['leave_policies:update', 'shifts:update', 'approval_flows:update', 'payroll_config:read', 'roles:read', 'settings:read'].some((p) => can(p, 'all')) },
       { to: '/anomalies', label: tt("Anomalies"), icon: ShieldAlert, show: can('anomalies:read', 'all') },
+      { to: '/system', label: tt("System health"), icon: Activity, show: can('settings:update', 'all') },
       { to: '/audit', label: tt("Audit log"), icon: ScrollText, show: can('audit:read', 'all') },
     ] },
   ];
+
+  // FR-MOD-001: hide menu items for modules this client switched off.
+  const off = new Set(Object.entries(mods.data ?? {}).filter(([, on]) => !on).map(([k]) => k));
+  const MOD_OF: Record<string, string> = { '/reimbursements': 'claims', '/announcements': 'announcements', '/reports': 'reports', '/imports': 'imports', '/assets': 'assets', '/training': 'training', '/performance': 'performance', '/recruitment': 'recruitment' };
+  for (const g of groups) g.items = g.items.filter((i) => !off.has(MOD_OF[i.to] ?? ''));
 
   return (
     <div className="min-h-dvh [--sidebar:min(18rem,88vw)] [--gutter:0.875rem] lg:[--sidebar:14rem] sm:[--gutter:1.5rem] lg:ps-(--sidebar) xl:[--sidebar:15.5rem] xl:[--gutter:1.875rem]">
@@ -195,7 +208,7 @@ function Notifications() {
   };
   return (
     <div className="relative" ref={ref}>
-      <button onClick={() => setOpen((o) => !o)} className="relative grid size-10 place-items-center rounded-lg transition-colors hover:bg-ink/5" aria-label={tt("Notifications")}>
+      <button onClick={() => setOpen((o) => !o)} className="relative grid size-10 place-items-center rounded-lg transition-colors hover:bg-ink/5" aria-label={data?.unread ? `${data.unread > 9 ? '9+' : data.unread} ${tt("Notifications")}` : tt("Notifications")}>
         <Bell className="size-4.5" strokeWidth={1.8} />
         {!!data?.unread && <span className="num absolute end-1 top-1 min-w-4 rounded-full bg-brand px-1 text-center text-[0.625rem] font-bold leading-4 text-white">{data.unread > 9 ? '9+' : data.unread}</span>}
       </button>
@@ -231,8 +244,9 @@ function UserMenu({ name, sub }: { name: string; sub: string }) {
   };
   return (
     <div className="relative" ref={ref}>
-      <button aria-label={tt("Account menu")} aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex items-center gap-2.5 rounded-lg p-1.5 sm:pe-2.5 transition-colors hover:bg-ink/5">
-        <Avatar name={name} size={32} />
+      <button aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex items-center gap-2.5 rounded-lg p-1.5 sm:pe-2.5 transition-colors hover:bg-ink/5">
+        <span aria-hidden><Avatar name={name} size={32} /></span>
+        <span className="sr-only">{name}, {tt("Account menu")}</span>
         <span className="hidden text-start sm:block"><span className="block max-w-40 truncate text-label font-semibold leading-tight">{name}</span><span className="block max-w-40 truncate text-[0.6875rem] text-muted">{sub}</span></span>
         <ChevronDown className="hidden size-3.5 text-muted sm:block" />
       </button>
@@ -240,6 +254,7 @@ function UserMenu({ name, sub }: { name: string; sub: string }) {
         <div className="absolute end-0 top-12 max-h-[calc(100dvh-5rem)] w-56 animate-pop-in overflow-y-auto rounded-xl border border-line bg-white p-1.5 shadow-[var(--shadow-pop)]">
           <Link to="/profile" onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 transition-colors hover:bg-brand-50"><Users className="size-4 text-muted" />{tt("My profile")}</Link>
           <Link to="/privacy" onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 transition-colors hover:bg-brand-50"><Lock className="size-4 text-muted" />{tt("Privacy")}</Link>
+          <Link to="/exports" onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 transition-colors hover:bg-brand-50"><Download className="size-4 text-muted" />{tt("My exports")}</Link>
           <Link to="/change-password" onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 transition-colors hover:bg-brand-50"><KeyRound className="size-4 text-muted" />{tt("Change password")}</Link>
           <button onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start transition-colors hover:bg-brand-50"><Languages className="size-4 text-muted" />{lang === 'ar' ? 'English' : 'العربية'}</button>
           <button onClick={logout} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-danger transition-colors hover:bg-red-50"><LogOut className="size-4" />{tt("Sign out")}</button>

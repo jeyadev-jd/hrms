@@ -20,6 +20,8 @@ type Dash = {
 
 const greet = () => { const h = new Date().getHours(); return h < 12 ? tt("Good morning") : h < 17 ? tt("Good afternoon") : tt("Good evening"); };
 
+import { MyInterviews } from './Talent';
+import { Celebrations } from './Partials';
 export default function Dashboard() {
   const me = useAuth((s) => s.me)!;
   const qc = useQueryClient();
@@ -91,6 +93,8 @@ export default function Dashboard() {
           </div>
         )) : <Empty text="Nothing pending." />}
       </Card>
+      <Celebrations items={(data as { celebrations?: Parameters<typeof Celebrations>[0]['items'] }).celebrations} />
+      <MyInterviews />
     </div>
   );
 }

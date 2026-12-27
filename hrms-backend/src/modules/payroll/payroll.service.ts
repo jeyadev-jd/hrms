@@ -23,6 +23,17 @@ export function monthBounds(period: string) {
   return { start, end, startS: ymd(start), endS: ymd(end), days: end.getUTCDate(), month: start.getUTCMonth() + 1, year: start.getUTCFullYear() };
 }
 
+/**
+ * D28 / CR-13: the attendance window a run counts and locks. Cut-off 0 = the calendar month. Cut-off N = from
+ * day N+1 of the previous month to day N of this month; days after the cut-off fall into next month's run.
+ */
+export function attendanceWindow(period: string, cutoffDay: number) {
+  const mb = monthBounds(period);
+  if (!cutoffDay) return { startS: mb.startS, endS: mb.endS };
+  const y = mb.year, m0 = mb.month - 1;
+  return { startS: ymd(new Date(Date.UTC(y, m0 - 1, cutoffDay + 1))), endS: ymd(new Date(Date.UTC(y, m0, cutoffDay))) };
+}
+
 export { taxRegimes, gratuityAmount, type GratuityPolicy } from '../../packs/in';
 
 /** LOP days in the employment window from attendance (FR-PAY-005): absent 1, half-day 0.5, unpaid leave, missing days. */
@@ -48,7 +59,7 @@ export async function lopDays(tx: Tx, employeeId: bigint, from: string, to: stri
   return lop;
 }
 
-export interface PayrollPolicy { payableDaysBasis: 'calendar' | 'fixed_30' | 'fixed_26'; missingAttendanceIsLop: boolean; encashmentDivisor: number; makerChecker: 'different_user' | 'self_with_reason' }
+export interface PayrollPolicy { payableDaysBasis: 'calendar' | 'fixed_30' | 'fixed_26'; missingAttendanceIsLop: boolean; encashmentDivisor: number; makerChecker: 'different_user' | 'self_with_reason'; attendanceCutoffDay: number }
 interface RunContext {
   period: string; missingIsLop: boolean; lopOverrides: Record<string, number>; policy: PayrollPolicy;
   entity: Awaited<ReturnType<typeof defaultEntity>>; pack: JurisdictionPack; base: Record<string, unknown>;
@@ -87,7 +98,11 @@ async function payslipFor(tx: Tx, runId: bigint, emp: Prisma.EmployeeGetPayload<
   if (!structure) return { skipped: 'no salary structure' };
 
   const payableDays = [...eachDay(from, to)].length;
-  const lop = rc.lopOverrides[emp.publicId] ?? (await lopDays(tx, emp.id, from, to, rc.missingIsLop));
+  // D28: loss of pay is counted over the attendance window, clipped to employment; a leaver is counted to the last day.
+  const aw = attendanceWindow(rc.period, rc.policy.attendanceCutoffDay ?? 0);
+  const aFrom = ymd(emp.joiningDate) > aw.startS ? ymd(emp.joiningDate) : aw.startS;
+  const aTo = emp.lastWorkingDate && ymd(emp.lastWorkingDate) <= mb.endS ? ymd(emp.lastWorkingDate) : aw.endS;
+  const lop = rc.lopOverrides[emp.publicId] ?? (aTo >= aFrom ? await lopDays(tx, emp.id, aFrom, aTo, rc.missingIsLop) : 0);
   const adjRows = await tx.payrollAdjustment.findMany({ where: { employeeId: emp.id, period: mb.start, OR: [{ runId: null }, { runId }] } });
   const adjustments: Adjustment[] = adjRows.map((a) => ({ code: a.code, label: a.label, kind: a.kind, amount: Number(a.amount), isTaxable: a.isTaxable }));
 
@@ -218,7 +233,10 @@ export async function processRun(ctx: AuthContext, m: RequestMeta, publicId: str
     })).filter((e) => entityIdOf(e, isDefault ? rc.entity.id : -1n) === rc.entity.id); // one run = one legal entity
 
     // FR-ATT-010: a regular run locks the month for its own entity's employees; an off-cycle run only reads.
-    if (run.kind === 'regular') await lockPeriod(ctx, m, mb.startS, mb.endS, employees.map((e) => e.id));
+    if (run.kind === 'regular') {
+      const aw = attendanceWindow(period, rc.policy.attendanceCutoffDay ?? 0); // D28: lock follows the cut-off window
+      await lockPeriod(ctx, m, aw.startS, aw.endS, employees.map((e) => e.id));
+    }
     return await withTx(async (tx) => {
       await tx.payrollAdjustment.updateMany({ where: { runId: run.id }, data: { runId: null } });
       await tx.payslip.deleteMany({ where: { runId: run.id } });

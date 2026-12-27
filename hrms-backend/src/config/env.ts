@@ -21,6 +21,14 @@ const schema = z.object({
   BLIND_INDEX_KEY: z.string().refine((v) => Buffer.from(v, 'base64').length >= 32, 'must be >= 32 bytes base64').optional(),
   CORS_ORIGINS: z.string().default('http://localhost:5173'),
   APP_URL: z.string().url().default('http://localhost:5173'),
+  // FR-AUTH-012: single sign-on over OpenID Connect (Google Workspace, Microsoft Entra ID, any OIDC provider).
+  // All four set = SSO on. Users must already exist (matched by verified email); SSO never creates accounts.
+  OIDC_ISSUER: z.string().url().optional(),
+  OIDC_CLIENT_ID: z.string().min(1).optional(),
+  OIDC_CLIENT_SECRET: z.string().min(1).optional(),
+  OIDC_REDIRECT_URI: z.string().url().optional(),
+  OIDC_LABEL: z.string().max(40).default('Single sign-on'),
+  OIDC_ALLOWED_DOMAINS: z.string().optional(), // comma list, e.g. example.com; empty = any domain of an existing user
   STORAGE_DIR: z.string().default('./storage'),
   // CR-18 shared storage. s3 = any S3-compatible store (AWS S3 or MinIO); required to run more than one API instance.
   STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
@@ -44,6 +52,16 @@ const schema = z.object({
   // Monitoring. METRICS_TOKEN protects GET /health/details and /metrics (unset = those routes return 404).
   // The watchdog alerts ALERT_EMAIL and/or ALERT_WEBHOOK_URL (JSON POST, e.g. Slack/Teams incoming webhook).
   METRICS_TOKEN: z.string().min(24).optional(),
+  // FR-DLD-006: exports with more rows than this are rendered by the worker and offered as a download.
+  // FR-SET-004: where backup.sh writes dumps and its status file (read-only for the API).
+  BACKUP_DIR: z.string().default('./backups'),
+  // NFR-SCL-001: 'postgres' shares rate limits across API instances; unset = postgres in production, memory otherwise.
+  // Requests per minute per IP for /api (default 600). Raise only for a load test from one machine.
+  API_RATE_LIMIT: z.coerce.number().int().min(1).default(600),
+  // NFR-SCL-003: optional read replica for reports (read-only connection string).
+  REPORTS_DATABASE_URL: z.string().url().optional(),
+  RATE_LIMIT_STORE: z.enum(['memory', 'postgres']).optional(),
+  EXPORT_SYNC_MAX: z.coerce.number().int().min(1).default(1000),
   ALERT_EMAIL: z.string().email().optional(),
   ALERT_WEBHOOK_URL: z.string().url().optional(),
 });

@@ -13,6 +13,8 @@ model Department {
   head      Employee?    @relation("DeptHead", fields: [headEmployeeId], references: [id], onDelete: Restrict)
   employees Employee[]   @relation("EmpDept")
 
+  jobOpenings JobOpening[]
+
   @@map("departments")
 }
 
@@ -60,6 +62,8 @@ model LegalEntity {
   employees   Employee[]
   payrollRuns PayrollRun[]
 
+  breaches BreachIncident[]
+
   @@map("legal_entities")
 }
 
@@ -85,6 +89,8 @@ model Location {
   holidays     Holiday[]
   weeklyOffs   WeeklyOffRule[]
   anomalyRules AnomalyRule[]
+
+  jobOpenings JobOpening[]
 
   @@map("locations")
 }

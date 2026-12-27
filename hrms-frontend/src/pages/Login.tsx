@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { QRCodeSVG } from 'qrcode.react';
 import { api } from '../lib/api';
@@ -37,6 +37,14 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
   );
 }
 
+const SSO_ERRORS: Record<string, string> = {
+  no_account: tt('No HRMS account uses that email. Ask HR.'),
+  domain_not_allowed: tt('That email domain cannot sign in here.'),
+  email_not_verified: tt('Your sign-in provider has not verified that email.'),
+  locked: tt('This account is locked for a few minutes.'),
+  expired: tt('Sign-in took too long. Try again.'),
+};
+
 export default function Login() {
   const nav = useNavigate();
   const [step, setStep] = useState<Step>({ kind: 'password' });
@@ -46,6 +54,23 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const [sent, setSent] = useState(false);
+
+  // FR-AUTH-012: single sign-on. The API hands back a 2-step ticket or an error in the URL fragment.
+  const [sso, setSso] = useState<{ enabled: boolean; label: string } | null>(null);
+  const [ssoErr, setSsoErr] = useState('');
+  useEffect(() => {
+    api<{ enabled: boolean; label: string }>('/auth/sso/config').then(setSso).catch(() => setSso(null));
+    const h = new URLSearchParams(window.location.hash.slice(1));
+    if (!h.size) return;
+    window.history.replaceState(null, '', window.location.pathname); // drop the ticket from the address bar
+    const t = h.get('sso_ticket'), e = h.get('sso_error');
+    if (e) setSsoErr(SSO_ERRORS[e] ?? tt('Single sign-on failed. Try again or use your password.'));
+    if (t) run(async () => {
+      const setup = h.get('setup') === '1' ? await call('/auth/mfa/setup', 'post', { body: { ticket: t } }) : null;
+      setStep({ kind: 'mfa', ticket: t, setup });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function run(fn: () => Promise<void>) {
     setBusy(true); setErr(null);
@@ -87,6 +112,13 @@ export default function Login() {
           <ErrorText error={err} />
           <Button variant="primary" className="w-full" loading={busy}>{tt("Sign in")}</Button>
           <button type="button" onClick={() => { setStep({ kind: 'forgot' }); setErr(null); }} className="text-label font-semibold text-brand-700 hover:underline">{tt("Forgot password?")}</button>
+          {sso?.enabled && (
+            <>
+              <div className="flex items-center gap-3 text-xs text-muted"><span className="h-px flex-1 bg-line" />{tt("or")}<span className="h-px flex-1 bg-line" /></div>
+              <a href="/api/v1/auth/sso/start" className="flex h-10 w-full items-center justify-center rounded-lg border border-line font-semibold hover:bg-surface-2">{sso.label}</a>
+            </>
+          )}
+          {ssoErr && <p role="alert" className="text-label font-medium text-danger">{ssoErr}</p>}
         </form>
       )}
 

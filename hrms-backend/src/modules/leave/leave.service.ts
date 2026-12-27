@@ -14,11 +14,26 @@ async function history(tx: Tx, r: LeaveRequest, to: LeaveStatus, by: bigint | nu
   await tx.leaveRequestHistory.create({ data: { leaveRequestId: r.id, fromStatus: r.status, toStatus: to, changedBy: by, remarks } });
 }
 
-/** FR-LEV-004: count days excluding the employee's holidays and weekly offs. */
+interface LeavePolicy { allowBackdatedDays: number; sandwichRule: boolean; proRataOnJoin: boolean; negativeBalanceDays: number }
+
+/**
+ * FR-LEV-004: days that count as leave. Holidays and weekly offs are left out, unless the company turns on the
+ * sandwich rule (CR-14), in which case non-working days *between* two leave days count too; leading and trailing
+ * ones never do.
+ */
+export function leaveDayCount(range: string[], off: { has(d: string): boolean }, halfDay: boolean, sandwich: boolean) {
+  const work = range.filter((d) => !off.has(d));
+  if (!work.length) return { totalDays: 0, excluded: [...range] };
+  const first = range.indexOf(work[0]), last = range.indexOf(work[work.length - 1]);
+  const counted = sandwich ? range.slice(first, last + 1) : work;
+  const excluded = range.filter((d) => !counted.includes(d));
+  return { totalDays: halfDay ? 0.5 : counted.length, excluded };
+}
+
 export async function countLeaveDays(employeeId: bigint, start: string, end: string, halfDay: boolean, db: Tx | typeof prisma = prisma) {
   const off = await nonWorkingDays(db, employeeId, start, end);
-  const working = [...eachDay(start, end)].filter((d) => !off.has(d)).length;
-  return halfDay ? (working ? 0.5 : 0) : working;
+  const { sandwichRule } = await getSetting<LeavePolicy>('leave.policy', db);
+  return leaveDayCount([...eachDay(start, end)], off, halfDay, sandwichRule).totalDays;
 }
 
 /**
@@ -31,14 +46,12 @@ export async function preview(employeeId: bigint, input: { leaveTypeId?: string;
   if (input.endDate < input.startDate) v('BAD_RANGE', 'endDate must not be before startDate');
   if (input.isHalfDay && input.startDate !== input.endDate) v('HALF_DAY_RANGE', 'Half-day leave must be a single day');
   if (input.startDate.slice(0, 4) !== input.endDate.slice(0, 4)) v('CROSSES_YEAR', 'Split leave that crosses a year into two requests');
-  const { allowBackdatedDays } = await getSetting<{ allowBackdatedDays: number }>('leave.policy');
+  const { allowBackdatedDays, sandwichRule, negativeBalanceDays } = await getSetting<LeavePolicy>('leave.policy');
   if (input.startDate < ymd(new Date(Date.now() - allowBackdatedDays * 86_400_000))) v('BACKDATED', `Leave can be applied at most ${allowBackdatedDays} days back`);
 
   const range = input.endDate >= input.startDate ? [...eachDay(input.startDate, input.endDate)] : [];
   const off = range.length ? await nonWorkingDays(prisma, employeeId, input.startDate, input.endDate) : new Set<string>();
-  const excluded = range.filter((d) => off.has(d));
-  const working = range.length - excluded.length;
-  const totalDays = input.isHalfDay ? (working ? 0.5 : 0) : working;
+  const { totalDays, excluded } = leaveDayCount(range, off, input.isHalfDay, sandwichRule);
   if (range.length && totalDays < 0.5) v('NO_WORKING_DAYS', 'The selected dates are all holidays or weekly offs');
 
   const overlaps = range.length ? await prisma.leaveRequest.findMany({
@@ -61,7 +74,7 @@ export async function preview(employeeId: bigint, input: { leaveTypeId?: string;
       const b = await prisma.leaveBalance.findUnique({ where: { employeeId_leaveTypeId_year: { employeeId, leaveTypeId: type.id, year: Number(input.startDate.slice(0, 4)) } } });
       const available = b ? Number(b.allocated) - Number(b.used) - Number(b.pending) : 0;
       balance = { available, after: available - totalDays, isPaid: type.isPaid };
-      if (type.isPaid && available < totalDays) v('INSUFFICIENT_BALANCE', `Insufficient balance: ${available} available, ${totalDays} requested`);
+      if (type.isPaid && available + negativeBalanceDays < totalDays) v('INSUFFICIENT_BALANCE', `Insufficient balance: ${available} available, ${totalDays} requested`);
     }
   }
   return {
@@ -78,7 +91,7 @@ export async function apply(ctx: AuthContext, m: RequestMeta, input: ApplyInput)
   if (input.isHalfDay && input.startDate !== input.endDate) throw badRequest('Half-day leave must be a single day');
   if (input.startDate.slice(0, 4) !== input.endDate.slice(0, 4)) throw badRequest('Split leave that crosses a year into two requests');
   // D3: leave.policy.allowBackdatedDays was declared but never enforced.
-  const { allowBackdatedDays } = await getSetting<{ allowBackdatedDays: number }>('leave.policy');
+  const { allowBackdatedDays, negativeBalanceDays } = await getSetting<LeavePolicy>('leave.policy');
   const earliest = ymd(new Date(Date.now() - allowBackdatedDays * 86_400_000));
   if (input.startDate < earliest) throw badRequest(`Leave can be applied at most ${allowBackdatedDays} days back; ask HR for a correction`);
 
@@ -100,7 +113,8 @@ export async function apply(ctx: AuthContext, m: RequestMeta, input: ApplyInput)
 
     const key = { employeeId: emp.id, leaveTypeId: type.id, year: Number(input.startDate.slice(0, 4)) };
     const bal = await lockBalance(tx, key);
-    if (type.isPaid && bal.available < days) throw unprocessable(`Insufficient balance: ${bal.available} available, ${days} requested`, 'INSUFFICIENT_BALANCE');
+    // CR-14: a company may let paid leave go below zero by a set number of days.
+    if (type.isPaid && bal.available + negativeBalanceDays < days) throw unprocessable(`Insufficient balance: ${bal.available} available, ${days} requested`, 'INSUFFICIENT_BALANCE');
 
     // Exclusion constraint rejects overlap with pending/approved leave (FR-LEV-005) -> mapped to 409 OVERLAP.
     const req = await tx.leaveRequest.create({
@@ -216,13 +230,14 @@ export async function adjust(ctx: AuthContext, m: RequestMeta, employeeId: bigin
 export async function creditOnJoin(tx: Tx, employeeId: bigint, joiningDate: string, actor: bigint | null) {
   const year = Number(joiningDate.slice(0, 4));
   const monthsLeft = 12 - Number(joiningDate.slice(5, 7)) + 1;
+  const { proRataOnJoin } = await getSetting<LeavePolicy>('leave.policy', tx); // CR-14
   for (const t of await tx.leaveType.findMany({ where: { isActive: true, isPaid: true } })) {
     const quota = Number(t.annualQuota);
     if (!quota) continue;
-    const days = t.accrual === 'monthly' ? quota / 12 : Math.round((quota * monthsLeft) / 12 * 2) / 2;
+    const days = t.accrual === 'monthly' ? quota / 12 : proRataOnJoin ? Math.round((quota * monthsLeft) / 12 * 2) / 2 : quota;
     if (days <= 0) continue;
     const key = { employeeId, leaveTypeId: t.id, year };
     await lockBalance(tx, key);
-    await post(tx, key, 'credit', Number(days.toFixed(2)), { note: t.accrual === 'monthly' ? 'monthly accrual' : 'pro-rata on joining', createdBy: actor });
+    await post(tx, key, 'credit', Number(days.toFixed(2)), { note: t.accrual === 'monthly' ? 'monthly accrual' : proRataOnJoin ? 'pro-rata on joining' : 'full quota on joining', createdBy: actor });
   }
 }

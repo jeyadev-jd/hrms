@@ -11,6 +11,15 @@ export default defineConfig({
     },
     fileParallelism: false,
     testTimeout: 30_000,
+    // NFR-MNT-002: coverage gate on business rules (leave, attendance, payroll, permissions). `npm run test:coverage`.
+    coverage: {
+      provider: 'v8',
+      reporter: ['text-summary', 'json-summary'],
+      reportsDirectory: './coverage',
+      include: ['src/modules/leave/**', 'src/modules/attendance/**', 'src/modules/payroll/**', 'src/modules/rbac/**', 'src/packs/**', 'src/modules/approvals/**'],
+      exclude: ['src/packs/in/reference-engine.ts'],
+      thresholds: { lines: 80 },
+    },
     hookTimeout: 120_000,
   },
 });

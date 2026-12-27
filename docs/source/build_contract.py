@@ -131,6 +131,28 @@ openapi = {
     },
     'paths': paths,
 }
+# A list the tests only ever saw empty has no item shape. Keep the shape from the baseline for that case only,
+# so an empty sample is not reported (or recorded) as removed fields; a field that really disappears is still caught.
+def fill_unseen(new, old):
+    if not isinstance(new, dict) or not isinstance(old, dict): return new
+    if new.get('type') == 'array' and old.get('type') == 'array':
+        it = new.get('items')
+        if not it or (isinstance(it, dict) and not it.get('properties') and not it.get('type')): return {**new, 'items': old.get('items')}
+        return {**new, 'items': fill_unseen(it, old.get('items'))}
+    if new.get('type') == 'object' and old.get('type') == 'object':
+        op = old.get('properties', {})
+        return {**new, 'properties': {k: fill_unseen(v, op.get(k)) for k, v in new.get('properties', {}).items()}}
+    return new
+BASE = Path(os.environ.get('CONTRACT_BASELINE', str(DOCS / 'api/openapi.json')))
+if BASE.exists():
+    old_paths = json.loads(BASE.read_text()).get('paths', {})
+    for pth, methods in paths.items():
+        for m, op in methods.items():
+            oop = old_paths.get(pth, {}).get(m, {})
+            for st, r in op.get('responses', {}).items():
+                o = oop.get('responses', {}).get(st, {}).get('content', {}).get('application/json', {}).get('schema')
+                c = r.get('content', {}).get('application/json')
+                if o and c and 'schema' in c: c['schema'] = fill_unseen(c['schema'], o)
 (DOCS / 'api').mkdir(exist_ok=True)
 OPENAPI_OUT = Path(os.environ.get('OPENAPI_OUT', str(DOCS / 'api/openapi.json')))
 OPENAPI_OUT.write_text(json.dumps(openapi, indent=1))

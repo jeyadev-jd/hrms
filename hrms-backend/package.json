@@ -20,7 +20,8 @@
     "test:av": "CLAMAV_HOST=127.0.0.1 vitest run tests/virus-scan.test.ts tests/extras.test.ts",
     "backup": "scripts/backup/backup.sh",
     "backup:verify": "scripts/backup/restore-test.sh",
-    "demo:data": "tsx scripts/demo-data.ts"
+    "demo:data": "tsx scripts/demo-data.ts",
+    "test:coverage": "vitest run --coverage"
   },
   "keywords": [],
   "author": "",
@@ -50,6 +51,7 @@
     "@types/node": "^26.6.11",
     "@types/pdfkit": "^0.17.7",
     "@types/supertest": "^7.2.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "prisma": "^6.19.3",
     "supertest": "^7.3.2",
     "tsx": "^4.23.15",

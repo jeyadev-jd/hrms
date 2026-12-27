@@ -86,6 +86,22 @@ attendanceRouter.patch('/attendance/days/:employeeId/:date', permit('attendance:
   res.json(dayDto(d));
 });
 
+// FR-ATT-013: bulk punches from a biometric device (or its middleware, signed in as an HR service user).
+attendanceRouter.post('/attendance/punch-import', permit('attendance:update'), async (req, res) => {
+  if (!can(req.auth!, 'attendance:update', 'all')) throw forbidden();
+  const b = parse(z.object({
+    deviceId: z.string().trim().min(1).max(100),
+    punches: z.array(z.object({
+      employeeCode: z.string().trim().min(1).max(30),
+      at: z.string().datetime({ offset: true }),
+      type: z.enum(['in', 'out']).optional(),
+    }).strict()).min(1).max(2000),
+  }).strict(), req.body);
+  const future = b.punches.findIndex((p) => new Date(p.at).getTime() > Date.now() + 5 * 60_000);
+  if (future >= 0) throw unprocessable(`Punch ${future} is in the future`, 'FUTURE_PUNCH');
+  res.json(await svc.importPunches(req.auth!, meta(req), b.deviceId, b.punches));
+});
+
 // FR-ATT-010: lock a payroll period.
 attendanceRouter.post('/attendance/lock', permit('attendance:update'), async (req, res) => {
   if (!can(req.auth!, 'attendance:update', 'all')) throw forbidden();

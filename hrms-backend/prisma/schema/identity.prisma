@@ -22,6 +22,8 @@ model User {
   lockedUntil        DateTime? @map("locked_until") @db.Timestamptz
   mustChangePassword Boolean   @default(true) @map("must_change_password")
   lastLoginAt        DateTime? @map("last_login_at") @db.Timestamptz
+  /// FR-NOT-005: opt-outs for non-critical email, e.g. {"announcement": false}
+  notificationPrefs  Json      @default("{}") @map("notification_prefs")
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -33,6 +35,7 @@ model User {
   roles               UserRole[]
   overrides           UserPermissionOverride[]
   notifications       Notification[]
+  exportFiles         ExportFile[]
 
   @@map("users")
 }

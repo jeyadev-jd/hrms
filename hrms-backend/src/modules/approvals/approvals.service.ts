@@ -159,3 +159,19 @@ export async function pendingFor(ctx: AuthContext, limit = 50) {
   }
   return mine;
 }
+
+/** FR-ESS-003: every request the employee raised, newest first, with its current status and step. */
+export async function myRequests(employeeId: bigint, page: number, pageSize: number) {
+  const where = { requesterId: employeeId };
+  const [rows, total] = await Promise.all([
+    prisma.approvalRequest.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
+    prisma.approvalRequest.count({ where }),
+  ]);
+  const items = [];
+  for (const r of rows) {
+    const d = await handlers.get(r.requestType)?.describe(r).catch(() => null);
+    const steps = (r.stepsSnapshot as unknown as unknown[] | null)?.length ?? null;
+    items.push({ id: r.publicId, type: r.requestType, title: d?.title ?? r.requestType, status: r.status, level: r.currentLevel, levels: steps, createdAt: r.createdAt, updatedAt: r.updatedAt });
+  }
+  return { items, total };
+}

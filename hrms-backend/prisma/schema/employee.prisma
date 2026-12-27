@@ -102,6 +102,12 @@ model Employee {
 
   taxDeclarations TaxDeclaration[]
 
+  assetAssignments    AssetAssignment[]
+  trainingEnrollments TrainingEnrollment[]
+  performanceReviews  PerformanceReview[]
+  interviews          Interview[]
+  checklistTasks      ChecklistTask[]
+
   @@index([managerId])
   @@index([departmentId, status])
   @@map("employees")

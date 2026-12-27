@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { listPageQuery, pageArgs, pageResult } from '../../lib/pagination';
 import { prisma, withTx, type Tx } from '../../lib/prisma';
@@ -11,7 +12,7 @@ import { mask, decrypt } from '../../lib/crypto';
 import { ymd } from '../../lib/dates';
 import { removeObject } from '../../lib/storage';
 import { permit } from '../../middleware/core';
-import { employeeEntityId } from '../org/entities';
+import { defaultEntity, employeeEntityId } from '../org/entities';
 import { getPack, PACKS } from '../../packs/registry';
 
 /** FR-PRV-001..006 (DPDP Act 2023): consent, access, erasure after retention, configurable retention. */
@@ -195,4 +196,93 @@ export async function enforceRetention() {
     await prisma.document.update({ where: { id: d.id }, data: { storageKey: `purged/${d.id}` } });
   }
   return { geoCleared: geo.count, filesPurged: gone.length };
+}
+
+// ---------- FR-PRV-007 / CR-12: personal-data breach register ----------
+// The deadline to tell the regulator comes from the entity's pack (DPDP Rules 2025: 72 hours). A pack with no
+// fixed deadline (UAE mainland until its regulations issue) falls back to 72 hours and says so.
+const FALLBACK_HOURS = 72;
+async function breachDeadline(db: Tx | typeof prisma, legalEntityId: bigint | null, detectedAt: Date) {
+  const ent = legalEntityId ? await db.legalEntity.findUnique({ where: { id: legalEntityId } }) : await defaultEntity(db);
+  if (!ent) throw notFound('Legal entity');
+  const h = getPack(ent.packCode).retention.breachNotifyHours;
+  return { entityId: ent.id, pack: ent.packCode, hours: h ?? FALLBACK_HOURS, statutory: h !== null, due: new Date(detectedAt.getTime() + (h ?? FALLBACK_HOURS) * 3_600_000) };
+}
+const breachOut = (b: Prisma.BreachIncidentGetPayload<{ include: { legalEntity: true } }>) => ({
+  id: b.publicId, title: b.title, description: b.description, severity: b.severity, affectedCount: b.affectedCount,
+  entity: b.legalEntity ? { code: b.legalEntity.code, name: b.legalEntity.name, pack: b.legalEntity.packCode } : null,
+  detectedAt: b.detectedAt, regulatorDueAt: b.regulatorDueAt, regulatorNotifiedAt: b.regulatorNotifiedAt,
+  subjectsNotifiedAt: b.subjectsNotifiedAt, status: b.status, closingNote: b.closingNote, createdAt: b.createdAt,
+  overdue: !b.regulatorNotifiedAt && b.regulatorDueAt < new Date(),
+});
+
+privacyRouter.get('/privacy/breaches', permit('privacy:read'), async (req, res) => {
+  const q = parse(z.object({ ...listPageQuery, status: z.enum(['open', 'notified', 'closed']).optional() }).strict(), req.query);
+  const where = q.status ? { status: q.status } : {};
+  const [rows, total] = await Promise.all([
+    prisma.breachIncident.findMany({ where, include: { legalEntity: true }, orderBy: [{ status: 'asc' }, { regulatorDueAt: 'asc' }], ...pageArgs(q) }),
+    prisma.breachIncident.count({ where }),
+  ]);
+  res.json(pageResult(rows.map(breachOut), total, q));
+});
+
+privacyRouter.post('/privacy/breaches', permit('privacy:update'), async (req, res) => {
+  const b = parse(z.object({
+    title: reqStr(200), description: reqStr(5000), severity: z.enum(['low', 'medium', 'high']),
+    affectedCount: z.number().int().min(0).max(10_000_000).default(0),
+    detectedAt: z.string().datetime({ offset: true }), legalEntityId: z.string().uuid().optional(),
+  }).strict(), req.body);
+  const detectedAt = new Date(b.detectedAt);
+  if (detectedAt > new Date(Date.now() + 60_000)) throw unprocessable('Detected time cannot be in the future', 'FUTURE_DATE');
+  const out = await withTx(async (tx) => {
+    const ent = b.legalEntityId ? await tx.legalEntity.findUnique({ where: { publicId: b.legalEntityId } }) : null;
+    if (b.legalEntityId && !ent) throw notFound('Legal entity');
+    const d = await breachDeadline(tx, ent?.id ?? null, detectedAt);
+    const row = await tx.breachIncident.create({
+      data: { title: b.title, description: b.description, severity: b.severity, affectedCount: b.affectedCount, detectedAt, regulatorDueAt: d.due, legalEntityId: d.entityId, createdBy: req.auth!.userId },
+      include: { legalEntity: true },
+    });
+    const hr = await tx.userRole.findMany({ where: { role: { name: { in: ['HR Admin', 'Super Admin'] } }, user: { isActive: true } }, select: { userId: true }, distinct: ['userId'] });
+    for (const u of hr) await notify(tx, u.userId, { type: 'privacy', title: `Data breach logged: notify the regulator by ${d.due.toISOString().slice(0, 16).replace('T', ' ')} UTC`, link: '/privacy' });
+    await audit(tx, req.auth!, meta(req), { action: 'create', module: 'privacy', entityId: row.publicId, newValue: { ...b, regulatorDueAt: d.due, deadlineHours: d.hours, statutory: d.statutory } });
+    return { ...breachOut(row), deadline: { hours: d.hours, statutory: d.statutory, pack: d.pack } };
+  });
+  res.status(201).json(out);
+});
+
+privacyRouter.patch('/privacy/breaches/:id', permit('privacy:update'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const b = parse(z.object({
+    regulatorNotified: z.literal(true).optional(), subjectsNotified: z.literal(true).optional(),
+    close: z.object({ note: reqStr(2000) }).strict().optional(),
+  }).strict().refine((v) => v.regulatorNotified || v.subjectsNotified || v.close, 'Nothing to change'), req.body);
+  const out = await withTx(async (tx) => {
+    const row = await tx.breachIncident.findUnique({ where: { publicId: id } });
+    if (!row) throw notFound('Breach');
+    if (row.status === 'closed') throw conflict('Breach is closed');
+    // A breach can only be closed once the regulator has been told.
+    if (b.close && !(row.regulatorNotifiedAt || b.regulatorNotified)) throw unprocessable('Record the regulator notice before closing', 'REGULATOR_FIRST');
+    const now = new Date();
+    const data = {
+      ...(b.regulatorNotified && !row.regulatorNotifiedAt ? { regulatorNotifiedAt: now, status: 'notified' } : {}),
+      ...(b.subjectsNotified && !row.subjectsNotifiedAt ? { subjectsNotifiedAt: now } : {}),
+      ...(b.close ? { status: 'closed', closingNote: b.close.note } : {}),
+    };
+    const upd = await tx.breachIncident.update({ where: { id: row.id }, data, include: { legalEntity: true } });
+    await audit(tx, req.auth!, meta(req), { action: 'update', module: 'privacy', entityId: id, oldValue: { status: row.status }, newValue: b });
+    return breachOut(upd);
+  });
+  res.json(out);
+});
+
+/** Hourly: remind HR about breaches whose regulator deadline is within 12 hours or past. */
+export async function breachReminders() {
+  const soon = new Date(Date.now() + 12 * 3_600_000);
+  const due = await prisma.breachIncident.findMany({ where: { status: 'open', regulatorNotifiedAt: null, regulatorDueAt: { lte: soon } }, select: { title: true, regulatorDueAt: true } });
+  if (!due.length) return { reminded: 0 };
+  await withTx(async (tx) => {
+    const hr = await tx.userRole.findMany({ where: { role: { name: { in: ['HR Admin', 'Super Admin'] } }, user: { isActive: true } }, select: { userId: true }, distinct: ['userId'] });
+    for (const u of hr) await notify(tx, u.userId, { type: 'privacy', title: `${due.length} data breach notice(s) due within 12 hours or overdue`, link: '/privacy', email: true });
+  });
+  return { reminded: due.length };
 }

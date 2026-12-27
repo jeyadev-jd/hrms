@@ -1,0 +1,14 @@
+node_modules
+.env
+.env.*
+!.env.example
+.demo-*.json
+backups
+storage
+storage-test
+coverage
+graphify-out
+docs
+dist
+tests
+*.log

@@ -16,11 +16,18 @@ import './modules/leave/leave.service'; // registers approval handlers used by e
 import { runImport } from './modules/imports/imports';
 import { sendMail } from './lib/mailer';
 import { lapseCompOffs } from './modules/workforce/workforce.routes';
-import { enforceRetention } from './modules/privacy/privacy.routes';
+import { securityScan } from './lib/monitor';
+import { purgeRateLimits } from './lib/rate-store';
+import { checklistReminders } from './modules/checklists/checklists';
+import { purgeExports, renderExport } from './modules/platform/exports';
+import { certificateReminders } from './modules/talent/talent.routes';
+import { breachReminders, enforceRetention } from './modules/privacy/privacy.routes';
 
 type Handler = (payload: Record<string, unknown>) => Promise<void>;
 
 const handlers: Record<string, Handler> = {
+  /** FR-DLD-006: render a large report export. */
+  async 'export.render'(p) { await renderExport(p); },
   /** FR-NOT-002: send through SMTP (lib/mailer). Failures throw so the job is retried by the outbox. */
   async 'email.send'(p) {
     const user = await prisma.user.findUnique({ where: { id: BigInt(p.userId as string) }, select: { email: true, isActive: true } });
@@ -201,6 +208,22 @@ const maintenance: Record<string, () => Promise<void>> = {
     const n = await lapseCompOffs();
     if (n) logger.info({ days: n }, 'comp-off lapsed');
   },
+  /** NFR-OPS-003: security monitoring over the audit log. */
+  async securityScan() { await securityScan(); await purgeRateLimits(); },
+  /** FR-LTR-002: checklist tasks due today. */
+  async checklistReminders() { await checklistReminders(); },
+  /** FR-DLD-006: delete expired export files. */
+  async purgeExports() { await purgeExports(); },
+  /** FR-LTR-006: certificates expiring in 30 days. */
+  async certificateReminders() {
+    const r = await certificateReminders();
+    if (r.reminded) logger.info(r, 'certificate reminders');
+  },
+  /** FR-PRV-007: breach notices due within 12 hours or overdue. */
+  async breachReminders() {
+    const r = await breachReminders();
+    if (r.reminded) logger.warn(r, 'breach notices due');
+  },
   /** FR-PRV-006 */
   async retention() {
     logger.info(await enforceRetention(), 'retention enforced');
@@ -225,7 +248,7 @@ const lastRun = new Map<string, number>();
 const EVERY_MS: Record<string, number> = {
   auditPartitions: 24 * 3_600_000, cleanup: 24 * 3_600_000, ledgerCheck: 24 * 3_600_000, separations: 3_600_000,
   probationReminders: 24 * 3_600_000, approvalReminders: 3_600_000,
-  documentExpiry: 24 * 3_600_000, compOffExpiry: 24 * 3_600_000, retention: 24 * 3_600_000,
+  documentExpiry: 24 * 3_600_000, compOffExpiry: 24 * 3_600_000, retention: 24 * 3_600_000, breachReminders: 3_600_000, certificateReminders: 24 * 3_600_000, purgeExports: 6 * 3_600_000, checklistReminders: 24 * 3_600_000, securityScan: 5 * 60_000,
   stuckJobs: 5 * 60_000, attendanceDays: 24 * 3_600_000, leaveAccrual: 6 * 3_600_000,
 };
 

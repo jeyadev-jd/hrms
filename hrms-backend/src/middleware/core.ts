@@ -9,6 +9,9 @@ import { prisma } from '../lib/prisma';
 import { policy } from '../config/env';
 import { effectivePermissions } from '../modules/rbac/rbac.service';
 
+import { reportServerError } from '../lib/monitor';
+import { audit } from '../lib/audit';
+import { meta } from '../lib/context';
 export function requestId(req: Request, res: Response, next: NextFunction) {
   const incoming = req.get('x-request-id');
   (req as { id: unknown }).id = incoming && /^[\w-]{8,64}$/.test(incoming) ? incoming : crypto.randomUUID();
@@ -91,11 +94,14 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
     err = new AppError(400, 'VALIDATION_FAILED', 'Validation failed', err.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
   const e = err instanceof AppError ? err : fromDb(err);
   if (e) {
-    if (e.status >= 500) logger.error({ err, requestId: req.id }, 'request failed');
+    // NFR-OPS-003: refused requests are recorded so the security scan can spot probing (best effort, never blocks the reply).
+    if (e.status === 403 && req.auth) void audit(prisma, req.auth, meta(req), { action: 'access_denied', module: 'rbac', entityId: null, newValue: { path: req.path.replace(/[0-9a-f-]{36}/g, ':id'), method: req.method }, result: 'failure' }).catch(() => undefined);
+    if (e.status >= 500) { logger.error({ err, requestId: req.id }, 'request failed'); reportServerError(err, req.id, req.path); }
     res.status(e.status).type('application/problem+json').json(problem(req, e.status, e.code, e.message, e.fields, e.retryAfter));
     return;
   }
   logger.error({ err, requestId: req.id }, 'unhandled error');
+  reportServerError(err, req.id, req.path); // NFR-OBS-001
   res.status(500).type('application/problem+json').json(problem(req, 500, 'INTERNAL', 'Something went wrong'));
 }
 

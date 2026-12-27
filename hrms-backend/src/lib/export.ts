@@ -7,8 +7,8 @@ export interface Col { key: string; label: string; width?: number; num?: boolean
 /** Neutralise spreadsheet formula injection in user-supplied text (OWASP CSV injection). */
 const cellSafe = (v: unknown) => (typeof v === 'string' && /^[=+\-@\t\r]/.test(v) ? `'${v}` : v);
 
-export async function sendTable(res: Response, format: 'json' | 'xlsx' | 'pdf', name: string, title: string, cols: Col[], rows: Record<string, unknown>[], extra: Record<string, unknown> = {}) {
-  if (format === 'json') return void res.json({ columns: cols, items: rows, ...extra });
+/** Render a table as an xlsx or pdf file (no response). Used in the request and by the export worker (FR-DLD-006). */
+export async function tableFile(format: 'xlsx' | 'pdf', name: string, title: string, cols: Col[], rows: Record<string, unknown>[]) {
   const file = `${name}-${new Date().toISOString().slice(0, 10)}`;
   if (format === 'xlsx') {
     const wb = new ExcelJS.Workbook();
@@ -18,9 +18,7 @@ export async function sendTable(res: Response, format: 'json' | 'xlsx' | 'pdf', 
     ws.getRow(1).font = { bold: true };
     ws.views = [{ state: 'frozen', ySplit: 1 }];
     for (const r of rows) ws.addRow(Object.fromEntries(cols.map((c) => [c.key, cellSafe(r[c.key])])));
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename="${file}.xlsx"`);
-    return void res.send(Buffer.from(await wb.xlsx.writeBuffer()));
+    return { buf: Buffer.from(await wb.xlsx.writeBuffer()), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', fileName: `${file}.xlsx` };
   }
   const landscape = cols.length > 6;
   const pdf = await pdfBuffer((doc) => {
@@ -36,7 +34,13 @@ export async function sendTable(res: Response, format: 'json' | 'xlsx' | 'pdf', 
       doc.moveDown(0.35);
     }
   }, { landscape, margin: landscape ? 36 : 56 });
-  res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `attachment; filename="${file}.pdf"`);
-  res.send(pdf);
+  return { buf: pdf, mime: 'application/pdf', fileName: `${file}.pdf` };
+}
+
+export async function sendTable(res: Response, format: 'json' | 'xlsx' | 'pdf', name: string, title: string, cols: Col[], rows: Record<string, unknown>[], extra: Record<string, unknown> = {}) {
+  if (format === 'json') return void res.json({ columns: cols, items: rows, ...extra });
+  const f = await tableFile(format, name, title, cols, rows);
+  res.setHeader('Content-Type', f.mime);
+  res.setHeader('Content-Disposition', `attachment; filename="${f.fileName}"`);
+  res.send(f.buf);
 }

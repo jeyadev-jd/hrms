@@ -8,6 +8,7 @@ import { date, money, time, titleCase, today } from '../lib/format';
 import { Button, Input, Select, Textarea, Field, Card, Badge, Status, PageHeader, Table, Tabs, Modal, ErrorText, Empty, Toolbar, Pager } from '../components/ui';
 import { toast } from '../components/toast';
 import { call } from '../lib/api-client';
+import { DevicePunchImport } from './NotBuiltBatch1';
 import { tt } from '../lib/i18n';
 
 /* Small form helper: busy + error state around one async submit. */
@@ -128,7 +129,7 @@ export function MyChangeRequests() {
   };
   return (
     <Card pad={false} title={tt("Change requests")} sub="Changes to legal name, PAN, Aadhaar or bank go to HR for approval."
-      action={<Select className="w-44" value="" onChange={(e) => { setField(e.target.value as PcField); setF({}); s.reset(); }}><option value="">{tt("Request a change…")}</option>{Object.entries(PC_FIELDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>}>
+      action={<Select aria-label={tt("Request a change…")} className="w-44" value="" onChange={(e) => { setField(e.target.value as PcField); setF({}); s.reset(); }}><option value="">{tt("Request a change…")}</option>{Object.entries(PC_FIELDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>}>
       <Table head={['Field', 'Requested', 'Status']} emptyText="No change requests." empty={q.data?.items.length === 0}>
         {q.data?.items.map((r) => <tr key={r.id}><td className="font-semibold">{PC_FIELDS[r.field] ?? r.field}</td><td>{date(r.createdAt)}</td><td><Status value={r.status} /></td></tr>)}
       </Table>
@@ -271,7 +272,7 @@ export function LeaveLedger({ employeeId }: { employeeId: string }) {
   return (
     <Card pad={false} className="mt-4" title={tt("Leave ledger")} action={
       <div className="flex gap-2">
-        <Select className="w-28" value={year} onChange={(e) => setYear(Number(e.target.value))}>{[0, 1, 2].map((i) => { const y = new Date().getFullYear() - i; return <option key={y} value={y}>{y}</option>; })}</Select>
+        <Select aria-label={tt("Year")} className="w-28" value={year} onChange={(e) => setYear(Number(e.target.value))}>{[0, 1, 2].map((i) => { const y = new Date().getFullYear() - i; return <option key={y} value={y}>{y}</option>; })}</Select>
         {can('leave_policies:update', 'all') && <Button size="sm" onClick={() => { setOpen(true); s.reset(); setF({ leaveTypeId: '', days: '', note: '' }); }}>{tt("Adjust balance")}</Button>}
       </div>}>
       <Table head={['Date', 'Type', 'Entry', 'Days', 'Note']} emptyText="No ledger entries this year." empty={q.data?.items.length === 0}>
@@ -394,7 +395,7 @@ export function TeamAttendance() {
   const counts = (q.data?.items ?? []).reduce<Record<string, number>>((m, d) => { m[d.status] = (m[d.status] ?? 0) + 1; return m; }, {});
   return (
     <>
-      <PageHeader title={tt("Team attendance")} actions={hr && <Button onClick={() => { setLock(true); s.reset(); }}>{tt("Lock period")}</Button>} />
+      <PageHeader title={tt("Team attendance")} actions={hr && <div className="flex gap-2"><DevicePunchImport /><Button onClick={() => { setLock(true); s.reset(); }}>{tt("Lock period")}</Button></div>} />
       <Toolbar>
         <Field label={tt("Date")} className="w-44"><Input type="date" max={today()} value={day} onChange={(e) => setDay(e.target.value)} /></Field>
         <Field label={tt("Status")} className="w-44"><Select value={status} onChange={(e) => setStatus(e.target.value)}><option value="">{tt("All")}</option>{DAY_STATUSES.map((x) => <option key={x} value={x}>{titleCase(x)}</option>)}</Select></Field>
@@ -443,12 +444,14 @@ export function TeamAttendance() {
 /* ======================= HR requests: profile changes, resignations, expiring documents ======================= */
 type EmpRef = { id: string; code: string; name: string };
 /** N-01, FR-DOC-004: HR queues. */
+import { ChecklistWorklist } from './Partials';
 export function HrRequests() {
   const can = useCan();
   const tabs = [
     ...(can('employee_sensitive:update', 'team') ? [['profile', tt("Profile changes")]] : []),
     ...(can('employees:update', 'dept') ? [['exits', tt("Resignations")]] : []),
     ...(can('documents:read', 'team') ? [['expiring', tt("Expiring documents")]] : []),
+    ...(can('employees:update', 'dept') ? [['checklists', tt("Checklists")]] : []),
   ] as [string, string][];
   const [tab, setTab] = useState(tabs[0]?.[0] ?? 'profile');
   const [status, setStatus] = useState('pending');
@@ -473,6 +476,7 @@ export function HrRequests() {
         <Table head={['Employee', 'Last working day', 'Reason', 'Requested', 'Status']} emptyText="No resignations." empty={sep.data?.items.length === 0}>
           {sep.data?.items.map((r) => <tr key={r.id}>{who(r.employee)}<td className="whitespace-nowrap">{date(r.lastWorkingDate)}</td><td className="max-w-xs truncate text-muted">{r.reason}</td><td>{date(r.createdAt)}</td><td><Status value={r.status} /></td></tr>)}
         </Table>{sep.data && <Pager page={sep.data.page} pageSize={sep.data.pageSize} total={sep.data.total} onPage={setPage} />}</Card></>}
+      {tab === 'checklists' && <ChecklistWorklist />}
       {tab === 'expiring' && <><Toolbar><Field label={tt("Expiring within")} className="w-40"><Select value={days} onChange={(e) => setDays(Number(e.target.value))}>{[7, 30, 60, 90].map((d) => <option key={d} value={d}>{d} days</option>)}</Select></Field></Toolbar><Card pad={false}>
         <Table head={['Employee', 'Document', 'File', 'Expires']} emptyText="Nothing expiring in this window." empty={exp.data?.items.length === 0}>
           {exp.data?.items.map((d) => <tr key={d.id}>{who(d.employee)}<td className="font-semibold">{titleCase(d.docType)}</td><td className="max-w-xs truncate text-muted">{d.fileName}</td><td>{soon(d.expiryDate) < 0 ? <Badge tone="red">{tt("Expired")} {date(d.expiryDate)}</Badge> : soon(d.expiryDate) < 15 ? <Badge tone="amber">{date(d.expiryDate)}</Badge> : date(d.expiryDate)}</td></tr>)}

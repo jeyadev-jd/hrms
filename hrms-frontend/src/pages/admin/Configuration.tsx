@@ -5,7 +5,7 @@ import { tt } from '../../lib/i18n';
 
 const TABS: [string, string, string][] = [
   ['entities', 'Entities', 'org:update'], ['leave-types', 'Leave types', 'leave_policies:read'], ['shifts', 'Shifts & holidays', 'shifts:read'], ['approval-flows', 'Approval flows', 'approval_flows:read'],
-  ['statutory', 'Statutory', 'payroll_config:read'], ['roles', 'Roles & users', 'roles:read'], ['templates', 'Email templates', 'settings:read'], ['letters', 'Letter templates', 'letters:read'], ['settings', 'Settings', 'settings:read'],
+  ['components', 'Salary components', 'payroll_config:read'], ['statutory', 'Statutory (India)', 'payroll_config:read'], ['roles', 'Roles & users', 'roles:read'], ['templates', 'Email templates', 'settings:read'], ['letters', 'Letter templates', 'letters:read'], ['settings', 'Settings', 'settings:read'],
 ];
 
 export default function Configuration() {

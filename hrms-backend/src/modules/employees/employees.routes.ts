@@ -41,6 +41,27 @@ async function viewOpts(ctx: Express.Request['auth'], employeeId: bigint) {
 
 // FR-DLD-001/003/004: paginated, whitelisted sort, trigram-backed search, scoped.
 const SORTS = { name: 'firstName', code: 'employeeCode', joiningDate: 'joiningDate' } as const;
+/**
+ * FR-EMP-009: organisation chart from the manager chain, limited to what the caller may see. Returns flat nodes;
+ * a node whose manager is outside the caller's scope becomes a root. Names and titles only, no personal data.
+ */
+employeesRouter.get('/employees/org-chart', permit('employees:read'), async (req, res) => {
+  const scope = await employeeScopeWhere(req.auth!, 'employees:read');
+  const rows = await prisma.employee.findMany({
+    where: { AND: [scope, { deletedAt: null }, { status: { in: ['active', 'on_notice'] } }] },
+    select: { id: true, publicId: true, employeeCode: true, firstName: true, lastName: true, managerId: true, designation: { select: { name: true } }, department: { select: { name: true } } },
+    orderBy: { employeeCode: 'asc' }, take: 5000,
+  });
+  const byId = new Map(rows.map((r) => [r.id, r.publicId]));
+  res.json({
+    items: rows.map((r) => ({
+      id: r.publicId, code: r.employeeCode, name: `${r.firstName} ${r.lastName ?? ''}`.trim(),
+      designation: r.designation?.name ?? null, department: r.department?.name ?? null,
+      managerId: r.managerId ? byId.get(r.managerId) ?? null : null,
+    })),
+  });
+});
+
 employeesRouter.get('/employees', permit('employees:read'), async (req, res) => {
   const q = parse(z.object({
     ...pageQuery, q: optStr(100), sort: z.enum(['name', 'code', 'joiningDate']).default('name'),

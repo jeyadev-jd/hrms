@@ -55,6 +55,15 @@ export async function login(email: string, password: string, m: RequestMeta): Pr
     throw unauthorized('Invalid email or password');
   }
   if (rehash) await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(password) } });
+  return afterPrimaryAuth(user, m);
+}
+
+/** After the first factor (password or SSO): ask for the TOTP code when the user's access needs it, else start a session. */
+export async function afterPrimaryAuth(
+  user: { id: bigint; publicId: string; mfaEnabled: boolean; mustChangePassword: boolean; roles: { role: { requiresMfa: boolean; permissions: { scope: import('@prisma/client').Scope; permission: { resource: string } }[] } }[] },
+  m: RequestMeta,
+  opts: { skipPasswordChange?: boolean } = {},
+): Promise<LoginResult> {
 
   // FR-AUTH-005 / CR-09: TOTP for roles flagged requiresMfa and for any role with sensitive access at dept/all scope.
   const grants = await prisma.userPermissionOverride.findMany({
@@ -66,7 +75,7 @@ export async function login(email: string, password: string, m: RequestMeta): Pr
     const ticket = signToken({ typ: 'mfa', sub: user.publicId }, policy.mfaTicketTtlSec);
     return { kind: 'mfa', ticket, setupRequired: !user.mfaEnabled };
   }
-  return startSession(user.id, user.publicId, user.mustChangePassword, m);
+  return startSession(user.id, user.publicId, opts.skipPasswordChange ? false : user.mustChangePassword, m);
 }
 
 async function userFromTicket(ticket: string) {

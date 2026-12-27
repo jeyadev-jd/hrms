@@ -38,6 +38,7 @@ export interface EmployeeInput {
   /** FR-JUR-002 */ legalEntityId?: string | null; nationality?: string | null; statutoryIds?: Record<string, string>;
 }
 
+import { createChecklist } from '../checklists/checklists';
 export async function createEmployee(ctx: AuthContext, m: RequestMeta, b: EmployeeInput) {
   return withTx(async (tx) => {
     const e = await tx.employee.create({
@@ -55,6 +56,7 @@ export async function createEmployee(ctx: AuthContext, m: RequestMeta, b: Employ
     });
     if (b.shiftId) await tx.employeeShift.create({ data: { employeeId: e.id, shiftId: (await ref(tx, 'shift', b.shiftId))!, effectiveFrom: toDate(b.joiningDate) } });
     await creditOnJoin(tx, e.id, b.joiningDate, ctx.userId);
+    await createChecklist(tx, e.id, 'onboarding', e.joiningDate); // FR-LTR-002
     await audit(tx, ctx, m, { action: 'create', module: 'employees', entityId: e.publicId, newValue: b });
     return e;
   });
@@ -108,6 +110,7 @@ export async function separate(ctx: AuthContext, m: RequestMeta, publicId: strin
     if (!e) throw notFound('Employee');
     await tx.employee.update({ where: { id: e.id }, data: { status, lastWorkingDate: toDate(lastWorkingDate), version: { increment: 1 } } });
     await tx.employmentHistory.create({ data: { employeeId: e.id, field: 'status', oldValue: e.status, newValue: status, effectiveFrom: toDate(lastWorkingDate), changedBy: ctx.userId } });
+    await createChecklist(tx, e.id, 'exit', toDate(lastWorkingDate)); // FR-LTR-002
     await audit(tx, ctx, m, { action: 'separate', module: 'employees', entityId: publicId, oldValue: { status: e.status }, newValue: { status, lastWorkingDate, reason } });
   });
 }

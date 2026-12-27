@@ -1,3 +1,9 @@
+import { moduleGate } from './middleware/modules';
+import { talentRouter } from './modules/talent/talent.routes';
+import { exportsRouter } from './modules/platform/exports';
+import { checklistsRouter } from './modules/checklists/checklists';
+import { statementRouter } from './modules/payroll/statement.routes';
+import { systemRouter } from './modules/platform/system.routes';
 import express from 'express';
 import { healthDetails, metricsText, requireMetricsToken } from './lib/monitor';
 import helmet from 'helmet';
@@ -34,6 +40,7 @@ import { reportsRouter } from './modules/reports/reports.routes';
 import { importsRouter } from './modules/imports/imports.routes';
 import { privacyRouter } from './modules/privacy/privacy.routes';
 
+import { rateStore } from './lib/rate-limit';
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
@@ -49,7 +56,7 @@ export function createApp() {
   app.use(express.json({ limit: '1mb' })); // FR-VAL-009
   app.use(contractMiddleware); // S-06: no-op unless CONTRACT_CAPTURE_DIR is set (tests only)
   app.use(cookieParser());
-  app.use('/api/', rateLimit({ windowMs: 60_000, limit: 600, standardHeaders: 'draft-7', legacyHeaders: false, handler: (q, r) => r.status(429).type('application/problem+json').json(problem(q, 429, 'RATE_LIMITED', 'Too many requests', undefined, 60)) }));
+  app.use('/api/', rateLimit({ ...rateStore('api'), windowMs: 60_000, limit: env.API_RATE_LIMIT, standardHeaders: 'draft-7', legacyHeaders: false, handler: (q, r) => r.status(429).type('application/problem+json').json(problem(q, 429, 'RATE_LIMITED', 'Too many requests', undefined, 60)) }));
 
   app.get('/health', (_req, res) => { res.json({ status: 'ok' }); });
   app.get('/ready', async (_req, res) => {
@@ -63,7 +70,8 @@ export function createApp() {
   api.use('/auth', authRouter);
   api.use(fileRouter); // signed, short-lived download links carry their own authorisation
   api.use(authenticate); // everything below needs a session
-  for (const r of [platformRouter, dashboardRouter, rbacRouter, orgRouter, entitiesRouter, employeesRouter, profileChangeRouter, attendanceRouter, leaveRouter, approvalsRouter, anomalyRouter, payrollRouter, payrollFilesRouter, reimbursementRouter, declarationRouter, documentsRouter, commsRouter, workforceRouter, reportsRouter, importsRouter, privacyRouter]) api.use(r);
+  api.use(moduleGate); // FR-MOD-001: switched-off modules answer 404
+  for (const r of [platformRouter, dashboardRouter, rbacRouter, orgRouter, entitiesRouter, employeesRouter, profileChangeRouter, attendanceRouter, leaveRouter, approvalsRouter, anomalyRouter, payrollRouter, payrollFilesRouter, reimbursementRouter, declarationRouter, documentsRouter, commsRouter, workforceRouter, reportsRouter, importsRouter, privacyRouter, talentRouter, exportsRouter, checklistsRouter, statementRouter, systemRouter]) api.use(r);
   app.use('/api/v1', api);
 
   app.use((_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'Route not found')));

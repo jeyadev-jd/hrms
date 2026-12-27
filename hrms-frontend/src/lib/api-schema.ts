@@ -119,6 +119,110 @@ export interface ApiPaths {
       response: void;
     };
   };
+  "/applications/{id}/interviews": {
+    post: {
+      query: Record<string, never>;
+      body: {
+        scheduledAt: string;
+        interviewerId: string;
+      };
+      response: {
+        id: string;
+        stage: string;
+        version: number;
+        createdAt: string;
+        opening: {
+          id: string;
+          title: string;
+        };
+        candidate: {
+          id: string;
+          name: string;
+          email: string;
+          phone: unknown;
+          source: string;
+        };
+        interviews: {
+          id: string;
+          scheduledAt: string;
+          interviewer: string;
+          result: unknown;
+          feedback: unknown;
+        }[];
+        offer: unknown;
+      };
+    };
+  };
+  "/applications/{id}/offer": {
+    post: {
+      query: Record<string, never>;
+      body: {
+        annualCtc: number;
+        currency?: string;
+        joiningDate: string;
+        version: number;
+      };
+      response: {
+        id: string;
+        stage: string;
+        version: number;
+        createdAt: string;
+        opening: {
+          id: string;
+          title: string;
+        };
+        candidate: {
+          id: string;
+          name: string;
+          email: string;
+          phone: unknown;
+          source: string;
+        };
+        interviews: {
+          id: string;
+          scheduledAt: string;
+          interviewer: string;
+          result: string;
+          feedback: string;
+        }[];
+        offer: {
+          id: string;
+          annualCtc: number;
+          currency: string;
+          joiningDate: string;
+          status: string;
+        };
+      };
+    };
+  };
+  "/applications/{id}/stage": {
+    post: {
+      query: Record<string, never>;
+      body: {
+        stage: "screening" | "interview" | "rejected" | "withdrawn";
+        version: number;
+      };
+      response: {
+        id: string;
+        stage: string;
+        version: number;
+        createdAt: string;
+        opening: {
+          id: string;
+          title: string;
+        };
+        candidate: {
+          id: string;
+          name: string;
+          email: string;
+          phone: unknown;
+          source: string;
+        };
+        interviews: unknown[];
+        offer: unknown;
+      };
+    };
+  };
   "/approval-flows": {
     get: {
       query: Record<string, never>;
@@ -184,6 +288,101 @@ export interface ApiPaths {
       };
     };
   };
+  "/assets": {
+    get: {
+      query: {
+        page?: number;
+        pageSize?: number;
+        status?: "in_stock" | "assigned" | "repair" | "retired";
+        q?: string;
+      };
+      body: never;
+      response: {
+        items: unknown[];
+        page: number;
+        pageSize: number;
+        total: number;
+      };
+    };
+    post: {
+      query: Record<string, never>;
+      body: {
+        code: string;
+        name: string;
+        category: string;
+        serialNo?: string;
+        notes?: string;
+      };
+      response: {
+        id: string;
+        code: string;
+        name: string;
+        category: string;
+        serialNo: string;
+        status: string;
+        notes: unknown;
+        version: number;
+        holder: unknown;
+      };
+    };
+  };
+  "/assets/{id}": {
+    patch: {
+      query: Record<string, never>;
+      body: {
+        name?: string;
+        category?: string;
+        serialNo?: string;
+        notes?: string;
+        status?: "in_stock" | "repair" | "retired";
+        version: number;
+      };
+      response: unknown;
+    };
+  };
+  "/assets/{id}/assign": {
+    post: {
+      query: Record<string, never>;
+      body: {
+        employeeId: string;
+      };
+      response: {
+        id: string;
+        code: string;
+        name: string;
+        category: string;
+        serialNo: string;
+        status: string;
+        notes: unknown;
+        version: number;
+        holder: {
+          employeeId: string;
+          name: string;
+          since: string;
+        };
+      };
+    };
+  };
+  "/assets/{id}/return": {
+    post: {
+      query: Record<string, never>;
+      body: {
+        condition: string;
+        toRepair?: boolean;
+      };
+      response: {
+        id: string;
+        code: string;
+        name: string;
+        category: string;
+        serialNo: string;
+        status: string;
+        notes: unknown;
+        version: number;
+        holder: unknown;
+      };
+    };
+  };
   "/attendance/daily": {
     get: {
       query: {
@@ -236,6 +435,29 @@ export interface ApiPaths {
       query: Record<string, never>;
       body: never;
       response: unknown;
+    };
+  };
+  "/attendance/punch-import": {
+    post: {
+      query: Record<string, never>;
+      body: {
+        deviceId: string;
+        punches: ({
+          employeeCode: string;
+          at: string;
+          type?: "in" | "out";
+        })[];
+      };
+      response: {
+        received: number;
+        stored: number;
+        duplicates: number;
+        rejected: {
+          index: number;
+          employeeCode: string;
+          reason: string;
+        }[];
+      };
     };
   };
   "/attendance/punches": {
@@ -300,20 +522,31 @@ export interface ApiPaths {
       };
       body: never;
       response: {
-        items: {
+        items: ({
           id: string;
           at: string;
           actorId: string;
-          role: unknown;
+          role: string | null;
           action: string;
           module: string;
-          entityId: string;
+          entityId: string | null;
           oldValue: unknown;
-          newValue: unknown;
+          newValue: {
+            path: string;
+            method: string;
+            reason: string;
+            endDate: string;
+            isHalfDay: boolean;
+            startDate: string;
+            totalDays: number;
+            employeeId: unknown;
+            leaveTypeId: string;
+            status: string;
+          } | null;
           ip: string;
           requestId: string;
           result: string;
-        }[];
+        })[];
         nextCursor: string;
       };
     };
@@ -471,8 +704,20 @@ export interface ApiPaths {
             name: string;
             available: number;
           }[];
-          notifications: unknown[];
+          notifications: {
+            id: string;
+            title: string;
+            link: string;
+            createdAt: string;
+          }[];
         };
+        celebrations: {
+          employeeId: string;
+          name: string;
+          department: string;
+          kind: string;
+          on: string;
+        }[];
         pendingApprovals: unknown[];
         team: {
           totalEmployees: number;
@@ -565,8 +810,21 @@ export interface ApiPaths {
   "/departments/{id}": {
     patch: {
       query: Record<string, never>;
-      body: never;
-      response: unknown;
+      body: {
+        code?: string;
+        name?: string;
+        parentId?: string | unknown;
+        headEmployeeId?: string | unknown;
+        isActive?: boolean;
+      };
+      response: {
+        id: string;
+        code: string;
+        name: string;
+        isActive: boolean;
+        parentId: unknown;
+        head: unknown;
+      };
     };
   };
   "/designations": {
@@ -592,8 +850,19 @@ export interface ApiPaths {
   "/designations/{id}": {
     patch: {
       query: Record<string, never>;
-      body: never;
-      response: unknown;
+      body: {
+        code?: string;
+        name?: string;
+        grade?: string;
+        isActive?: boolean;
+      };
+      response: {
+        id: string;
+        code: string;
+        name: string;
+        grade: string;
+        isActive: boolean;
+      };
     };
   };
   "/directory": {
@@ -710,8 +979,77 @@ export interface ApiPaths {
     };
     post: {
       query: Record<string, never>;
+      body: {
+        firstName: string;
+        lastName?: string;
+        workEmail?: string;
+        phone?: string;
+        dateOfBirth?: string;
+        gender?: string;
+        joiningDate: string;
+        probationEndDate?: string;
+        employmentType?: "full_time" | "part_time" | "contract" | "intern";
+        departmentId?: string | unknown;
+        designationId?: string | unknown;
+        locationId?: string | unknown;
+        managerId?: string | unknown;
+        statutoryIds?: Record<string, string>;
+        legalEntityId?: string | unknown;
+        nationality?: string | unknown;
+        shiftId?: string;
+        panNumber?: string;
+        aadhaarNumber?: string;
+        employeeCode?: string;
+        uan?: string;
+        esiNumber?: string;
+      };
+      response: {
+        id: string;
+        employeeCode: string;
+        firstName: string;
+        lastName: string;
+        name: string;
+        workEmail: unknown;
+        status: string;
+        employmentType: string;
+        joiningDate: string;
+        probationEndDate: unknown;
+        lastWorkingDate: unknown;
+        department: unknown;
+        designation: unknown;
+        location: unknown;
+        manager: {
+          id: string;
+          name: string;
+        };
+        user: unknown;
+        version: number;
+        phone: unknown;
+        dateOfBirth: unknown;
+        gender: unknown;
+        geoConsent: boolean;
+        birthdayOptIn: boolean;
+        uan: unknown;
+        esiNumber: unknown;
+        panNumber: unknown;
+        aadhaarNumber: unknown;
+      };
+    };
+  };
+  "/employees/org-chart": {
+    get: {
+      query: Record<string, never>;
       body: never;
-      response: unknown;
+      response: {
+        items: ({
+          id: string;
+          code: string;
+          name: string;
+          designation: string | null;
+          department: string | null;
+          managerId: string | null;
+        })[];
+      };
     };
   };
   "/employees/{id}": {
@@ -781,7 +1119,7 @@ export interface ApiPaths {
         status: string;
         employmentType: string;
         joiningDate: string;
-        probationEndDate: unknown;
+        probationEndDate: string;
         lastWorkingDate: unknown;
         department: {
           id: string;
@@ -805,14 +1143,14 @@ export interface ApiPaths {
           roles: string[];
         };
         version: number;
-        phone: unknown;
+        phone: string;
         dateOfBirth: unknown;
         gender: unknown;
         geoConsent: boolean;
         birthdayOptIn: boolean;
         uan: string;
         esiNumber: string;
-        panNumber: string;
+        panNumber: unknown;
         aadhaarNumber: unknown;
       };
     };
@@ -838,6 +1176,13 @@ export interface ApiPaths {
         postalCode: string;
         country: string;
       };
+    };
+  };
+  "/employees/{id}/assets": {
+    get: {
+      query: Record<string, never>;
+      body: never;
+      response: unknown;
     };
   };
   "/employees/{id}/bank-accounts": {
@@ -933,7 +1278,7 @@ export interface ApiPaths {
         fileName: string;
         mime: string;
         size: number;
-        expiryDate: string | null;
+        expiryDate: unknown;
         isSensitive: boolean;
         createdAt: string;
       };
@@ -1048,6 +1393,7 @@ export interface ApiPaths {
           basicPercentOfGross?: number;
           hraPercentOfBasic?: number;
         };
+        useFormulas?: true;
       };
       response: {
         id: string;
@@ -1076,7 +1422,11 @@ export interface ApiPaths {
   "/employees/{id}/separation": {
     post: {
       query: Record<string, never>;
-      body: never;
+      body: {
+        status: "on_notice" | "inactive" | "terminated";
+        lastWorkingDate: string;
+        reason: string;
+      };
       response: void;
     };
   };
@@ -1217,6 +1567,129 @@ export interface ApiPaths {
         errors: unknown[];
         createdAt: string;
         finishedAt: unknown;
+      };
+    };
+  };
+  "/interviews/{id}/feedback": {
+    post: {
+      query: Record<string, never>;
+      body: {
+        result: "pass" | "fail" | "hold";
+        feedback: string;
+      };
+      response: {
+        id: string;
+        result: string;
+        feedback: string;
+      };
+    };
+  };
+  "/job-openings": {
+    get: {
+      query: {
+        page?: number;
+        pageSize?: number;
+        status?: "open" | "on_hold" | "closed";
+      };
+      body: never;
+      response: {
+        items: {
+          id: string;
+          title: string;
+          openings: number;
+          description: unknown;
+          status: string;
+          createdAt: string;
+          department: unknown;
+          location: unknown;
+          applications: number;
+        }[];
+        page: number;
+        pageSize: number;
+        total: number;
+      };
+    };
+    post: {
+      query: Record<string, never>;
+      body: {
+        title: string;
+        openings?: number;
+        description?: string;
+        departmentId?: string;
+        locationId?: string;
+      };
+      response: {
+        id: string;
+        title: string;
+        openings: number;
+        description: unknown;
+        status: string;
+        createdAt: string;
+        department: unknown;
+        location: unknown;
+        applications: number;
+      };
+    };
+  };
+  "/job-openings/{id}": {
+    patch: {
+      query: Record<string, never>;
+      body: never;
+      response: unknown;
+    };
+  };
+  "/job-openings/{id}/applications": {
+    get: {
+      query: Record<string, never>;
+      body: never;
+      response: {
+        items: {
+          id: string;
+          stage: string;
+          version: number;
+          createdAt: string;
+          opening: {
+            id: string;
+            title: string;
+          };
+          candidate: {
+            id: string;
+            name: string;
+            email: string;
+            phone: unknown;
+            source: string;
+          };
+          interviews: Record<string, unknown>[];
+          offer: unknown;
+        }[];
+      };
+    };
+    post: {
+      query: Record<string, never>;
+      body: {
+        name: string;
+        email: string;
+        phone?: string;
+        source?: string;
+      };
+      response: {
+        id: string;
+        stage: string;
+        version: number;
+        createdAt: string;
+        opening: {
+          id: string;
+          title: string;
+        };
+        candidate: {
+          id: string;
+          name: string;
+          email: string;
+          phone: unknown;
+          source: string;
+        };
+        interviews: unknown[];
+        offer: unknown;
       };
     };
   };
@@ -1714,8 +2187,35 @@ export interface ApiPaths {
   "/locations/{id}": {
     patch: {
       query: Record<string, never>;
-      body: never;
-      response: unknown;
+      body: {
+        name?: string;
+        address?: string;
+        state?: string;
+        zone?: string;
+        legalEntityId?: string | unknown;
+        timeZone?: string;
+        geoFence?: unknown | {
+          lat: number;
+          lng: number;
+          radiusM: number;
+          block?: boolean;
+        };
+        isActive?: boolean;
+      };
+      response: {
+        id: string;
+        name: string;
+        address: unknown;
+        state: string;
+        zone: string;
+        legalEntity: {
+          id: string;
+          code: string;
+        };
+        timeZone: string;
+        geoFence: unknown;
+        isActive: boolean;
+      };
     };
   };
   "/locations/{id}/holidays": {
@@ -1767,76 +2267,38 @@ export interface ApiPaths {
         };
         roles: string[];
         permissions: {
-          "employees:read": string;
-          "employees:update": string;
-          "employee_sensitive:read": string;
-          "org:read": string;
-          "attendance:read": string;
-          "attendance:create": string;
-          "shifts:read": string;
-          "leave_requests:read": string;
-          "leave_requests:create": string;
-          "leave_policies:read": string;
-          "documents:read": string;
-          "documents:create": string;
-          "salary_structures:read": string;
-          "payslips:read": string;
-          "reimbursements:read": string;
-          "reimbursements:create": string;
-          "overtime:read": string;
-          "overtime:create": string;
-          "announcements:read": string;
-          "tax_declarations:read": string;
-          "tax_declarations:create": string;
-          "policies:read": string;
-          "holidays:read": string;
-          "weekly_offs:read": string;
-          "users:read": string;
           "users:create": string;
+          "users:read": string;
+          "users:update": string;
+          "users:delete": string;
+          "users:approve": string;
+          "users:export": string;
+          "roles:create": string;
+          "roles:read": string;
+          "roles:update": string;
+          "roles:delete": string;
+          "roles:approve": string;
+          "roles:export": string;
+          "settings:create": string;
           "settings:read": string;
           "settings:update": string;
-          "employees:create": string;
-          "employees:delete": string;
-          "employees:approve": string;
-          "employees:export": string;
-          "employee_sensitive:create": string;
-          "employee_sensitive:update": string;
-          "employee_sensitive:delete": string;
-          "employee_sensitive:approve": string;
-          "employee_sensitive:export": string;
+          "settings:delete": string;
+          "settings:approve": string;
+          "settings:export": string;
+          "employees:read": string;
+          "employee_sensitive:read": string;
           "org:create": string;
+          "org:read": string;
           "org:update": string;
           "org:delete": string;
           "org:approve": string;
           "org:export": string;
-          "attendance:update": string;
-          "attendance:delete": string;
-          "attendance:approve": string;
-          "attendance:export": string;
-          "shifts:create": string;
-          "shifts:update": string;
-          "shifts:delete": string;
-          "shifts:approve": string;
-          "shifts:export": string;
-          "leave_requests:update": string;
-          "leave_requests:delete": string;
-          "leave_requests:approve": string;
-          "leave_requests:export": string;
-          "leave_policies:create": string;
-          "leave_policies:update": string;
-          "leave_policies:delete": string;
-          "leave_policies:approve": string;
-          "leave_policies:export": string;
-          "anomalies:create": string;
+          "attendance:read": string;
+          "shifts:read": string;
+          "leave_requests:read": string;
+          "leave_policies:read": string;
           "anomalies:read": string;
-          "anomalies:update": string;
-          "anomalies:delete": string;
-          "anomalies:approve": string;
-          "anomalies:export": string;
-          "documents:update": string;
-          "documents:delete": string;
-          "documents:approve": string;
-          "documents:export": string;
+          "documents:read": string;
           "reports:create": string;
           "reports:read": string;
           "reports:update": string;
@@ -1850,8 +2312,80 @@ export interface ApiPaths {
           "approval_flows:delete": string;
           "approval_flows:approve": string;
           "approval_flows:export": string;
+          "privacy:read": string;
+          "imports:read": string;
+          "policies:read": string;
+          "holidays:read": string;
+          "weekly_offs:read": string;
+          "assets:create": string;
+          "assets:read": string;
+          "assets:update": string;
+          "assets:delete": string;
+          "assets:approve": string;
+          "assets:export": string;
+          "training:create": string;
+          "training:read": string;
+          "training:update": string;
+          "training:delete": string;
+          "training:approve": string;
+          "training:export": string;
+          "performance:create": string;
+          "performance:read": string;
+          "performance:update": string;
+          "performance:delete": string;
+          "performance:approve": string;
+          "performance:export": string;
+          "recruitment:create": string;
+          "recruitment:read": string;
+          "recruitment:update": string;
+          "recruitment:delete": string;
+          "recruitment:approve": string;
+          "recruitment:export": string;
+          "employees:create": string;
+          "employees:update": string;
+          "employees:delete": string;
+          "employees:approve": string;
+          "employees:export": string;
+          "employee_sensitive:create": string;
+          "employee_sensitive:update": string;
+          "employee_sensitive:delete": string;
+          "employee_sensitive:approve": string;
+          "employee_sensitive:export": string;
+          "attendance:create": string;
+          "attendance:update": string;
+          "attendance:delete": string;
+          "attendance:approve": string;
+          "attendance:export": string;
+          "shifts:create": string;
+          "shifts:update": string;
+          "shifts:delete": string;
+          "shifts:approve": string;
+          "shifts:export": string;
+          "leave_requests:create": string;
+          "leave_requests:update": string;
+          "leave_requests:delete": string;
+          "leave_requests:approve": string;
+          "leave_requests:export": string;
+          "leave_policies:create": string;
+          "leave_policies:update": string;
+          "leave_policies:delete": string;
+          "leave_policies:approve": string;
+          "leave_policies:export": string;
+          "anomalies:create": string;
+          "anomalies:update": string;
+          "anomalies:delete": string;
+          "anomalies:approve": string;
+          "anomalies:export": string;
+          "documents:create": string;
+          "documents:update": string;
+          "documents:delete": string;
+          "documents:approve": string;
+          "documents:export": string;
           "payroll_config:read": string;
+          "salary_structures:read": string;
           "payroll_runs:read": string;
+          "payslips:read": string;
+          "reimbursements:read": string;
           "reimbursements:approve": string;
           "reimbursements:export": string;
           "letters:create": string;
@@ -1861,16 +2395,18 @@ export interface ApiPaths {
           "letters:approve": string;
           "letters:export": string;
           "announcements:create": string;
+          "announcements:read": string;
           "announcements:update": string;
           "announcements:delete": string;
           "announcements:approve": string;
           "announcements:export": string;
           "imports:create": string;
-          "imports:read": string;
           "imports:update": string;
           "imports:delete": string;
           "imports:approve": string;
           "imports:export": string;
+          "overtime:create": string;
+          "overtime:read": string;
           "overtime:update": string;
           "overtime:delete": string;
           "overtime:approve": string;
@@ -1882,11 +2418,11 @@ export interface ApiPaths {
           "probation:approve": string;
           "probation:export": string;
           "privacy:create": string;
-          "privacy:read": string;
           "privacy:update": string;
           "privacy:delete": string;
           "privacy:approve": string;
           "privacy:export": string;
+          "tax_declarations:read": string;
           "policies:create": string;
           "policies:update": string;
           "policies:delete": string;
@@ -1902,20 +2438,8 @@ export interface ApiPaths {
           "weekly_offs:delete": string;
           "weekly_offs:approve": string;
           "weekly_offs:export": string;
-          "users:update": string;
-          "users:delete": string;
-          "users:approve": string;
-          "users:export": string;
-          "roles:create": string;
-          "roles:read": string;
-          "roles:update": string;
-          "roles:delete": string;
-          "roles:approve": string;
-          "roles:export": string;
-          "settings:create": string;
-          "settings:delete": string;
-          "settings:approve": string;
-          "settings:export": string;
+          "reimbursements:create": string;
+          "tax_declarations:create": string;
           "payroll_config:create": string;
           "payroll_config:update": string;
           "payroll_config:delete": string;
@@ -1942,6 +2466,27 @@ export interface ApiPaths {
           "reimbursements:delete": string;
           "tax_declarations:approve": string;
         };
+      };
+    };
+  };
+  "/me/assets": {
+    get: {
+      query: Record<string, never>;
+      body: never;
+      response: {
+        items: {
+          id: string;
+          asset: {
+            id: string;
+            code: string;
+            name: string;
+            category: string;
+            serialNo: string;
+          };
+          assignedAt: string;
+          returnedAt: unknown;
+          condition: unknown;
+        }[];
       };
     };
   };
@@ -2012,13 +2557,7 @@ export interface ApiPaths {
           fileName: string;
           uploadedAt: string;
         }[];
-        leaveRequests: {
-          type: string;
-          from: string;
-          to: string;
-          days: number;
-          status: string;
-        }[];
+        leaveRequests: unknown[];
         attendanceLast2Years: {
           date: string;
           status: string;
@@ -2101,6 +2640,22 @@ export interface ApiPaths {
       response: void;
     };
   };
+  "/me/interviews": {
+    get: {
+      query: Record<string, never>;
+      body: never;
+      response: {
+        items: {
+          id: string;
+          scheduledAt: string;
+          candidate: string;
+          opening: string;
+          result: unknown;
+          feedback: unknown;
+        }[];
+      };
+    };
+  };
   "/me/jurisdiction": {
     get: {
       query: Record<string, never>;
@@ -2122,6 +2677,26 @@ export interface ApiPaths {
           rates: number[];
         };
       };
+    };
+  };
+  "/me/notification-preferences": {
+    get: {
+      query: Record<string, never>;
+      body: never;
+      response: {
+        items: {
+          type: string;
+          label: string;
+          email: boolean;
+        }[];
+      };
+    };
+    put: {
+      query: Record<string, never>;
+      body: {
+        email: Record<string, boolean>;
+      };
+      response: void;
     };
   };
   "/me/profile-change-requests": {
@@ -2157,6 +2732,22 @@ export interface ApiPaths {
         id: string;
         field: string;
         status: string;
+      };
+    };
+  };
+  "/me/requests": {
+    get: {
+      query: {
+        page?: number;
+        pageSize?: number;
+      };
+      body: never;
+      response: {
+        items: unknown[];
+        page: number;
+        pageSize: number;
+        total: number;
+        other: unknown[];
       };
     };
   };
@@ -2313,6 +2904,46 @@ export interface ApiPaths {
       };
     };
   };
+  "/me/training": {
+    get: {
+      query: Record<string, never>;
+      body: never;
+      response: {
+        items: {
+          id: string;
+          program: {
+            title: string;
+            provider: unknown;
+            startsOn: string;
+            endsOn: string;
+            mandatory: boolean;
+          };
+          status: string;
+          completedOn: string;
+          certificateExpires: string;
+          certificate: string;
+        }[];
+      };
+    };
+  };
+  "/modules": {
+    get: {
+      query: Record<string, never>;
+      body: never;
+      response: {
+        claims: boolean;
+        overtime: boolean;
+        documents: boolean;
+        announcements: boolean;
+        imports: boolean;
+        reports: boolean;
+        assets: boolean;
+        training: boolean;
+        performance: boolean;
+        recruitment: boolean;
+      };
+    };
+  };
   "/notification-templates": {
     get: {
       query: Record<string, never>;
@@ -2358,7 +2989,14 @@ export interface ApiPaths {
       body: never;
       response: {
         unread: number;
-        items: unknown[];
+        items: ({
+          id: string;
+          type: string;
+          title: string;
+          link: string | null;
+          readAt: string | null;
+          createdAt: string;
+        })[];
         nextCursor: unknown;
       };
     };
@@ -2375,6 +3013,45 @@ export interface ApiPaths {
       query: Record<string, never>;
       body: never;
       response: void;
+    };
+  };
+  "/offers/{id}/status": {
+    post: {
+      query: Record<string, never>;
+      body: {
+        status: "accepted" | "declined" | "withdrawn";
+      };
+      response: {
+        id: string;
+        stage: string;
+        version: number;
+        createdAt: string;
+        opening: {
+          id: string;
+          title: string;
+        };
+        candidate: {
+          id: string;
+          name: string;
+          email: string;
+          phone: unknown;
+          source: string;
+        };
+        interviews: {
+          id: string;
+          scheduledAt: string;
+          interviewer: string;
+          result: string;
+          feedback: string;
+        }[];
+        offer: {
+          id: string;
+          annualCtc: number;
+          currency: string;
+          joiningDate: string;
+          status: string;
+        };
+      };
     };
   };
   "/overtime-requests": {
@@ -2611,18 +3288,18 @@ export interface ApiPaths {
         deductions: number;
         net: number;
         employerCost: number;
-        pension: number;
+        epf: number;
+        eps: number;
+        esi: number;
+        pt: number;
+        tds: number;
         currency: string;
         pack: string;
         skipped: {
           employee: string;
           reason: string;
         }[];
-        epf: number;
-        eps: number;
-        esi: number;
-        pt: number;
-        tds: number;
+        pension: number;
       };
     };
   };
@@ -2811,13 +3488,13 @@ export interface ApiPaths {
       };
       body: never;
       response: {
-        items: {
+        items: ({
           id: string;
           period: string;
           runStatus: string;
           employeeId: string;
           employee: {
-            pan: unknown;
+            pan: string | null;
             uan: string;
             bank: unknown;
             code: string;
@@ -2841,7 +3518,7 @@ export interface ApiPaths {
           net: number;
           employerCost: number;
           currency: string;
-        }[];
+        })[];
         page: number;
         pageSize: number;
         total: number;
@@ -2858,7 +3535,7 @@ export interface ApiPaths {
         runStatus: string;
         employeeId: string;
         employee: {
-          pan: unknown;
+          pan: string | null;
           uan: string;
           bank: unknown;
           code: string;
@@ -2896,6 +3573,260 @@ export interface ApiPaths {
       query: Record<string, never>;
       body: never;
       response: unknown;
+    };
+  };
+  "/performance-cycles": {
+    get: {
+      query: Record<string, never>;
+      body: never;
+      response: {
+        items: unknown[];
+      };
+    };
+    post: {
+      query: Record<string, never>;
+      body: {
+        name: string;
+        startsOn: string;
+        endsOn: string;
+      };
+      response: {
+        id: string;
+        name: string;
+        startsOn: string;
+        endsOn: string;
+        status: string;
+      };
+    };
+  };
+  "/performance-cycles/{id}/{action}": {
+    post: {
+      query: Record<string, never>;
+      body: never;
+      response: {
+        id: string;
+        name: string;
+        startsOn: string;
+        endsOn: string;
+        status: string;
+        created: number;
+      };
+    };
+  };
+  "/performance-reviews": {
+    get: {
+      query: {
+        page?: number;
+        pageSize?: number;
+        cycleId?: string;
+        status?: "self" | "manager" | "hr" | "closed";
+      };
+      body: never;
+      response: {
+        items: {
+          id: string;
+          cycle: {
+            id: string;
+            name: string;
+            startsOn: string;
+            endsOn: string;
+            status: string;
+          };
+          status: string;
+          version: number;
+          employee: {
+            id: string;
+            code: string;
+            name: string;
+          };
+          selfComment: unknown;
+          selfRating: unknown;
+          managerComment: unknown;
+          managerRating: unknown;
+          finalRating: unknown;
+          outcome: unknown;
+          goals: unknown[];
+        }[];
+        page: number;
+        pageSize: number;
+        total: number;
+      };
+    };
+  };
+  "/performance-reviews/{id}": {
+    get: {
+      query: Record<string, never>;
+      body: never;
+      response: unknown;
+    };
+  };
+  "/performance-reviews/{id}/finalise": {
+    post: {
+      query: Record<string, never>;
+      body: {
+        finalRating: number;
+        outcome: "none" | "increment" | "promotion" | "improvement_plan";
+        version: number;
+      };
+      response: {
+        id: string;
+        cycle: {
+          id: string;
+          name: string;
+          startsOn: string;
+          endsOn: string;
+          status: string;
+        };
+        status: string;
+        version: number;
+        employee: {
+          id: string;
+          code: string;
+          name: string;
+        };
+        selfComment: string;
+        selfRating: number;
+        managerComment: string;
+        managerRating: number;
+        finalRating: number;
+        outcome: string;
+        goals: ({
+          id: string;
+          title: string;
+          kpi: string | null;
+          weight: number;
+          selfScore: number;
+          managerScore: number;
+        })[];
+      };
+    };
+  };
+  "/performance-reviews/{id}/goals": {
+    put: {
+      query: Record<string, never>;
+      body: {
+        goals: {
+          title: string;
+          kpi?: string;
+          weight: number;
+        }[];
+        version: number;
+      };
+      response: {
+        id: string;
+        cycle: {
+          id: string;
+          name: string;
+          startsOn: string;
+          endsOn: string;
+          status: string;
+        };
+        status: string;
+        version: number;
+        employee: {
+          id: string;
+          code: string;
+          name: string;
+        };
+        selfComment: unknown;
+        selfRating: unknown;
+        managerComment: unknown;
+        managerRating: unknown;
+        finalRating: unknown;
+        outcome: unknown;
+        goals: ({
+          id: string;
+          title: string;
+          kpi: string | null;
+          weight: number;
+          selfScore: unknown;
+          managerScore: unknown;
+        })[];
+      };
+    };
+  };
+  "/performance-reviews/{id}/manager": {
+    post: {
+      query: Record<string, never>;
+      body: {
+        comment: string;
+        rating: number;
+        scores?: Record<string, number>;
+        version: number;
+      };
+      response: {
+        id: string;
+        cycle: {
+          id: string;
+          name: string;
+          startsOn: string;
+          endsOn: string;
+          status: string;
+        };
+        status: string;
+        version: number;
+        employee: {
+          id: string;
+          code: string;
+          name: string;
+        };
+        selfComment: string;
+        selfRating: number;
+        managerComment: string;
+        managerRating: number;
+        finalRating: unknown;
+        outcome: unknown;
+        goals: ({
+          id: string;
+          title: string;
+          kpi: string | null;
+          weight: number;
+          selfScore: number;
+          managerScore: number;
+        })[];
+      };
+    };
+  };
+  "/performance-reviews/{id}/self": {
+    post: {
+      query: Record<string, never>;
+      body: {
+        comment: string;
+        rating: number;
+        scores?: Record<string, number>;
+        version: number;
+      };
+      response: {
+        id: string;
+        cycle: {
+          id: string;
+          name: string;
+          startsOn: string;
+          endsOn: string;
+          status: string;
+        };
+        status: string;
+        version: number;
+        employee: {
+          id: string;
+          code: string;
+          name: string;
+        };
+        selfComment: string;
+        selfRating: number;
+        managerComment: unknown;
+        managerRating: unknown;
+        finalRating: unknown;
+        outcome: unknown;
+        goals: ({
+          id: string;
+          title: string;
+          kpi: string | null;
+          weight: number;
+          selfScore: number;
+          managerScore: unknown;
+        })[];
+      };
     };
   };
   "/permissions": {
@@ -2963,6 +3894,109 @@ export interface ApiPaths {
       };
     };
   };
+  "/privacy/breaches": {
+    get: {
+      query: {
+        page?: number;
+        pageSize?: number;
+        status?: "open" | "notified" | "closed";
+      };
+      body: never;
+      response: {
+        items: {
+          id: string;
+          title: string;
+          description: string;
+          severity: string;
+          affectedCount: number;
+          entity: {
+            code: string;
+            name: string;
+            pack: string;
+          };
+          detectedAt: string;
+          regulatorDueAt: string;
+          regulatorNotifiedAt: string;
+          subjectsNotifiedAt: string;
+          status: string;
+          closingNote: string;
+          createdAt: string;
+          overdue: boolean;
+        }[];
+        page: number;
+        pageSize: number;
+        total: number;
+      };
+    };
+    post: {
+      query: Record<string, never>;
+      body: {
+        title: string;
+        description: string;
+        severity: "low" | "medium" | "high";
+        affectedCount?: number;
+        detectedAt: string;
+        legalEntityId?: string;
+      };
+      response: {
+        id: string;
+        title: string;
+        description: string;
+        severity: string;
+        affectedCount: number;
+        entity: {
+          code: string;
+          name: string;
+          pack: string;
+        };
+        detectedAt: string;
+        regulatorDueAt: string;
+        regulatorNotifiedAt: unknown;
+        subjectsNotifiedAt: unknown;
+        status: string;
+        closingNote: unknown;
+        createdAt: string;
+        overdue: boolean;
+        deadline: {
+          hours: number;
+          statutory: boolean;
+          pack: string;
+        };
+      };
+    };
+  };
+  "/privacy/breaches/{id}": {
+    patch: {
+      query: Record<string, never>;
+      body: {
+        regulatorNotified?: true;
+        subjectsNotified?: true;
+        close?: {
+          note: string;
+        };
+      };
+      response: {
+        id: string;
+        title: string;
+        description: string;
+        severity: string;
+        affectedCount: number;
+        entity: {
+          code: string;
+          name: string;
+          pack: string;
+        };
+        detectedAt: string;
+        regulatorDueAt: string;
+        regulatorNotifiedAt: string;
+        subjectsNotifiedAt: string;
+        status: string;
+        closingNote: string | null;
+        createdAt: string;
+        overdue: boolean;
+      };
+    };
+  };
   "/privacy/retention": {
     get: {
       query: Record<string, never>;
@@ -3025,7 +4059,39 @@ export interface ApiPaths {
       };
       body: never;
       response: {
-        items: unknown[];
+        items: ({
+          id: string;
+          employee: {
+            id: string;
+            code: string;
+            name: string;
+          };
+          category: string;
+          billNumber: string;
+          billDate: string;
+          vendorName: string;
+          vendorGstin: string;
+          placeOfSupply: string;
+          hsnSac: unknown;
+          taxableValue: number;
+          gstRate: number;
+          taxType: string;
+          supplyKind: string;
+          buyerGstin: string | null;
+          itcReason: string;
+          cgst: number;
+          sgst: number;
+          igst: number;
+          total: number;
+          taxKind: string;
+          vendorTaxId: unknown;
+          taxLines: unknown[];
+          currency: string;
+          itcEligible: boolean;
+          description: unknown;
+          status: string;
+          createdAt: string;
+        })[];
         page: number;
         pageSize: number;
         total: number;
@@ -3067,21 +4133,21 @@ export interface ApiPaths {
         billNumber: string;
         billDate: string;
         vendorName: string;
-        vendorGstin: unknown;
-        placeOfSupply: unknown;
+        vendorGstin: string;
+        placeOfSupply: string;
         hsnSac: unknown;
         taxableValue: number;
         gstRate: number;
         taxType: string;
         supplyKind: string;
-        buyerGstin: unknown;
+        buyerGstin: string | null;
         itcReason: string;
         cgst: number;
         sgst: number;
         igst: number;
         total: number;
         taxKind: string;
-        vendorTaxId: string;
+        vendorTaxId: unknown;
         taxLines: {
           code: string;
           rate: number;
@@ -3167,7 +4233,26 @@ export interface ApiPaths {
         departmentId?: string;
       };
       body: never;
-      response: unknown;
+      response: {
+        columns: {
+          key: string;
+          label: string;
+          width: number;
+          num: boolean;
+        }[];
+        items: {
+          code: string;
+          name: string;
+          department: string;
+          present: number;
+          halfDay: number;
+          absent: number;
+          onLeave: number;
+          late: number;
+          workedHours: number;
+          overtimeHours: number;
+        }[];
+      };
     };
   };
   "/reports/headcount": {
@@ -3289,7 +4374,7 @@ export interface ApiPaths {
     put: {
       query: Record<string, never>;
       body: ({
-        resource: "users" | "roles" | "settings" | "employees" | "employee_sensitive" | "org" | "attendance" | "shifts" | "leave_requests" | "leave_policies" | "anomalies" | "documents" | "reports" | "audit" | "approval_flows" | "payroll_config" | "salary_structures" | "payroll_runs" | "payslips" | "reimbursements" | "letters" | "announcements" | "imports" | "overtime" | "probation" | "privacy" | "tax_declarations" | "policies" | "holidays" | "weekly_offs";
+        resource: "users" | "roles" | "settings" | "employees" | "employee_sensitive" | "org" | "attendance" | "shifts" | "leave_requests" | "leave_policies" | "anomalies" | "documents" | "reports" | "audit" | "approval_flows" | "payroll_config" | "salary_structures" | "payroll_runs" | "payslips" | "reimbursements" | "letters" | "announcements" | "imports" | "overtime" | "probation" | "privacy" | "tax_declarations" | "policies" | "holidays" | "weekly_offs" | "assets" | "training" | "performance" | "recruitment";
         action: "create" | "read" | "update" | "delete" | "approve" | "export" | "finalise" | "mark_paid";
         scope: "own" | "team" | "dept" | "all";
       })[];
@@ -3307,6 +4392,7 @@ export interface ApiPaths {
           name: string;
           kind: string;
           calc: string;
+          formula: unknown;
           percent: unknown;
           isTaxable: boolean;
           isPfWage: boolean;
@@ -3320,6 +4406,48 @@ export interface ApiPaths {
       query: Record<string, never>;
       body: never;
       response: unknown;
+    };
+  };
+  "/salary-components/preview": {
+    post: {
+      query: Record<string, never>;
+      body: {
+        ctcAnnual: number;
+      };
+      response: {
+        lines: {
+          code: string;
+          monthly: number;
+        }[];
+        monthlyTotal: number;
+      };
+    };
+  };
+  "/salary-components/{id}": {
+    patch: {
+      query: Record<string, never>;
+      body: {
+        name?: string;
+        calc?: "fixed" | "percent_of_basic" | "balance" | "formula";
+        percent?: number | unknown;
+        formula?: string | unknown;
+        sortOrder?: number;
+        isActive?: boolean;
+      };
+      response: {
+        id: string;
+        code: string;
+        name: string;
+        kind: string;
+        calc: string;
+        formula: string | null;
+        percent: unknown;
+        isTaxable: boolean;
+        isPfWage: boolean;
+        isEsiWage: boolean;
+        sortOrder: number;
+        isActive: boolean;
+      };
     };
   };
   "/salary-structures/{id}/preview": {
@@ -3403,7 +4531,11 @@ export interface ApiPaths {
       query: Record<string, never>;
       body: {
         value: {
-          allowBackdatedDays?: number;
+          payableDaysBasis?: "calendar" | "fixed_30" | "fixed_26";
+          missingAttendanceIsLop?: boolean;
+          encashmentDivisor?: number;
+          makerChecker?: "different_user" | "self_with_reason";
+          attendanceCutoffDay?: number;
         };
         validFrom?: string;
       };
@@ -3457,6 +4589,51 @@ export interface ApiPaths {
       query: Record<string, never>;
       body: never;
       response: unknown;
+    };
+  };
+  "/system/health": {
+    get: {
+      query: Record<string, never>;
+      body: never;
+      response: {
+        status: string;
+        checkedAt: string;
+        checks: {
+          name: string;
+          ok: boolean;
+          detail: string;
+          value: number;
+        }[];
+        backup: {
+          lastBackup: {
+            at: string;
+            file: string;
+            bytes: number;
+            encrypted: boolean;
+            offsite: boolean;
+            keepDays: number;
+          };
+          ageHours: number;
+          ok: boolean;
+          lastRestoreDrill: {
+            at: string;
+            dump: string;
+            passed: boolean;
+            seconds: number;
+          };
+        };
+        jobs: {
+          queued: number;
+        };
+        recentFailedJobs: unknown[];
+        config: {
+          storage: string;
+          virusScan: boolean;
+          emailConfigured: boolean;
+          sso: boolean;
+          nodeEnv: string;
+        };
+      };
     };
   };
   "/tax-declarations": {
@@ -3547,6 +4724,115 @@ export interface ApiPaths {
       };
     };
   };
+  "/tax-statement/{year}": {
+    get: {
+      query: {
+        employeeId?: string;
+        format?: "json" | "pdf" | "xlsx";
+      };
+      body: never;
+      response: {
+        year: string;
+        employee: {
+          code: string;
+          name: string;
+        };
+        currency: string;
+        hasIncomeTax: boolean;
+        rows: unknown[];
+        total: {
+          month: string;
+          gross: number;
+          deductions: number;
+          net: number;
+          taxable: number;
+          taxDeducted: number;
+          otherTax: number;
+        };
+      };
+    };
+  };
+  "/training-enrollments/{id}/{action}": {
+    post: {
+      query: Record<string, never>;
+      body: {
+        completedOn?: string;
+      };
+      response: {
+        id: string;
+        status: string;
+        completedOn: string;
+        certificateExpires: string;
+      };
+    };
+  };
+  "/training-programs": {
+    get: {
+      query: {
+        page?: number;
+        pageSize?: number;
+      };
+      body: never;
+      response: {
+        items: unknown[];
+        page: number;
+        pageSize: number;
+        total: number;
+      };
+    };
+    post: {
+      query: Record<string, never>;
+      body: {
+        title: string;
+        provider?: string;
+        startsOn: string;
+        endsOn: string;
+        mandatory?: boolean;
+        certificateValidMonths?: number;
+      };
+      response: {
+        id: string;
+        title: string;
+        provider: unknown;
+        startsOn: string;
+        endsOn: string;
+        mandatory: boolean;
+        certificateValidMonths: number;
+        enrolled: number;
+      };
+    };
+  };
+  "/training-programs/{id}/enroll": {
+    post: {
+      query: Record<string, never>;
+      body: {
+        employeeIds: string[];
+      };
+      response: {
+        added: number;
+        already: number;
+      };
+    };
+  };
+  "/training-programs/{id}/enrollments": {
+    get: {
+      query: Record<string, never>;
+      body: never;
+      response: {
+        items: ({
+          id: string;
+          employee: {
+            id: string;
+            code: string;
+            name: string;
+          };
+          status: string;
+          completedOn: string | null;
+          certificateExpires: string | null;
+        })[];
+      };
+    };
+  };
   "/users": {
     get: {
       query: {
@@ -3595,7 +4881,7 @@ export interface ApiPaths {
       query: Record<string, never>;
       body: {
         overrides: ({
-          resource: "users" | "roles" | "settings" | "employees" | "employee_sensitive" | "org" | "attendance" | "shifts" | "leave_requests" | "leave_policies" | "anomalies" | "documents" | "reports" | "audit" | "approval_flows" | "payroll_config" | "salary_structures" | "payroll_runs" | "payslips" | "reimbursements" | "letters" | "announcements" | "imports" | "overtime" | "probation" | "privacy" | "tax_declarations" | "policies" | "holidays" | "weekly_offs";
+          resource: "users" | "roles" | "settings" | "employees" | "employee_sensitive" | "org" | "attendance" | "shifts" | "leave_requests" | "leave_policies" | "anomalies" | "documents" | "reports" | "audit" | "approval_flows" | "payroll_config" | "salary_structures" | "payroll_runs" | "payslips" | "reimbursements" | "letters" | "announcements" | "imports" | "overtime" | "probation" | "privacy" | "tax_declarations" | "policies" | "holidays" | "weekly_offs" | "assets" | "training" | "performance" | "recruitment";
           action: "create" | "read" | "update" | "delete" | "approve" | "export" | "finalise" | "mark_paid";
           effect: "grant" | "deny";
           scope: "own" | "team" | "dept" | "all";
@@ -3677,4 +4963,4 @@ export type ApiMethod<P extends ApiPath> = keyof ApiPaths[P] & ('get' | 'post' |
 export type ApiResponse<P extends ApiPath, M extends ApiMethod<P> = ApiMethod<P> & 'get'> = ApiPaths[P][M] extends { response: infer R } ? R : never;
 export type ApiBody<P extends ApiPath, M extends ApiMethod<P>> = ApiPaths[P][M] extends { body: infer B } ? B : never;
 export type ApiQuery<P extends ApiPath, M extends ApiMethod<P>> = ApiPaths[P][M] extends { query: infer Q } ? Q : never;
-export const API_OPERATION_COUNT = 192;
+export const API_OPERATION_COUNT = 238;

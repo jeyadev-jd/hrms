@@ -59,11 +59,14 @@ export async function api<T = unknown>(path: string, opts: Opts = {}, retry = tr
 /** Download a file endpoint (PDF/CSV) with auth and save it. */
 export async function download(path: string, fallbackName: string) {
   const res = await api<Response>(path, { raw: true });
+  // FR-DLD-006: a large export is made in the background; the API answers 202 and a notice follows.
+  if (res.status === 202) return { queued: true as const, ...(await res.json() as { exportId: string; rows: number }) };
   const name = res.headers.get('content-disposition')?.match(/filename="([^"]+)"/)?.[1] ?? fallbackName;
   const url = URL.createObjectURL(await res.blob());
   const a = Object.assign(document.createElement('a'), { href: url, download: name });
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
+  return { queued: false as const };
 }
 
 export const qs = (o: Record<string, unknown>) => {

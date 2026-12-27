@@ -208,3 +208,82 @@ model SeparationRequest {
   @@index([employeeId, status])
   @@map("separation_requests")
 }
+
+/// FR-PRV-007 / CR-12: personal-data breach register; notification deadline from the privacy pack.
+model BreachIncident {
+  id                  BigInt    @id @default(autoincrement())
+  publicId            String    @unique @default(uuid()) @map("public_id") @db.Uuid
+  legalEntityId       BigInt?   @map("legal_entity_id")
+  title               String    @db.VarChar(200)
+  description         String
+  severity            String    @db.VarChar(10)
+  affectedCount       Int       @default(0) @map("affected_count")
+  detectedAt          DateTime  @map("detected_at") @db.Timestamptz
+  regulatorDueAt      DateTime  @map("regulator_due_at") @db.Timestamptz
+  regulatorNotifiedAt DateTime? @map("regulator_notified_at") @db.Timestamptz
+  subjectsNotifiedAt  DateTime? @map("subjects_notified_at") @db.Timestamptz
+  status              String    @default("open") @db.VarChar(12)
+  closingNote         String?   @map("closing_note")
+  createdBy           BigInt    @map("created_by")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  legalEntity LegalEntity? @relation(fields: [legalEntityId], references: [id], onDelete: Restrict)
+
+  @@index([status, regulatorDueAt])
+  @@map("breach_incidents")
+}
+
+/// FR-DLD-006: large exports are rendered by the worker and kept for the requester to download.
+model ExportFile {
+  id         BigInt    @id @default(autoincrement())
+  publicId   String    @unique @default(uuid()) @map("public_id") @db.Uuid
+  userId     BigInt    @map("user_id")
+  report     String    @db.VarChar(60)
+  format     String    @db.VarChar(10)
+  rows       Int       @default(0)
+  status     String    @default("queued") @db.VarChar(20)
+  storageKey String?   @map("storage_key") @db.VarChar(300)
+  fileName   String?   @map("file_name") @db.VarChar(200)
+  error      String?   @db.VarChar(500)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  readyAt    DateTime? @map("ready_at") @db.Timestamptz(6)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+  @@map("export_files")
+}
+
+/// FR-LTR-002: onboarding and exit checklist templates (data, editable) and the tasks made from them per employee.
+model ChecklistTemplate {
+  id        BigInt  @id @default(autoincrement())
+  publicId  String  @unique @default(uuid()) @map("public_id") @db.Uuid
+  kind      String  @db.VarChar(20)
+  title     String  @db.VarChar(200)
+  ownerRole String  @map("owner_role") @db.VarChar(20)
+  dueDays   Int     @default(0) @map("due_days")
+  sortOrder Int     @default(0) @map("sort_order")
+  isActive  Boolean @default(true) @map("is_active")
+
+  @@map("checklist_templates")
+}
+
+model ChecklistTask {
+  id         BigInt    @id @default(autoincrement())
+  publicId   String    @unique @default(uuid()) @map("public_id") @db.Uuid
+  employeeId BigInt    @map("employee_id")
+  kind       String    @db.VarChar(20)
+  title      String    @db.VarChar(200)
+  ownerRole  String    @map("owner_role") @db.VarChar(20)
+  dueOn      DateTime? @map("due_on") @db.Date
+  doneAt     DateTime? @map("done_at") @db.Timestamptz(6)
+  doneBy     BigInt?   @map("done_by")
+  note       String?   @db.VarChar(500)
+  sortOrder  Int       @default(0) @map("sort_order")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  employee   Employee  @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@index([employeeId, kind])
+  @@map("checklist_tasks")
+}

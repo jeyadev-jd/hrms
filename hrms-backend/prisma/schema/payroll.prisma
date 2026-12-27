@@ -7,6 +7,7 @@ enum ComponentCalc {
   fixed
   percent_of_basic
   balance // takes whatever is left of monthly CTC gross (e.g. Special Allowance)
+  formula // FR-CFG-003: company formula over other components (lib/formula.ts)
 }
 
 enum TaxRegimeType {
@@ -52,6 +53,8 @@ model SalaryComponent {
   kind      ComponentKind
   calc      ComponentCalc @default(fixed)
   percent   Decimal?      @db.Decimal(5, 2) // for percent_of_basic
+  /// FR-CFG-003: restricted expression, e.g. "round(CTC_M * 0.5)" or "min(BASIC * 0.4, 25000)". Only for calc = formula.
+  formula   String?       @db.VarChar(200)
   isTaxable Boolean       @default(true) @map("is_taxable")
   isPfWage  Boolean       @default(false) @map("is_pf_wage") // counts towards EPF wages
   isEsiWage Boolean       @default(true) @map("is_esi_wage")

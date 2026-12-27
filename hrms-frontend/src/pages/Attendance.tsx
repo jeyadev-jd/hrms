@@ -81,7 +81,7 @@ export default function Attendance() {
             {cells.map((c, i) => {
               const d = c ? byDate.get(c) : undefined;
               return (
-                <button key={i} disabled={!c} onClick={() => setSel(c)}
+                <button key={i} disabled={!c} aria-hidden={!c || undefined} tabIndex={c ? undefined : -1} aria-label={c ? undefined : ''} onClick={() => setSel(c)}
                   className={cx('min-h-14 min-w-0 border-b border-e border-line/70 px-1 py-2 sm:min-h-19 sm:p-2 text-start transition-colors [&:nth-child(7n)]:border-e-0', c ? 'hover:bg-canvas' : 'bg-canvas/40', c && sel === c && 'bg-brand-50 ring-1 ring-inset ring-brand', c === today() && 'font-bold')}>
                   {c && <>
                     <div className="flex items-center justify-between"><span className="num text-label">{Number(c.slice(8))}</span>{d && <span className={cx('size-2 rounded-full', DOT[d.status])} />}</div>

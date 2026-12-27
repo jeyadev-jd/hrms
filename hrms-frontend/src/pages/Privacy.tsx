@@ -7,6 +7,7 @@ import { useCan } from '../lib/auth';
 import { date, titleCase } from '../lib/format';
 import { cx, Button, Textarea, Field, Card, Status, Empty, PageHeader, Table, Modal, ErrorText, Pager, Badge } from '../components/ui';
 import { toast } from '../components/toast';
+import { BreachRegister } from './NotBuiltBatch1';
 import { tt } from '../lib/i18n';
 
 const LABEL: Record<string, string> = { geo_location: 'Location at check-in', birthday_display: 'Show my birthday to colleagues', photo: 'Profile photo', marketing: 'Company newsletters' };
@@ -28,7 +29,7 @@ export default function Privacy() {
         <Card title={tt("Consents")}>
           {c.data?.items.map((i) => (
             <label key={i.purpose} className="flex items-center justify-between border-b border-line/60 py-2.5 last:border-0">
-              <span><span className="font-semibold">{LABEL[i.purpose] ?? titleCase(i.purpose)}</span>{i.at && <span className="block text-xs text-muted">changed {date(i.at)}</span>}</span>
+              <span><span className="font-semibold">{tt(LABEL[i.purpose] ?? titleCase(i.purpose))}</span>{i.at && <span className="block text-xs text-muted">changed {date(i.at)}</span>}</span>
               <button type="button" role="switch" aria-checked={i.granted} onClick={() => set(i.purpose, !i.granted)}
                 className={cx('relative h-5 w-9 shrink-0 rounded-full transition-colors', i.granted ? 'bg-brand-600' : 'bg-line')}>
                 <span className={cx('absolute top-0.5 size-4 rounded-full bg-white shadow transition-all', i.granted ? 'start-4.5' : 'start-0.5')} />
@@ -46,6 +47,7 @@ export default function Privacy() {
       </div>
       {can('privacy:read', 'all') && <RetentionCard />}
       {can('privacy:update', 'all') && <HrRequests />}
+      {can('privacy:update', 'all') && <BreachRegister />}
       <Modal open={erase} onClose={() => setErase(false)} title={tt("Request erasure")}>
         <div className="space-y-3">
           <p className="text-ink-2">Payroll and tax records must be kept for the legal period (8 years after you leave by default). HR will erase the rest once that has passed.</p>
@@ -77,7 +79,7 @@ function RetentionCard() {
           </tr>
         ))}
       </Table>
-      <p className="border-t border-line px-5 py-3 text-xs text-muted">Kept for = longest of the pack minimums and the company setting (Settings → Retention). Erasure is refused before this date.</p>
+      <p className="border-t border-line px-5 py-3 text-xs text-muted">{tt("Kept for = longest of the pack minimums and the company setting (Settings → Retention). Erasure is refused before this date.")}</p>
     </Card>
   );
 }

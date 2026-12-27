@@ -111,6 +111,9 @@ type Structure = { id: string; effectiveFrom: string; effectiveTo: string | null
 
 import { ContactsCard, MyChangeRequests, MySessions, SeparationButton, ShiftsCard, SalaryPreviewButton } from './HrExtras';
 import { call } from '../lib/api-client';
+import { MyAssetsTraining } from './Talent';
+import { Checklists } from './Partials';
+import { EmailPreferences } from './NotBuiltBatch1';
 import { tt } from '../lib/i18n';
 
 export function EmployeeDetail({ self }: { self?: boolean }) {
@@ -147,13 +150,16 @@ export function EmployeeDetail({ self }: { self?: boolean }) {
       <Tabs value={tab} onChange={setTab} items={tabs.map(([key, label]) => [key, label])} />
 
       {tab === 'overview' && (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
           <Card title={tt("Employment")}>{kv([['Joined', date(e.joiningDate)], ['Type', titleCase(e.employmentType)], ['Probation ends', date(e.probationEndDate)], ['Manager', e.manager?.name], ['Location', e.location?.name], ['Work email', e.workEmail]])}</Card>
           {'phone' in e && <Card title={tt("Personal")}>{kv([['Phone', e.phone], ['Date of birth', date(e.dateOfBirth)], ['Gender', e.gender], ['PAN', e.panNumber && <Revealable employeeId={e.id} field="panNumber" masked={e.panNumber} />], ['Aadhaar', e.aadhaarNumber && <Revealable employeeId={e.id} field="aadhaarNumber" masked={e.aadhaarNumber} />], ['UAN', e.uan], ['ESI IP no.', e.esiNumber]])}</Card>}
           {self && e.status === 'active' && <Resignation />}
           <div className="lg:col-span-2"><ContactsCard employeeId={e.id} self={self} /></div>
           {can('shifts:read', self ? 'own' : 'team') && <ShiftsCard employeeId={e.id} />}
           {self && <MyChangeRequests />}
+          {self && <EmailPreferences />}
+          {self && <MyAssetsTraining />}
+          <Checklists employeeId={e.id} />
           {self && <div className="lg:col-span-2"><MySessions /></div>}
           {e.user && <Card title={tt("Login")}>{kv([['Email', e.user.email], ['Roles', e.user.roles.join(', ')]])}</Card>}
         </div>

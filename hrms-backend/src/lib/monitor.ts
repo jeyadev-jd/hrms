@@ -7,7 +7,8 @@
  *   recovery. One API instance alerts at a time (claimed through the 'watchdog' heartbeat row).
  * Alerts go out directly, not through the job queue, because a dead worker is one of the things it reports.
  */
-import { statfs } from 'node:fs/promises';
+import { readFile, statfs } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
@@ -66,6 +67,10 @@ export async function healthDetails() {
     const freePct = Math.round((Number(fs.bavail) / Number(fs.blocks)) * 100);
     checks.push({ name: 'disk', ok: freePct >= 10, detail: `${freePct}% free`, value: freePct });
   } catch { /* statfs unsupported: skip */ }
+  // NFR-OPS-001: memory and CPU against the container limit (cgroup v2) or the host; the watchdog alerts above 80%.
+  const r = await resourceUse();
+  checks.push({ name: 'memory', ok: r.memPct < 80, detail: `${r.memPct}% of ${r.memLimitMb} MB`, value: r.memPct });
+  checks.push({ name: 'cpu', ok: r.cpuPct < 80, detail: `${r.cpuPct}% (1-min load / ${r.cpus} cpu)`, value: r.cpuPct });
   const status = checks.every((c) => c.ok) ? 'ok' : checks.find((c) => c.name === 'database' && !c.ok) ? 'down' : 'degraded';
   return { status, checkedAt: new Date().toISOString(), checks };
 }
@@ -93,7 +98,7 @@ export function requireMetricsToken(req: Request, res: Response, next: NextFunct
 const open = new Map<string, number>(); // problem -> first seen
 let timer: NodeJS.Timeout | null = null;
 
-async function sendAlert(subject: string, body: string) {
+export async function sendAlert(subject: string, body: string) {
   logger.warn({ subject }, 'monitoring alert');
   if (env.ALERT_EMAIL) await sendMail(env.ALERT_EMAIL, subject, null, body).catch((err) => logger.error({ err }, 'alert email failed'));
   if (env.ALERT_WEBHOOK_URL) {
@@ -130,4 +135,72 @@ export function startWatchdog() {
   if (!env.ALERT_EMAIL && !env.ALERT_WEBHOOK_URL) { logger.warn('monitoring: no ALERT_EMAIL or ALERT_WEBHOOK_URL set, alerts only go to the log'); }
   timer = setInterval(() => { void watchdogTick().catch((err) => logger.error({ err }, 'watchdog failed')); }, 60_000);
   timer.unref();
+}
+
+/** FR-SET-004: last backup and last restore drill, from the status files the backup scripts write. */
+export async function backupStatus() {
+  const { readFile } = await import('node:fs/promises');
+  const { join } = await import('node:path');
+  const read = async (f: string) => { try { return JSON.parse(await readFile(join(env.BACKUP_DIR, f), 'utf8')) as Record<string, unknown>; } catch { return null; } };
+  const last = await read('last-backup.json'), drill = await read('last-restore-drill.json');
+  const ageH = last?.at ? Math.round((Date.now() - Date.parse(String(last.at))) / 3_600_000) : null;
+  return { lastBackup: last, ageHours: ageH, ok: ageH !== null && ageH <= 26, lastRestoreDrill: drill };
+}
+
+/**
+ * NFR-OBS-001: unhandled server errors alert the operators (email / webhook), at most one alert per error kind
+ * every 15 minutes so a burst does not flood them. Only the error class, message start and request id are sent.
+ */
+const errorSeen = new Map<string, number>();
+export function reportServerError(err: unknown, requestId: unknown, path: string) {
+  const name = (err as Error)?.name ?? 'Error';
+  const msg = String((err as Error)?.message ?? err).replace(/\s+/g, ' ').slice(0, 160);
+  const key = `${name}:${msg.slice(0, 60)}`;
+  const last = errorSeen.get(key) ?? 0;
+  if (Date.now() - last < 15 * 60_000) return false;
+  errorSeen.set(key, Date.now());
+  void sendAlert(`HRMS server error: ${name}`, `${msg}\npath: ${path.replace(/[0-9a-f-]{36}/g, ':id')}\nrequest id: ${String(requestId)}`);
+  return true;
+}
+
+/**
+ * NFR-OPS-003: security monitoring over the audit log (runs every 5 minutes from the worker).
+ * Alerts on: many failed sign-ins for one account or one IP, many refused requests (403) by one user,
+ * bulk exports by one user, and refresh-token reuse (stolen session).
+ */
+export async function securityScan(windowMin = 15) {
+  const since = new Date(Date.now() - windowMin * 60_000);
+  const alerts: string[] = [];
+  const failed = await prisma.auditLog.groupBy({ by: ['actorId'], where: { action: 'login_failed', createdAt: { gte: since }, actorId: { not: null } }, _count: true });
+  for (const f of failed) if (f._count >= 10) alerts.push(`${f._count} failed sign-ins for user #${f.actorId} in ${windowMin} min`);
+  const ips = await prisma.auditLog.groupBy({ by: ['ip'], where: { action: { in: ['login_failed', 'mfa_failed', 'sso_failed'] }, createdAt: { gte: since }, ip: { not: null } }, _count: true });
+  for (const f of ips) if (f._count >= 25) alerts.push(`${f._count} failed sign-ins from one IP in ${windowMin} min`);
+  const denied = await prisma.auditLog.groupBy({ by: ['actorId'], where: { action: 'access_denied', createdAt: { gte: since }, actorId: { not: null } }, _count: true });
+  for (const f of denied) if (f._count >= 20) alerts.push(`${f._count} refused requests by user #${f.actorId} in ${windowMin} min`);
+  const exports = await prisma.auditLog.groupBy({ by: ['actorId'], where: { action: { in: ['export', 'export_queued', 'download'] }, createdAt: { gte: since }, actorId: { not: null } }, _count: true });
+  for (const f of exports) if (f._count >= 30) alerts.push(`${f._count} exports/downloads by user #${f.actorId} in ${windowMin} min`);
+  const reuse = await prisma.auditLog.count({ where: { action: 'refresh_reuse', createdAt: { gte: since } } });
+  if (reuse) alerts.push(`${reuse} refresh-token reuse event(s): a session token may be stolen`);
+  for (const a of alerts) {
+    const key = `sec:${a.replace(/\d+/g, 'n')}`;
+    if (Date.now() - (errorSeen.get(key) ?? 0) < windowMin * 60_000) continue;
+    errorSeen.set(key, Date.now());
+    await sendAlert('HRMS security alert', a);
+  }
+  return alerts;
+}
+
+async function cg(file: string) { return readFile(`/sys/fs/cgroup/${file}`, 'utf8').then((t) => t.trim(), () => null); }
+
+/** Memory and CPU use as a percentage of the container limit when one is set, else of the host. */
+export async function resourceUse() {
+  const max = await cg('memory.max'), cur = await cg('memory.current');
+  const limit = max && max !== 'max' ? Number(max) : os.totalmem();
+  const used = max && max !== 'max' && cur ? Number(cur) : os.totalmem() - os.freemem();
+  const quota = (await cg('cpu.max'))?.split(' ');
+  const cpus = quota && quota[0] !== 'max' ? Math.max(1, Number(quota[0]) / Number(quota[1])) : os.cpus().length;
+  return {
+    memPct: Math.round((used / limit) * 100), memLimitMb: Math.round(limit / 1_048_576),
+    cpus: Math.round(cpus * 10) / 10, cpuPct: Math.round((os.loadavg()[0] / cpus) * 100),
+  };
 }

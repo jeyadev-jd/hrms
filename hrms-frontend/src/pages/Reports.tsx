@@ -26,7 +26,7 @@ export default function Reports() {
   const r = REPORTS.find((x) => x.key === kind)!;
   const query = r.params === 'range' ? { from: p.from, to: p.to, departmentId: p.departmentId } : r.params === 'year' ? { year: p.year, departmentId: p.departmentId } : { period: p.period };
   const { data, isFetching, error } = useQuery({ queryKey: ['report', kind, query], queryFn: () => api<{ columns: Col[]; items: Record<string, unknown>[] }>(`/reports/${kind}${qs(query)}`), retry: false });
-  const exp = async (format: 'xlsx' | 'pdf') => { try { await download(`/reports/${kind}${qs({ ...query, format })}`, `${kind}.${format}`); } catch (e) { toast.err(e); } };
+  const exp = async (format: 'xlsx' | 'pdf') => { try { const r = await download(`/reports/${kind}${qs({ ...query, format })}`, `${kind}.${format}`); if (r.queued) toast.ok(`${r.rows} rows: the file is being made. Find it under My exports.`); } catch (e) { toast.err(e); } };
 
   return (
     <>
