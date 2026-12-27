@@ -120,7 +120,7 @@
       "norm_label": "react",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L20",
-      "community": 0,
+      "community": 1,
       "id": "fe_ref_react"
     },
     {
@@ -130,7 +130,7 @@
       "norm_label": "react-router",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L23",
-      "community": 0,
+      "community": 1,
       "id": "fe_ref_react_router"
     },
     {
@@ -510,7 +510,7 @@
       "norm_label": "hrms-frontend/package.json",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L1",
-      "community": 0,
+      "community": 1,
       "id": "fe_package"
     },
     {
@@ -520,7 +520,7 @@
       "norm_label": "dependencies",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L12",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_dependencies"
     },
     {
@@ -530,7 +530,7 @@
       "norm_label": "clsx@^2.1.1",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L17",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_dependencies_clsx"
     },
     {
@@ -540,7 +540,7 @@
       "norm_label": "@fontsource-variable/manrope@^5.3.2",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L13",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_dependencies_fontsource_variable_manrope"
     },
     {
@@ -550,7 +550,7 @@
       "norm_label": "@fontsource-variable/space-grotesk@^5.3.1",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L14",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_dependencies_fontsource_variable_space_grotesk"
     },
     {
@@ -560,7 +560,7 @@
       "norm_label": "@hookform/resolvers@^7.0.13",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L15",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_dependencies_hookform_resolvers"
     },
     {
@@ -570,7 +570,7 @@
       "norm_label": "lucide-react@^1.89.0",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L18",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_dependencies_lucide_react"
     },
     {
@@ -580,7 +580,7 @@
       "norm_label": "qrcode.react@^4.2.0",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L19",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_dependencies_qrcode_react"
     },
     {
@@ -590,7 +590,7 @@
       "norm_label": "react@^19.3.1",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L20",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_dependencies_react"
     },
     {
@@ -600,7 +600,7 @@
       "norm_label": "react-dom@^19.3.1",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L21",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_dependencies_react_dom"
     },
     {
@@ -610,7 +610,7 @@
       "norm_label": "react-hook-form@^7.93.0",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L22",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_dependencies_react_hook_form"
     },
     {
@@ -620,7 +620,7 @@
       "norm_label": "react-router@^8.5.4",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L23",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_dependencies_react_router"
     },
     {
@@ -630,7 +630,7 @@
       "norm_label": "@tanstack/react-query@^5.108.7",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L16",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_dependencies_tanstack_react_query"
     },
     {
@@ -640,7 +640,7 @@
       "norm_label": "zod@^4.6.7",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L24",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_dependencies_zod"
     },
     {
@@ -650,7 +650,7 @@
       "norm_label": "zustand@^5.1.0",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L25",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_dependencies_zustand"
     },
     {
@@ -660,7 +660,7 @@
       "norm_label": "devdependencies",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L27",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_devdependencies"
     },
     {
@@ -670,7 +670,7 @@
       "norm_label": "oxlint@^1.94.0",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L33",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_devdependencies_oxlint"
     },
     {
@@ -680,7 +680,7 @@
       "norm_label": "tailwindcss@^4.3.5",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L34",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_devdependencies_tailwindcss"
     },
     {
@@ -690,7 +690,7 @@
       "norm_label": "@tailwindcss/vite@^4.3.5",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L28",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_devdependencies_tailwindcss_vite"
     },
     {
@@ -700,7 +700,7 @@
       "norm_label": "@types/node@^26.6.6",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L29",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_devdependencies_types_node"
     },
     {
@@ -710,7 +710,7 @@
       "norm_label": "@types/react@^19.3.0",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L30",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_devdependencies_types_react"
     },
     {
@@ -720,7 +720,7 @@
       "norm_label": "@types/react-dom@^19.3.0",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L31",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_devdependencies_types_react_dom"
     },
     {
@@ -730,7 +730,7 @@
       "norm_label": "typescript@~7.0.2",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L35",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_devdependencies_typescript"
     },
     {
@@ -740,7 +740,7 @@
       "norm_label": "vite@^8.4.0",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L36",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_devdependencies_vite"
     },
     {
@@ -750,7 +750,7 @@
       "norm_label": "@vitejs/plugin-react@^6.3.0",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L32",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_devdependencies_vitejs_plugin_react"
     },
     {
@@ -760,7 +760,7 @@
       "norm_label": "name",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L2",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_name"
     },
     {
@@ -770,7 +770,7 @@
       "norm_label": "private",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L3",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_private"
     },
     {
@@ -780,7 +780,7 @@
       "norm_label": "scripts",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L6",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_scripts"
     },
     {
@@ -790,7 +790,7 @@
       "norm_label": "build",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L8",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_scripts_build"
     },
     {
@@ -800,7 +800,7 @@
       "norm_label": "dev",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L7",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_scripts_dev"
     },
     {
@@ -810,7 +810,7 @@
       "norm_label": "lint",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L9",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_scripts_lint"
     },
     {
@@ -820,7 +820,7 @@
       "norm_label": "preview",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L10",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_scripts_preview"
     },
     {
@@ -830,7 +830,7 @@
       "norm_label": "type",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L5",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_type"
     },
     {
@@ -840,7 +840,7 @@
       "norm_label": "version",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L4",
-      "community": 0,
+      "community": 1,
       "id": "fe_package_version"
     },
     {
@@ -850,7 +850,7 @@
       "norm_label": "vite.config.ts",
       "source_file": "../hrms-frontend/vite.config.ts",
       "source_location": "L1",
-      "community": 0,
+      "community": 1,
       "id": "fe_vite_config"
     },
     {
@@ -860,7 +860,7 @@
       "norm_label": "clsx",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L17",
-      "community": 0,
+      "community": 1,
       "id": "fe_ref_clsx"
     },
     {
@@ -870,7 +870,7 @@
       "norm_label": "@fontsource-variable/manrope",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L13",
-      "community": 0,
+      "community": 1,
       "id": "fe_ref_fontsource_variable_manrope"
     },
     {
@@ -880,7 +880,7 @@
       "norm_label": "@fontsource-variable/space-grotesk",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L14",
-      "community": 0,
+      "community": 1,
       "id": "fe_ref_fontsource_variable_space_grotesk"
     },
     {
@@ -890,7 +890,7 @@
       "norm_label": "@hookform/resolvers",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L15",
-      "community": 0,
+      "community": 1,
       "id": "fe_ref_hookform_resolvers"
     },
     {
@@ -900,7 +900,7 @@
       "norm_label": "oxlint",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L33",
-      "community": 0,
+      "community": 1,
       "id": "fe_ref_oxlint"
     },
     {
@@ -910,7 +910,7 @@
       "norm_label": "qrcode.react",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L19",
-      "community": 0,
+      "community": 1,
       "id": "fe_ref_qrcode_react"
     },
     {
@@ -920,7 +920,7 @@
       "norm_label": "react-dom",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L21",
-      "community": 0,
+      "community": 1,
       "id": "fe_ref_react_dom"
     },
     {
@@ -930,7 +930,7 @@
       "norm_label": "react-hook-form",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L22",
-      "community": 0,
+      "community": 1,
       "id": "fe_ref_react_hook_form"
     },
     {
@@ -940,7 +940,7 @@
       "norm_label": "tailwindcss",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L34",
-      "community": 0,
+      "community": 1,
       "id": "fe_ref_tailwindcss"
     },
     {
@@ -950,7 +950,7 @@
       "norm_label": "@tailwindcss/vite",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L28",
-      "community": 0,
+      "community": 1,
       "id": "fe_ref_tailwindcss_vite"
     },
     {
@@ -960,7 +960,7 @@
       "norm_label": "@types/node",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L29",
-      "community": 0,
+      "community": 1,
       "id": "fe_ref_types_node"
     },
     {
@@ -970,7 +970,7 @@
       "norm_label": "@types/react",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L30",
-      "community": 0,
+      "community": 1,
       "id": "fe_ref_types_react"
     },
     {
@@ -980,7 +980,7 @@
       "norm_label": "@types/react-dom",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L31",
-      "community": 0,
+      "community": 1,
       "id": "fe_ref_types_react_dom"
     },
     {
@@ -990,7 +990,7 @@
       "norm_label": "typescript",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L35",
-      "community": 0,
+      "community": 1,
       "id": "fe_ref_typescript"
     },
     {
@@ -1000,7 +1000,7 @@
       "norm_label": "vite",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L36",
-      "community": 0,
+      "community": 1,
       "id": "fe_ref_vite"
     },
     {
@@ -1010,7 +1010,7 @@
       "norm_label": "@vitejs/plugin-react",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L32",
-      "community": 0,
+      "community": 1,
       "id": "fe_ref_vitejs_plugin_react"
     },
     {
@@ -1020,7 +1020,7 @@
       "norm_label": "zod",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L24",
-      "community": 0,
+      "community": 1,
       "id": "fe_ref_zod"
     },
     {
@@ -1030,7 +1030,7 @@
       "norm_label": "zustand",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L25",
-      "community": 0,
+      "community": 1,
       "id": "fe_ref_zustand"
     },
     {
@@ -1040,7 +1040,7 @@
       "norm_label": "lucide-react",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L18",
-      "community": 0,
+      "community": 1,
       "id": "fe_ref_lucide_react"
     },
     {
@@ -1050,7 +1050,7 @@
       "norm_label": "@tanstack/react-query",
       "source_file": "../hrms-frontend/package.json",
       "source_location": "L16",
-      "community": 0,
+      "community": 1,
       "id": "fe_ref_tanstack_react_query"
     },
     {
@@ -1060,7 +1060,7 @@
       "norm_label": ".oxlintrc.json",
       "source_file": "../hrms-frontend/.oxlintrc.json",
       "source_location": "L1",
-      "community": 8,
+      "community": 7,
       "id": "fe_oxlintrc"
     },
     {
@@ -1070,7 +1070,7 @@
       "norm_label": "plugins",
       "source_file": "../hrms-frontend/.oxlintrc.json",
       "source_location": "L3",
-      "community": 8,
+      "community": 7,
       "id": "fe_oxlintrc_plugins"
     },
     {
@@ -1080,7 +1080,7 @@
       "norm_label": "rules",
       "source_file": "../hrms-frontend/.oxlintrc.json",
       "source_location": "L4",
-      "community": 8,
+      "community": 7,
       "id": "fe_oxlintrc_rules"
     },
     {
@@ -1090,7 +1090,7 @@
       "norm_label": "react/only-export-components",
       "source_file": "../hrms-frontend/.oxlintrc.json",
       "source_location": "L6",
-      "community": 8,
+      "community": 7,
       "id": "fe_oxlintrc_rules_react_only_export_components"
     },
     {
@@ -1100,7 +1100,7 @@
       "norm_label": "react/rules-of-hooks",
       "source_file": "../hrms-frontend/.oxlintrc.json",
       "source_location": "L5",
-      "community": 8,
+      "community": 7,
       "id": "fe_oxlintrc_rules_react_rules_of_hooks"
     },
     {
@@ -1110,7 +1110,7 @@
       "norm_label": "$schema",
       "source_file": "../hrms-frontend/.oxlintrc.json",
       "source_location": "L2",
-      "community": 8,
+      "community": 7,
       "id": "fe_oxlintrc_schema"
     },
     {
@@ -1120,7 +1120,7 @@
       "norm_label": "hrms-frontend/tsconfig.json",
       "source_file": "../hrms-frontend/tsconfig.json",
       "source_location": "L1",
-      "community": 9,
+      "community": 8,
       "id": "fe_tsconfig"
     },
     {
@@ -1130,7 +1130,7 @@
       "norm_label": "files",
       "source_file": "../hrms-frontend/tsconfig.json",
       "source_location": "L2",
-      "community": 9,
+      "community": 8,
       "id": "fe_tsconfig_files"
     },
     {
@@ -1140,7 +1140,7 @@
       "norm_label": "references",
       "source_file": "../hrms-frontend/tsconfig.json",
       "source_location": "L3",
-      "community": 9,
+      "community": 8,
       "id": "fe_tsconfig_references"
     },
     {
@@ -1150,7 +1150,7 @@
       "norm_label": "fe_ref:stylesheet:src/index.css",
       "source_file": "",
       "type": "external",
-      "community": 10,
+      "community": 9,
       "id": "fe_ref:stylesheet:src/index.css"
     },
     {
@@ -1160,7 +1160,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "norm_label": "main.tsx",
-      "community": 11,
+      "community": 10,
       "id": "fe_src_main"
     },
     {
@@ -1220,7 +1220,7 @@
       "source_location": "L7",
       "_origin": "ast",
       "norm_label": "date()",
-      "community": 4,
+      "community": 2,
       "id": "fe_src_lib_format_date"
     },
     {
@@ -1290,7 +1290,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "norm_label": "auth.ts",
-      "community": 2,
+      "community": 4,
       "id": "fe_src_lib_auth"
     },
     {
@@ -1300,7 +1300,7 @@
       "source_location": "L3",
       "_origin": "ast",
       "norm_label": "me",
-      "community": 2,
+      "community": 4,
       "id": "fe_src_lib_auth_me"
     },
     {
@@ -1310,7 +1310,7 @@
       "source_location": "L13",
       "_origin": "ast",
       "norm_label": "authstate",
-      "community": 2,
+      "community": 4,
       "id": "fe_src_lib_auth_authstate"
     },
     {
@@ -1320,7 +1320,7 @@
       "source_location": "L24",
       "_origin": "ast",
       "norm_label": "useauth",
-      "community": 7,
+      "community": 4,
       "id": "fe_src_lib_auth_useauth"
     },
     {
@@ -1330,7 +1330,7 @@
       "source_location": "L32",
       "_origin": "ast",
       "norm_label": "rank",
-      "community": 2,
+      "community": 4,
       "id": "fe_src_lib_auth_rank"
     },
     {
@@ -1340,7 +1340,7 @@
       "source_location": "L34",
       "_origin": "ast",
       "norm_label": "can()",
-      "community": 2,
+      "community": 4,
       "id": "fe_src_lib_auth_can"
     },
     {
@@ -1350,7 +1350,7 @@
       "source_location": "L38",
       "_origin": "ast",
       "norm_label": "usecan()",
-      "community": 2,
+      "community": 4,
       "id": "fe_src_lib_auth_usecan"
     },
     {
@@ -1360,7 +1360,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "norm_label": "gmlogo.tsx",
-      "community": 7,
+      "community": 4,
       "id": "fe_src_components_gmlogo"
     },
     {
@@ -1370,7 +1370,7 @@
       "source_location": "L2",
       "_origin": "ast",
       "norm_label": "gmlogo()",
-      "community": 7,
+      "community": 4,
       "id": "fe_src_components_gmlogo_gmlogo"
     },
     {
@@ -1380,7 +1380,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "norm_label": "toast.tsx",
-      "community": 4,
+      "community": 2,
       "id": "fe_src_components_toast"
     },
     {
@@ -1390,7 +1390,7 @@
       "source_location": "L5",
       "_origin": "ast",
       "norm_label": "t",
-      "community": 4,
+      "community": 2,
       "id": "fe_src_components_toast_t"
     },
     {
@@ -1400,7 +1400,7 @@
       "source_location": "L6",
       "_origin": "ast",
       "norm_label": "usetoasts",
-      "community": 4,
+      "community": 2,
       "id": "fe_src_components_toast_usetoasts"
     },
     {
@@ -1410,7 +1410,7 @@
       "source_location": "L15",
       "_origin": "ast",
       "norm_label": "toast",
-      "community": 4,
+      "community": 2,
       "id": "fe_src_components_toast_toast"
     },
     {
@@ -1420,7 +1420,7 @@
       "source_location": "L20",
       "_origin": "ast",
       "norm_label": "toasts()",
-      "community": 4,
+      "community": 2,
       "id": "fe_src_components_toast_toasts"
     },
     {
@@ -1460,7 +1460,7 @@
       "source_location": "L15",
       "_origin": "ast",
       "norm_label": "documentstab()",
-      "community": 2,
+      "community": 4,
       "id": "fe_src_pages_documents_documentstab"
     },
     {
@@ -1490,7 +1490,7 @@
       "source_location": "L116",
       "_origin": "ast",
       "norm_label": "probationbutton()",
-      "community": 4,
+      "community": 2,
       "id": "fe_src_pages_documents_probationbutton"
     },
     {
@@ -1530,7 +1530,7 @@
       "source_location": "L16",
       "_origin": "ast",
       "norm_label": "announcements()",
-      "community": 2,
+      "community": 4,
       "id": "fe_src_pages_announcements_announcements"
     },
     {
@@ -1564,63 +1564,13 @@
       "id": "fe_src_pages_announcements_newpolicy"
     },
     {
-      "label": "Imports.tsx",
-      "file_type": "code",
-      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
-      "source_location": "L1",
-      "_origin": "ast",
-      "norm_label": "imports.tsx",
-      "community": 4,
-      "id": "fe_src_pages_imports"
-    },
-    {
-      "label": "Job",
-      "file_type": "code",
-      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
-      "source_location": "L11",
-      "_origin": "ast",
-      "norm_label": "job",
-      "community": 4,
-      "id": "fe_src_pages_imports_job"
-    },
-    {
-      "label": "TYPES",
-      "file_type": "code",
-      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
-      "source_location": "L12",
-      "_origin": "ast",
-      "norm_label": "types",
-      "community": 4,
-      "id": "fe_src_pages_imports_types"
-    },
-    {
-      "label": "TONE",
-      "file_type": "code",
-      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
-      "source_location": "L13",
-      "_origin": "ast",
-      "norm_label": "tone",
-      "community": 4,
-      "id": "fe_src_pages_imports_tone"
-    },
-    {
-      "label": "Imports()",
-      "file_type": "code",
-      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
-      "source_location": "L16",
-      "_origin": "ast",
-      "norm_label": "imports()",
-      "community": 4,
-      "id": "fe_src_pages_imports_imports"
-    },
-    {
       "label": "ChangePassword.tsx",
       "file_type": "code",
       "source_file": "../hrms-frontend/src/pages/ChangePassword.tsx",
       "source_location": "L1",
       "_origin": "ast",
       "norm_label": "changepassword.tsx",
-      "community": 7,
+      "community": 4,
       "id": "fe_src_pages_changepassword"
     },
     {
@@ -1630,7 +1580,7 @@
       "source_location": "L12",
       "_origin": "ast",
       "norm_label": "changepassword()",
-      "community": 7,
+      "community": 4,
       "id": "fe_src_pages_changepassword_changepassword"
     },
     {
@@ -1640,7 +1590,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "norm_label": "entities.tsx",
-      "community": 1,
+      "community": 0,
       "id": "fe_src_pages_admin_entities"
     },
     {
@@ -1650,7 +1600,7 @@
       "source_location": "L10",
       "_origin": "ast",
       "norm_label": "pack",
-      "community": 1,
+      "community": 0,
       "id": "fe_src_pages_admin_entities_pack"
     },
     {
@@ -1660,7 +1610,7 @@
       "source_location": "L11",
       "_origin": "ast",
       "norm_label": "entity",
-      "community": 1,
+      "community": 0,
       "id": "fe_src_pages_admin_entities_entity"
     },
     {
@@ -1670,7 +1620,7 @@
       "source_location": "L12",
       "_origin": "ast",
       "norm_label": "days",
-      "community": 1,
+      "community": 0,
       "id": "fe_src_pages_admin_entities_days"
     },
     {
@@ -1680,7 +1630,7 @@
       "source_location": "L14",
       "_origin": "ast",
       "norm_label": "reg_fields",
-      "community": 1,
+      "community": 0,
       "id": "fe_src_pages_admin_entities_reg_fields"
     },
     {
@@ -1690,7 +1640,7 @@
       "source_location": "L22",
       "_origin": "ast",
       "norm_label": "choicesof()",
-      "community": 1,
+      "community": 0,
       "id": "fe_src_pages_admin_entities_choicesof"
     },
     {
@@ -1700,7 +1650,7 @@
       "source_location": "L29",
       "_origin": "ast",
       "norm_label": "entities()",
-      "community": 2,
+      "community": 4,
       "id": "fe_src_pages_admin_entities_entities"
     },
     {
@@ -1710,7 +1660,7 @@
       "source_location": "L62",
       "_origin": "ast",
       "norm_label": "entitymodal()",
-      "community": 1,
+      "community": 0,
       "id": "fe_src_pages_admin_entities_entitymodal"
     },
     {
@@ -1720,7 +1670,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "norm_label": "settings.tsx",
-      "community": 4,
+      "community": 2,
       "id": "fe_src_pages_admin_settings"
     },
     {
@@ -1730,7 +1680,7 @@
       "source_location": "L10",
       "_origin": "ast",
       "norm_label": "fielddecl",
-      "community": 4,
+      "community": 2,
       "id": "fe_src_pages_admin_settings_fielddecl"
     },
     {
@@ -1740,7 +1690,7 @@
       "source_location": "L11",
       "_origin": "ast",
       "norm_label": "setting",
-      "community": 4,
+      "community": 2,
       "id": "fe_src_pages_admin_settings_setting"
     },
     {
@@ -1750,7 +1700,7 @@
       "source_location": "L13",
       "_origin": "ast",
       "norm_label": "option_label",
-      "community": 4,
+      "community": 2,
       "id": "fe_src_pages_admin_settings_option_label"
     },
     {
@@ -1760,7 +1710,7 @@
       "source_location": "L22",
       "_origin": "ast",
       "norm_label": "settings()",
-      "community": 4,
+      "community": 2,
       "id": "fe_src_pages_admin_settings_settings"
     },
     {
@@ -1770,7 +1720,7 @@
       "source_location": "L32",
       "_origin": "ast",
       "norm_label": "totext()",
-      "community": 4,
+      "community": 2,
       "id": "fe_src_pages_admin_settings_totext"
     },
     {
@@ -1780,7 +1730,7 @@
       "source_location": "L34",
       "_origin": "ast",
       "norm_label": "settingcard()",
-      "community": 4,
+      "community": 2,
       "id": "fe_src_pages_admin_settings_settingcard"
     },
     {
@@ -1790,7 +1740,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "norm_label": "login.tsx",
-      "community": 7,
+      "community": 4,
       "id": "fe_src_pages_login"
     },
     {
@@ -1800,7 +1750,7 @@
       "source_location": "L11",
       "_origin": "ast",
       "norm_label": "step",
-      "community": 7,
+      "community": 4,
       "id": "fe_src_pages_login_step"
     },
     {
@@ -1810,7 +1760,7 @@
       "source_location": "L13",
       "_origin": "ast",
       "norm_label": "finishlogin()",
-      "community": 7,
+      "community": 4,
       "id": "fe_src_pages_login_finishlogin"
     },
     {
@@ -1820,7 +1770,7 @@
       "source_location": "L18",
       "_origin": "ast",
       "norm_label": "authframe()",
-      "community": 7,
+      "community": 4,
       "id": "fe_src_pages_login_authframe"
     },
     {
@@ -1830,7 +1780,7 @@
       "source_location": "L48",
       "_origin": "ast",
       "norm_label": "login()",
-      "community": 7,
+      "community": 4,
       "id": "fe_src_pages_login_login"
     },
     {
@@ -1840,7 +1790,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "norm_label": "privacy.tsx",
-      "community": 4,
+      "community": 0,
       "id": "fe_src_pages_privacy"
     },
     {
@@ -1850,7 +1800,7 @@
       "source_location": "L13",
       "_origin": "ast",
       "norm_label": "label",
-      "community": 4,
+      "community": 0,
       "id": "fe_src_pages_privacy_label"
     },
     {
@@ -1860,7 +1810,7 @@
       "source_location": "L15",
       "_origin": "ast",
       "norm_label": "privacy()",
-      "community": 4,
+      "community": 0,
       "id": "fe_src_pages_privacy_privacy"
     },
     {
@@ -1870,7 +1820,7 @@
       "source_location": "L62",
       "_origin": "ast",
       "norm_label": "dr",
-      "community": 4,
+      "community": 0,
       "id": "fe_src_pages_privacy_dr"
     },
     {
@@ -1880,7 +1830,7 @@
       "source_location": "L86",
       "_origin": "ast",
       "norm_label": "hrrequests()",
-      "community": 4,
+      "community": 0,
       "id": "fe_src_pages_privacy_hrrequests"
     },
     {
@@ -1960,7 +1910,7 @@
       "source_location": "L60",
       "_origin": "ast",
       "norm_label": "download()",
-      "community": 4,
+      "community": 0,
       "id": "fe_src_lib_api_download"
     },
     {
@@ -2109,8 +2059,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "ui.tsx",
+      "community": 0,
       "id": "fe_src_components_ui"
     },
     {
@@ -2119,8 +2069,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L13",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "variant",
+      "community": 0,
       "id": "fe_src_components_ui_variant"
     },
     {
@@ -2129,8 +2079,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L21",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "size",
+      "community": 0,
       "id": "fe_src_components_ui_size"
     },
     {
@@ -2139,8 +2089,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L23",
       "_origin": "ast",
-      "community": 7,
       "norm_label": "button()",
+      "community": 4,
       "id": "fe_src_components_ui_button"
     },
     {
@@ -2149,8 +2099,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L42",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "sized()",
+      "community": 0,
       "id": "fe_src_components_ui_sized"
     },
     {
@@ -2159,8 +2109,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L44",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "input()",
+      "community": 0,
       "id": "fe_src_components_ui_input"
     },
     {
@@ -2169,8 +2119,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L45",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "select()",
+      "community": 0,
       "id": "fe_src_components_ui_select"
     },
     {
@@ -2179,8 +2129,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L56",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "textarea()",
+      "community": 0,
       "id": "fe_src_components_ui_textarea"
     },
     {
@@ -2189,8 +2139,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L58",
       "_origin": "ast",
-      "community": 7,
       "norm_label": "field()",
+      "community": 0,
       "id": "fe_src_components_ui_field"
     },
     {
@@ -2199,8 +2149,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L69",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "toolbar()",
+      "community": 0,
       "id": "fe_src_components_ui_toolbar"
     },
     {
@@ -2209,8 +2159,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L74",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "card()",
+      "community": 0,
       "id": "fe_src_components_ui_card"
     },
     {
@@ -2219,8 +2169,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L91",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "tone",
+      "community": 0,
       "id": "fe_src_components_ui_tone"
     },
     {
@@ -2229,8 +2179,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L100",
       "_origin": "ast",
-      "community": 4,
       "norm_label": "badge()",
+      "community": 0,
       "id": "fe_src_components_ui_badge"
     },
     {
@@ -2239,8 +2189,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L104",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "status_tone",
+      "community": 0,
       "id": "fe_src_components_ui_status_tone"
     },
     {
@@ -2249,8 +2199,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L110",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "dot",
+      "community": 0,
       "id": "fe_src_components_ui_dot"
     },
     {
@@ -2259,8 +2209,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L111",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "status()",
+      "community": 0,
       "id": "fe_src_components_ui_status"
     },
     {
@@ -2269,8 +2219,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L117",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "skeleton()",
+      "community": 0,
       "id": "fe_src_components_ui_skeleton"
     },
     {
@@ -2279,8 +2229,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L120",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "skeletonrows()",
+      "community": 0,
       "id": "fe_src_components_ui_skeletonrows"
     },
     {
@@ -2289,8 +2239,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L135",
       "_origin": "ast",
-      "community": 3,
       "norm_label": "pageloader()",
+      "community": 3,
       "id": "fe_src_components_ui_pageloader"
     },
     {
@@ -2299,8 +2249,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L148",
       "_origin": "ast",
-      "community": 3,
       "norm_label": "empty()",
+      "community": 3,
       "id": "fe_src_components_ui_empty"
     },
     {
@@ -2309,8 +2259,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L159",
       "_origin": "ast",
-      "community": 3,
       "norm_label": "pageheader()",
+      "community": 3,
       "id": "fe_src_components_ui_pageheader"
     },
     {
@@ -2319,8 +2269,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L171",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "stat()",
+      "community": 0,
       "id": "fe_src_components_ui_stat"
     },
     {
@@ -2329,8 +2279,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L184",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "table()",
+      "community": 0,
       "id": "fe_src_components_ui_table"
     },
     {
@@ -2339,8 +2289,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L204",
       "_origin": "ast",
-      "community": 4,
       "norm_label": "pager()",
+      "community": 0,
       "id": "fe_src_components_ui_pager"
     },
     {
@@ -2349,8 +2299,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L220",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "tabs()",
+      "community": 0,
       "id": "fe_src_components_ui_tabs"
     },
     {
@@ -2359,8 +2309,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L241",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "modal()",
+      "community": 0,
       "id": "fe_src_components_ui_modal"
     },
     {
@@ -2369,8 +2319,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L266",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "errortext()",
+      "community": 0,
       "id": "fe_src_components_ui_errortext"
     },
     {
@@ -2379,8 +2329,8 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L270",
       "_origin": "ast",
-      "community": 7,
       "norm_label": "passwordinput()",
+      "community": 4,
       "id": "fe_src_components_ui_passwordinput"
     },
     {
@@ -2389,8 +2339,8 @@
       "source_file": "../hrms-frontend/src/pages/admin/SalaryEditor.tsx",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "salaryeditor.tsx",
+      "community": 0,
       "id": "fe_src_pages_admin_salaryeditor"
     },
     {
@@ -2399,8 +2349,8 @@
       "source_file": "../hrms-frontend/src/pages/admin/SalaryEditor.tsx",
       "source_location": "L12",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "salaryrevision()",
+      "community": 0,
       "id": "fe_src_pages_admin_salaryeditor_salaryrevision"
     },
     {
@@ -2409,8 +2359,8 @@
       "source_file": "../hrms-frontend/src/pages/admin/Shifts.tsx",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "shifts.tsx",
+      "community": 0,
       "id": "fe_src_pages_admin_shifts"
     },
     {
@@ -2419,8 +2369,8 @@
       "source_file": "../hrms-frontend/src/pages/admin/Shifts.tsx",
       "source_location": "L12",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "days",
+      "community": 0,
       "id": "fe_src_pages_admin_shifts_days"
     },
     {
@@ -2429,8 +2379,8 @@
       "source_file": "../hrms-frontend/src/pages/admin/Shifts.tsx",
       "source_location": "L13",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "nth",
+      "community": 0,
       "id": "fe_src_pages_admin_shifts_nth"
     },
     {
@@ -2439,8 +2389,8 @@
       "source_file": "../hrms-frontend/src/pages/admin/Shifts.tsx",
       "source_location": "L16",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "shifts()",
+      "community": 0,
       "id": "fe_src_pages_admin_shifts_shifts"
     },
     {
@@ -2449,8 +2399,8 @@
       "source_file": "../hrms-frontend/src/pages/admin/Statutory.tsx",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "statutory.tsx",
+      "community": 0,
       "id": "fe_src_pages_admin_statutory"
     },
     {
@@ -2459,8 +2409,8 @@
       "source_file": "../hrms-frontend/src/pages/admin/Statutory.tsx",
       "source_location": "L11",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "rates",
+      "community": 0,
       "id": "fe_src_pages_admin_statutory_rates"
     },
     {
@@ -2469,8 +2419,8 @@
       "source_file": "../hrms-frontend/src/pages/admin/Statutory.tsx",
       "source_location": "L12",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "pt",
+      "community": 0,
       "id": "fe_src_pages_admin_statutory_pt"
     },
     {
@@ -2479,8 +2429,8 @@
       "source_file": "../hrms-frontend/src/pages/admin/Statutory.tsx",
       "source_location": "L13",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "tax",
+      "community": 0,
       "id": "fe_src_pages_admin_statutory_tax"
     },
     {
@@ -2489,8 +2439,8 @@
       "source_file": "../hrms-frontend/src/pages/admin/Statutory.tsx",
       "source_location": "L14",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "data",
+      "community": 0,
       "id": "fe_src_pages_admin_statutory_data"
     },
     {
@@ -2499,8 +2449,8 @@
       "source_file": "../hrms-frontend/src/pages/admin/Statutory.tsx",
       "source_location": "L16",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "rate_fields",
+      "community": 0,
       "id": "fe_src_pages_admin_statutory_rate_fields"
     },
     {
@@ -2509,8 +2459,8 @@
       "source_file": "../hrms-frontend/src/pages/admin/Statutory.tsx",
       "source_location": "L23",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "statutory()",
+      "community": 0,
       "id": "fe_src_pages_admin_statutory_statutory"
     },
     {
@@ -2519,8 +2469,8 @@
       "source_file": "../hrms-frontend/src/pages/Payslips.tsx",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 3,
       "norm_label": "payslips.tsx",
+      "community": 3,
       "id": "fe_src_pages_payslips"
     },
     {
@@ -2529,8 +2479,8 @@
       "source_file": "../hrms-frontend/src/pages/Payslips.tsx",
       "source_location": "L11",
       "_origin": "ast",
-      "community": 3,
       "norm_label": "line",
+      "community": 3,
       "id": "fe_src_pages_payslips_line"
     },
     {
@@ -2539,8 +2489,8 @@
       "source_file": "../hrms-frontend/src/pages/Payslips.tsx",
       "source_location": "L12",
       "_origin": "ast",
-      "community": 3,
       "norm_label": "slip",
+      "community": 3,
       "id": "fe_src_pages_payslips_slip"
     },
     {
@@ -2549,8 +2499,8 @@
       "source_file": "../hrms-frontend/src/pages/Payslips.tsx",
       "source_location": "L20",
       "_origin": "ast",
-      "community": 3,
       "norm_label": "payslips()",
+      "community": 3,
       "id": "fe_src_pages_payslips_payslips"
     },
     {
@@ -2559,8 +2509,8 @@
       "source_file": "../hrms-frontend/src/pages/Payslips.tsx",
       "source_location": "L46",
       "_origin": "ast",
-      "community": 3,
       "norm_label": "slipview()",
+      "community": 3,
       "id": "fe_src_pages_payslips_slipview"
     },
     {
@@ -2569,8 +2519,8 @@
       "source_file": "../hrms-frontend/src/pages/Payslips.tsx",
       "source_location": "L85",
       "_origin": "ast",
-      "community": 3,
       "norm_label": "lines()",
+      "community": 3,
       "id": "fe_src_pages_payslips_lines"
     },
     {
@@ -2579,8 +2529,8 @@
       "source_file": "../hrms-frontend/src/pages/Payslips.tsx",
       "source_location": "L98",
       "_origin": "ast",
-      "community": 3,
       "norm_label": "form16()",
+      "community": 3,
       "id": "fe_src_pages_payslips_form16"
     },
     {
@@ -2589,8 +2539,8 @@
       "source_file": "../hrms-frontend/src/pages/Reports.tsx",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "reports.tsx",
+      "community": 0,
       "id": "fe_src_pages_reports"
     },
     {
@@ -2599,8 +2549,8 @@
       "source_file": "../hrms-frontend/src/pages/Reports.tsx",
       "source_location": "L12",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "col",
+      "community": 0,
       "id": "fe_src_pages_reports_col"
     },
     {
@@ -2609,8 +2559,8 @@
       "source_file": "../hrms-frontend/src/pages/Reports.tsx",
       "source_location": "L13",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "reports",
+      "community": 0,
       "id": "fe_src_pages_reports_reports"
     },
     {
@@ -2619,8 +2569,8 @@
       "source_file": "../hrms-frontend/src/pages/Reports.tsx",
       "source_location": "L62",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "trendchart()",
+      "community": 0,
       "id": "fe_src_pages_reports_trendchart"
     },
     {
@@ -2629,9 +2579,59 @@
       "source_file": "../hrms-frontend/src/components/ui.tsx",
       "source_location": "L10",
       "_origin": "ast",
-      "community": 1,
       "norm_label": "cx",
+      "community": 0,
       "id": "fe_src_components_ui_cx"
+    },
+    {
+      "label": "Imports.tsx",
+      "file_type": "code",
+      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
+      "source_location": "L1",
+      "_origin": "ast",
+      "community": 0,
+      "norm_label": "imports.tsx",
+      "id": "fe_src_pages_imports"
+    },
+    {
+      "label": "Job",
+      "file_type": "code",
+      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
+      "source_location": "L11",
+      "_origin": "ast",
+      "community": 0,
+      "norm_label": "job",
+      "id": "fe_src_pages_imports_job"
+    },
+    {
+      "label": "TYPES",
+      "file_type": "code",
+      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
+      "source_location": "L12",
+      "_origin": "ast",
+      "community": 0,
+      "norm_label": "types",
+      "id": "fe_src_pages_imports_types"
+    },
+    {
+      "label": "TONE",
+      "file_type": "code",
+      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
+      "source_location": "L13",
+      "_origin": "ast",
+      "community": 0,
+      "norm_label": "tone",
+      "id": "fe_src_pages_imports_tone"
+    },
+    {
+      "label": "Imports()",
+      "file_type": "code",
+      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
+      "source_location": "L16",
+      "_origin": "ast",
+      "community": 0,
+      "norm_label": "imports()",
+      "id": "fe_src_pages_imports_imports"
     }
   ],
   "links": [
@@ -4213,17 +4213,6 @@
       "target": "fe_src_pages_documents"
     },
     {
-      "relation": "imports_from",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
-      "source_location": "L5",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "fe_src_lib_format",
-      "target": "fe_src_pages_imports"
-    },
-    {
       "relation": "calls",
       "context": "call",
       "confidence": "EXTRACTED",
@@ -4884,17 +4873,6 @@
       "target": "fe_src_pages_documents"
     },
     {
-      "relation": "imports_from",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
-      "source_location": "L7",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "fe_src_components_toast",
-      "target": "fe_src_pages_imports"
-    },
-    {
       "relation": "calls",
       "context": "call",
       "confidence": "EXTRACTED",
@@ -5530,211 +5508,6 @@
       "confidence_score": 1.0,
       "source": "fe_src_pages_announcements",
       "target": "fe_src_pages_announcements_pol"
-    },
-    {
-      "relation": "imports_from",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
-      "source_location": "L6",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "fe_src_pages_imports",
-      "target": "fe_src_components_ui"
-    },
-    {
-      "relation": "imports",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
-      "source_location": "L6",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "fe_src_pages_imports",
-      "target": "fe_src_components_ui_badge"
-    },
-    {
-      "relation": "imports",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
-      "source_location": "L6",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "fe_src_pages_imports",
-      "target": "fe_src_components_ui_button"
-    },
-    {
-      "relation": "imports",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
-      "source_location": "L6",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "fe_src_pages_imports",
-      "target": "fe_src_components_ui_card"
-    },
-    {
-      "relation": "imports",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
-      "source_location": "L6",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "fe_src_pages_imports",
-      "target": "fe_src_components_ui_field"
-    },
-    {
-      "relation": "imports",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
-      "source_location": "L6",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "fe_src_pages_imports",
-      "target": "fe_src_components_ui_modal"
-    },
-    {
-      "relation": "imports",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
-      "source_location": "L6",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "fe_src_pages_imports",
-      "target": "fe_src_components_ui_pageheader"
-    },
-    {
-      "relation": "imports",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
-      "source_location": "L6",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "fe_src_pages_imports",
-      "target": "fe_src_components_ui_pager"
-    },
-    {
-      "relation": "imports",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
-      "source_location": "L6",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "fe_src_pages_imports",
-      "target": "fe_src_components_ui_select"
-    },
-    {
-      "relation": "imports",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
-      "source_location": "L6",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "fe_src_pages_imports",
-      "target": "fe_src_components_ui_status"
-    },
-    {
-      "relation": "imports",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
-      "source_location": "L6",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "fe_src_pages_imports",
-      "target": "fe_src_components_ui_table"
-    },
-    {
-      "relation": "imports_from",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
-      "source_location": "L4",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "fe_src_pages_imports",
-      "target": "fe_src_lib_api"
-    },
-    {
-      "relation": "imports",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
-      "source_location": "L4",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "fe_src_pages_imports",
-      "target": "fe_src_lib_api_api"
-    },
-    {
-      "relation": "imports",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
-      "source_location": "L4",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "fe_src_pages_imports",
-      "target": "fe_src_lib_api_download"
-    },
-    {
-      "relation": "imports",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
-      "source_location": "L4",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "fe_src_pages_imports",
-      "target": "fe_src_lib_api_uploadfile"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
-      "source_location": "L16",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "fe_src_pages_imports",
-      "target": "fe_src_pages_imports_imports"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
-      "source_location": "L11",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "fe_src_pages_imports",
-      "target": "fe_src_pages_imports_job"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
-      "source_location": "L13",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "fe_src_pages_imports",
-      "target": "fe_src_pages_imports_tone"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
-      "source_location": "L12",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "fe_src_pages_imports",
-      "target": "fe_src_pages_imports_types"
     },
     {
       "relation": "imports_from",
@@ -6786,6 +6559,17 @@
       "relation": "imports",
       "context": "import",
       "confidence": "EXTRACTED",
+      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
+      "source_location": "L4",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "fe_src_lib_api_api",
+      "target": "fe_src_pages_imports"
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
       "source_file": "../hrms-frontend/src/pages/Payslips.tsx",
       "source_location": "L4",
       "weight": 1.0,
@@ -6803,6 +6587,17 @@
       "confidence_score": 1.0,
       "source": "fe_src_lib_api_api",
       "target": "fe_src_pages_reports"
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
+      "source_location": "L4",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "fe_src_lib_api_download",
+      "target": "fe_src_pages_imports"
     },
     {
       "relation": "imports",
@@ -6847,6 +6642,17 @@
       "confidence_score": 1.0,
       "source": "fe_src_lib_api_qs",
       "target": "fe_src_pages_reports"
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
+      "source_location": "L4",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "fe_src_lib_api_uploadfile",
+      "target": "fe_src_pages_imports"
     },
     {
       "relation": "imports",
@@ -7542,6 +7348,17 @@
       "relation": "imports",
       "context": "import",
       "confidence": "EXTRACTED",
+      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
+      "source_location": "L6",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "fe_src_components_ui_button",
+      "target": "fe_src_pages_imports"
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
       "source_file": "../hrms-frontend/src/pages/Payslips.tsx",
       "source_location": "L6",
       "weight": 1.0,
@@ -7685,6 +7502,17 @@
       "relation": "imports",
       "context": "import",
       "confidence": "EXTRACTED",
+      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
+      "source_location": "L6",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "fe_src_components_ui_select",
+      "target": "fe_src_pages_imports"
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
       "source_file": "../hrms-frontend/src/pages/Payslips.tsx",
       "source_location": "L6",
       "weight": 1.0,
@@ -7762,6 +7590,17 @@
       "relation": "imports",
       "context": "import",
       "confidence": "EXTRACTED",
+      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
+      "source_location": "L6",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "fe_src_components_ui_field",
+      "target": "fe_src_pages_imports"
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
       "source_file": "../hrms-frontend/src/pages/Reports.tsx",
       "source_location": "L8",
       "weight": 1.0,
@@ -7828,6 +7667,17 @@
       "relation": "imports",
       "context": "import",
       "confidence": "EXTRACTED",
+      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
+      "source_location": "L6",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "fe_src_components_ui_card",
+      "target": "fe_src_pages_imports"
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
       "source_file": "../hrms-frontend/src/pages/Payslips.tsx",
       "source_location": "L6",
       "weight": 1.0,
@@ -7869,6 +7719,17 @@
       "target": "fe_src_pages_admin_shifts"
     },
     {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
+      "source_location": "L6",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "fe_src_components_ui_badge",
+      "target": "fe_src_pages_imports"
+    },
+    {
       "relation": "calls",
       "context": "call",
       "confidence": "INFERRED",
@@ -7889,6 +7750,17 @@
       "confidence_score": 1.0,
       "source": "fe_src_components_ui_status",
       "target": "fe_src_pages_admin_shifts"
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
+      "source_location": "L6",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "fe_src_components_ui_status",
+      "target": "fe_src_pages_imports"
     },
     {
       "relation": "calls",
@@ -7933,6 +7805,17 @@
       "confidence_score": 1.0,
       "source": "fe_src_components_ui_empty",
       "target": "fe_src_pages_payslips"
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
+      "source_location": "L6",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "fe_src_components_ui_pageheader",
+      "target": "fe_src_pages_imports"
     },
     {
       "relation": "imports",
@@ -8004,12 +7887,34 @@
       "relation": "imports",
       "context": "import",
       "confidence": "EXTRACTED",
+      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
+      "source_location": "L6",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "fe_src_components_ui_table",
+      "target": "fe_src_pages_imports"
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
       "source_file": "../hrms-frontend/src/pages/Reports.tsx",
       "source_location": "L8",
       "weight": 1.0,
       "confidence_score": 1.0,
       "source": "fe_src_components_ui_table",
       "target": "fe_src_pages_reports"
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
+      "source_location": "L6",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "fe_src_components_ui_pager",
+      "target": "fe_src_pages_imports"
     },
     {
       "relation": "imports",
@@ -8054,6 +7959,17 @@
       "confidence_score": 1.0,
       "source": "fe_src_components_ui_modal",
       "target": "fe_src_pages_admin_shifts"
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
+      "source_location": "L6",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "fe_src_components_ui_modal",
+      "target": "fe_src_pages_imports"
     },
     {
       "relation": "imports",
@@ -8310,6 +8226,46 @@
       "confidence_score": 1.0,
       "source": "fe_src_pages_reports",
       "target": "fe_src_pages_reports_trendchart"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
+      "source_location": "L16",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "fe_src_pages_imports",
+      "target": "fe_src_pages_imports_imports"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
+      "source_location": "L11",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "fe_src_pages_imports",
+      "target": "fe_src_pages_imports_job"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
+      "source_location": "L13",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "fe_src_pages_imports",
+      "target": "fe_src_pages_imports_tone"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "../hrms-frontend/src/pages/Imports.tsx",
+      "source_location": "L12",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "fe_src_pages_imports",
+      "target": "fe_src_pages_imports_types"
     }
   ],
   "hyperedges": [
@@ -8421,5 +8377,5 @@
       "source_file": "docs/OPERATIONS.md"
     }
   ],
-  "built_at_commit": "8319ab80df715b0e058a99376449db28bc3081b0"
+  "built_at_commit": "49774d30ef648b021cde53404e6026eab4149214"
 }

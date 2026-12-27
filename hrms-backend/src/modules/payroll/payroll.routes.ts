@@ -3,7 +3,7 @@ import { packCodeFor, regularRunFor } from '../org/entities';
 import { createArrears } from './arrears';
 import { getPack } from '../../packs/registry';
 import { z } from 'zod';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { prisma, withTx } from '../../lib/prisma';
 import { parse, idParam, reqStr, optStr, ymdStr } from '../../lib/validate';
 import { meta } from '../../lib/context';
@@ -19,6 +19,9 @@ import { DEFAULT_RATES, ptOverlap, ratesFor } from './statutory';
 import { BUILT_IN_REGIMES, financialYearOf, pickRegime, slabError } from './tds';
 import * as svc from './payroll.service';
 import { evaluateFormula, formulaRefs, FormulaError } from '../../lib/formula';
+import { expectVersion, versionField } from '../../lib/version';
+import { recordRevision } from '../../lib/revisions';
+import { latestPtVersion } from '../../packs/in';
 
 export const payrollRouter = Router();
 const money = z.number().min(0).max(99_99_99_999.99);
@@ -31,7 +34,7 @@ const compBody = z.object({
   formula: z.string().trim().min(1).max(200).nullable().optional(),
   isTaxable: z.boolean().default(true), isPfWage: z.boolean().default(false), isEsiWage: z.boolean().default(true), sortOrder: z.number().int().min(0).max(999).default(0),
 }).strict();
-const compDto = (c: Prisma.SalaryComponentGetPayload<object>) => ({ id: c.publicId, code: c.code, name: c.name, kind: c.kind, calc: c.calc, formula: c.formula, percent: c.percent ? Number(c.percent) : null, isTaxable: c.isTaxable, isPfWage: c.isPfWage, isEsiWage: c.isEsiWage, sortOrder: c.sortOrder, isActive: c.isActive });
+const compDto = (c: Prisma.SalaryComponentGetPayload<object>) => ({ id: c.publicId, version: c.version, code: c.code, name: c.name, kind: c.kind, calc: c.calc, formula: c.formula, percent: c.percent ? Number(c.percent) : null, isTaxable: c.isTaxable, isPfWage: c.isPfWage, isEsiWage: c.isEsiWage, sortOrder: c.sortOrder, isActive: c.isActive });
 
 payrollRouter.get('/salary-components', permit('payroll_config:read', 'salary_structures:read'), async (_req, res) => {
   res.json({ items: (await prisma.salaryComponent.findMany({ orderBy: { sortOrder: 'asc' } })).map(compDto) });
@@ -93,10 +96,12 @@ payrollRouter.patch('/salary-components/:id', permit('payroll_config:update'), a
   const b = parse(z.object({
     name: reqStr(80).optional(), calc: compBody.shape.calc.optional(), percent: z.number().min(0).max(100).nullable().optional(),
     formula: z.string().trim().min(1).max(200).nullable().optional(), sortOrder: z.number().int().min(0).max(999).optional(), isActive: z.boolean().optional(),
+    ...versionField,
   }).strict(), req.body);
   const c = await withTx(async (tx) => {
     const old = await tx.salaryComponent.findUnique({ where: { publicId: id } });
     if (!old) throw notFound('Salary component');
+    await expectVersion(tx, 'salary_components', Prisma.sql`id = ${old.id}`, b.version);
     const next = { ...old, ...b };
     if (next.calc === 'formula' && !next.formula) throw badRequest('A formula component needs a formula');
     // Re-check every formula against the setup after this change (this one, and any that read this component).
@@ -154,6 +159,7 @@ payrollRouter.put('/payroll/statutory/rates', permit('payroll_config:update'), a
   await withTx(async (tx) => {
     const before = await tx.statutoryConfig.findUnique({ where: { validFrom: toDate(b.validFrom) } });
     await tx.statutoryConfig.upsert({ where: { validFrom: toDate(b.validFrom) }, create: { validFrom: toDate(b.validFrom), rates: b.rates, notes: b.notes }, update: { rates: b.rates, notes: b.notes } });
+    await recordRevision(tx, 'statutory_rates', b.validFrom, b.rates, toDate(b.validFrom), req.auth!.userId); // D-06
     await audit(tx, req.auth!, meta(req), { action: 'update', module: 'payroll.statutory', entityId: b.validFrom, oldValue: before?.rates ?? null, newValue: b.rates });
   });
   res.status(204).end();
@@ -164,10 +170,15 @@ payrollRouter.put('/payroll/statutory/pt/:state', permit('payroll_config:update'
   const slabs = parse(z.array(z.object({ minSalary: money, maxSalary: money.nullable(), amount: money, month: z.number().int().min(1).max(12).nullable().default(null), gender: optStr(20) }).strict()).max(50), req.body);
   const overlap = ptOverlap(slabs.map((x) => ({ ...x, state }))); // D31
   if (overlap) throw badRequest(overlap);
+  // D-06: slabs are versioned by valid_from. Today's date (or ?validFrom=) starts a new version;
+  // slabs already used by a finalised run cannot be edited (DB trigger), only superseded.
+  const { validFrom } = parse(z.object({ validFrom: ymdStr.optional() }).strict(), req.query);
+  const vf = toDate(validFrom ?? ymd(new Date()));
   await withTx(async (tx) => {
-    const before = await tx.ptSlab.findMany({ where: { state } });
-    await tx.ptSlab.deleteMany({ where: { state } });
-    await tx.ptSlab.createMany({ data: slabs.map((s) => ({ ...s, state })) });
+    const before = await tx.ptSlab.findMany({ where: { state, validFrom: vf } });
+    await tx.ptSlab.deleteMany({ where: { state, validFrom: vf } });
+    await tx.ptSlab.createMany({ data: slabs.map((s) => ({ ...s, state, validFrom: vf })) });
+    await recordRevision(tx, 'pt_slabs', `${state}:${ymd(vf)}`, slabs, vf, req.auth!.userId); // D-06
     await audit(tx, req.auth!, meta(req), { action: 'update', module: 'payroll.pt', entityId: state, oldValue: before, newValue: slabs });
   });
   res.status(204).end();
@@ -182,6 +193,7 @@ payrollRouter.put('/payroll/statutory/tax/:fy/:regime', permit('payroll_config:u
     const key = { fyStartYear_regime: { fyStartYear: p.fy, regime: p.regime } };
     const before = await tx.taxSlabConfig.findUnique({ where: key });
     await tx.taxSlabConfig.upsert({ where: key, create: { fyStartYear: p.fy, regime: p.regime, ...b, slabs: b.slabs }, update: { ...b, slabs: b.slabs } });
+    await recordRevision(tx, 'tax_slabs', `${p.fy}:${p.regime}`, b, toDate(`${p.fy}-04-01`), req.auth!.userId); // D-06
     await audit(tx, req.auth!, meta(req), { action: 'update', module: 'payroll.tax_slabs', entityId: `${p.fy}:${p.regime}`, oldValue: before, newValue: b });
   });
   res.status(204).end();
@@ -270,7 +282,7 @@ payrollRouter.get('/salary-structures/:id/preview', permit('salary_structures:re
     month, calendarDays: 30, payableDays: 30, lopDays: 0,
     structure: { lines: s.lines.map((l) => ({ code: l.component.code, name: l.component.name, monthly: Number(l.monthlyAmount), isTaxable: l.component.isTaxable, isPfWage: l.component.isPfWage, isEsiWage: l.component.isEsiWage, sortOrder: l.component.sortOrder })), pfApplicable: s.pfApplicable, esiApplicable: s.esiApplicable, ptApplicable: s.ptApplicable, declaredDeductions: Number(s.declaredDeductions) },
     adjustments: [], rates: await ratesFor(`${ymd(now).slice(0, 7)}-01`), gender: s.employee.gender,
-    ptSlabs: s.employee.location?.state ? await prisma.ptSlab.findMany({ where: { state: s.employee.location.state } }) : [],
+    ptSlabs: s.employee.location?.state ? latestPtVersion(await prisma.ptSlab.findMany({ where: { state: s.employee.location.state, validFrom: { lte: now } } })) : [],
     tax: { regime: pickRegime(BUILT_IN_REGIMES, financialYearOf(month, now.getUTCFullYear()), s.taxRegime), ytdTaxableIncome: 0, ytdTds: 0, monthsLeftInclThis: 12 },
   });
   res.json({ gross: r.gross, deductions: r.deductions, net: r.net, employerCost: r.employerCost, lines: r.lines, statutory: r.statutory });

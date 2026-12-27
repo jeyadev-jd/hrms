@@ -190,6 +190,9 @@
              "notes": {
               "type": "null"
              },
+             "version": {
+              "type": "integer"
+             },
              "createdAt": {
               "type": "string",
               "format": "date-time"
@@ -733,6 +736,9 @@
              "isActive": {
               "type": "boolean"
              },
+             "version": {
+              "type": "integer"
+             },
              "steps": {
               "type": "array",
               "items": {
@@ -828,6 +834,57 @@
     "responses": {
      "204": {
       "description": "204"
+     },
+     "400": {
+      "description": "400",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "integer"
+          },
+          "detail": {
+           "type": "string"
+          },
+          "instance": {
+           "type": "string"
+          },
+          "requestId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          },
+          "fields": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "path": {
+              "type": "string"
+             },
+             "message": {
+              "type": "string"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
      }
     },
     "x-contract": "captured",
@@ -873,6 +930,16 @@
              "type": "integer",
              "minimum": 1,
              "maximum": 720
+            },
+            "managerDepth": {
+             "type": "integer",
+             "minimum": 1,
+             "maximum": 10,
+             "default": 1
+            },
+            "requireAll": {
+             "type": "boolean",
+             "default": false
             }
            },
            "required": [
@@ -882,6 +949,10 @@
           },
           "minItems": 1,
           "maxItems": 5
+         },
+         "version": {
+          "type": "integer",
+          "exclusiveMinimum": 0
          }
         },
         "required": [
@@ -1351,6 +1422,9 @@
             },
             "isLocked": {
              "type": "boolean"
+            },
+            "version": {
+             "type": "integer"
             }
            }
           }
@@ -1784,6 +1858,10 @@
           "type": "string",
           "minLength": 5,
           "maxLength": 500
+         },
+         "version": {
+          "type": "integer",
+          "exclusiveMinimum": 0
          }
         },
         "required": [
@@ -2376,6 +2454,37 @@
    }
   },
   "/api/v1/employees/{id}/shifts": {
+   "post": {
+    "operationId": "post_employees_id_shifts",
+    "tags": [
+     "attendance"
+    ],
+    "x-permissions": [
+     "shifts:create"
+    ],
+    "x-source": "src/modules/attendance/attendance.routes.ts",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "object { id: r.publicId, ...b }"
+     }
+    },
+    "x-contract": "static"
+   },
    "get": {
     "operationId": "get_employees_id_shifts",
     "tags": [
@@ -2630,6 +2739,43 @@
            "type": "string"
           },
           "otpauthUri": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "401",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "integer"
+          },
+          "detail": {
+           "type": "string"
+          },
+          "instance": {
+           "type": "string"
+          },
+          "requestId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "code": {
+           "type": "string"
+          },
+          "message": {
            "type": "string"
           }
          }
@@ -3870,7 +4016,9 @@
            "type": "integer"
           },
           "expiryDate": {
-           "type": "null"
+           "type": "string",
+           "format": "date",
+           "nullable": true
           },
           "isSensitive": {
            "type": "boolean"
@@ -4451,6 +4599,9 @@
              },
              "isActive": {
               "type": "boolean"
+             },
+             "version": {
+              "type": "integer"
              }
             }
            }
@@ -4606,6 +4757,10 @@
          "isActive": {
           "type": "boolean",
           "default": true
+         },
+         "version": {
+          "type": "integer",
+          "exclusiveMinimum": 0
          }
         },
         "required": [
@@ -4976,8 +5131,7 @@
               "type": "string"
              },
              "workEmail": {
-              "type": "string",
-              "nullable": true
+              "type": "string"
              },
              "status": {
               "type": "string"
@@ -4990,12 +5144,11 @@
               "format": "date"
              },
              "probationEndDate": {
-              "type": "null"
+              "type": "string",
+              "format": "date"
              },
              "lastWorkingDate": {
-              "type": "string",
-              "format": "date",
-              "nullable": true
+              "type": "null"
              },
              "department": {
               "type": "object",
@@ -5007,8 +5160,7 @@
                "name": {
                 "type": "string"
                }
-              },
-              "nullable": true
+              }
              },
              "designation": {
               "type": "object",
@@ -5020,8 +5172,7 @@
                "name": {
                 "type": "string"
                }
-              },
-              "nullable": true
+              }
              },
              "location": {
               "type": "object",
@@ -5033,8 +5184,7 @@
                "name": {
                 "type": "string"
                }
-              },
-              "nullable": true
+              }
              },
              "manager": {
               "type": "object",
@@ -5046,8 +5196,7 @@
                "name": {
                 "type": "string"
                }
-              },
-              "nullable": true
+              }
              },
              "user": {
               "type": "object",
@@ -5063,8 +5212,7 @@
                 "type": "array",
                 "items": {}
                }
-              },
-              "nullable": true
+              }
              },
              "version": {
               "type": "integer"
@@ -5073,9 +5221,7 @@
               "type": "null"
              },
              "dateOfBirth": {
-              "type": "string",
-              "format": "date",
-              "nullable": true
+              "type": "null"
              },
              "gender": {
               "type": "null"
@@ -5087,12 +5233,10 @@
               "type": "boolean"
              },
              "uan": {
-              "type": "string",
-              "nullable": true
+              "type": "string"
              },
              "esiNumber": {
-              "type": "string",
-              "nullable": true
+              "type": "string"
              }
             }
            }
@@ -5242,16 +5386,7 @@
            "type": "null"
           },
           "manager": {
-           "type": "object",
-           "properties": {
-            "id": {
-             "type": "string",
-             "format": "uuid"
-            },
-            "name": {
-             "type": "string"
-            }
-           }
+           "type": "null"
           },
           "user": {
            "type": "null"
@@ -5285,6 +5420,43 @@
           },
           "aadhaarNumber": {
            "type": "null"
+          }
+         }
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "422",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "integer"
+          },
+          "detail": {
+           "type": "string"
+          },
+          "instance": {
+           "type": "string"
+          },
+          "requestId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
           }
          }
         }
@@ -6027,7 +6199,8 @@
            "format": "date"
           },
           "probationEndDate": {
-           "type": "null"
+           "type": "string",
+           "format": "date"
           },
           "lastWorkingDate": {
            "type": "null"
@@ -6102,11 +6275,10 @@
            "type": "integer"
           },
           "phone": {
-           "type": "null"
+           "type": "string"
           },
           "dateOfBirth": {
-           "type": "string",
-           "format": "date"
+           "type": "null"
           },
           "gender": {
            "type": "null"
@@ -6124,7 +6296,7 @@
            "type": "string"
           },
           "panNumber": {
-           "type": "string"
+           "type": "null"
           },
           "aadhaarNumber": {
            "type": "null"
@@ -6641,6 +6813,9 @@
              },
              "phone": {
               "type": "string"
+             },
+             "version": {
+              "type": "integer"
              }
             }
            }
@@ -6662,6 +6837,9 @@
              },
              "isPrimary": {
               "type": "boolean"
+             },
+             "version": {
+              "type": "integer"
              }
             }
            }
@@ -6716,6 +6894,183 @@
      }
     },
     "x-contract": "captured"
+   }
+  },
+  "/api/v1/employees/{id}/addresses/{itemId}": {
+   "patch": {
+    "operationId": "patch_employees_id_addresses_itemId",
+    "tags": [
+     "employees"
+    ],
+    "x-permissions": [
+     "employees:update"
+    ],
+    "x-source": "src/modules/employees/employees.routes.ts",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "itemId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "object { id: a.publicId, type: a.type, line1: a"
+     }
+    },
+    "x-contract": "static"
+   }
+  },
+  "/api/v1/employees/{id}/emergency-contacts/{itemId}": {
+   "patch": {
+    "operationId": "patch_employees_id_emergency_contacts_itemId",
+    "tags": [
+     "employees"
+    ],
+    "x-permissions": [
+     "employees:update"
+    ],
+    "x-source": "src/modules/employees/employees.routes.ts",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "itemId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "200",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "name": {
+           "type": "string"
+          },
+          "relation": {
+           "type": "string"
+          },
+          "phone": {
+           "type": "string"
+          },
+          "version": {
+           "type": "integer"
+          }
+         }
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "409",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "integer"
+          },
+          "detail": {
+           "type": "string"
+          },
+          "instance": {
+           "type": "string"
+          },
+          "requestId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-contract": "captured",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+         },
+         "relation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+         },
+         "phone": {
+          "type": "string",
+          "pattern": "^\\+?[0-9]{7,15}$"
+         },
+         "version": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    }
    }
   },
   "/api/v1/employees/{id}/bank-accounts": {
@@ -6801,6 +7156,47 @@
       }
      }
     }
+   }
+  },
+  "/api/v1/employees/{id}/bank-accounts/{itemId}": {
+   "patch": {
+    "operationId": "patch_employees_id_bank_accounts_itemId",
+    "tags": [
+     "employees"
+    ],
+    "x-permissions": [
+     "employee_sensitive:update"
+    ],
+    "x-source": "src/modules/employees/employees.routes.ts",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "itemId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "object { id: acc.publicId, accountNo: `XXXX${ac"
+     }
+    },
+    "x-contract": "static"
    }
   },
   "/api/v1/me/profile-change-requests": {
@@ -7261,6 +7657,29 @@
           },
           "finishedAt": {
            "type": "null"
+          },
+          "totals": {
+           "type": "object",
+           "properties": {
+            "total": {
+             "type": "integer"
+            },
+            "valid": {
+             "type": "integer"
+            },
+            "invalid": {
+             "type": "integer"
+            },
+            "skipped": {
+             "type": "integer"
+            }
+           }
+          },
+          "committedAt": {
+           "type": "null"
+          },
+          "skipInvalid": {
+           "type": "boolean"
           }
          }
         }
@@ -7387,7 +7806,33 @@
              },
              "finishedAt": {
               "type": "string",
-              "format": "date-time"
+              "format": "date-time",
+              "nullable": true
+             },
+             "totals": {
+              "type": "object",
+              "properties": {
+               "total": {
+                "type": "integer"
+               },
+               "valid": {
+                "type": "integer"
+               },
+               "invalid": {
+                "type": "integer"
+               },
+               "skipped": {
+                "type": "integer"
+               }
+              }
+             },
+             "committedAt": {
+              "type": "string",
+              "format": "date-time",
+              "nullable": true
+             },
+             "skipInvalid": {
+              "type": "boolean"
              },
              "errorCount": {
               "type": "integer"
@@ -7530,6 +7975,31 @@
           "finishedAt": {
            "type": "string",
            "format": "date-time"
+          },
+          "totals": {
+           "type": "object",
+           "properties": {
+            "total": {
+             "type": "integer"
+            },
+            "valid": {
+             "type": "integer"
+            },
+            "invalid": {
+             "type": "integer"
+            },
+            "skipped": {
+             "type": "integer"
+            }
+           }
+          },
+          "committedAt": {
+           "type": "string",
+           "format": "date-time",
+           "nullable": true
+          },
+          "skipInvalid": {
+           "type": "boolean"
           }
          }
         }
@@ -7606,6 +8076,29 @@
           },
           "finishedAt": {
            "type": "null"
+          },
+          "totals": {
+           "type": "object",
+           "properties": {
+            "total": {
+             "type": "integer"
+            },
+            "valid": {
+             "type": "integer"
+            },
+            "invalid": {
+             "type": "integer"
+            },
+            "skipped": {
+             "type": "integer"
+            }
+           }
+          },
+          "committedAt": {
+           "type": "null"
+          },
+          "skipInvalid": {
+           "type": "boolean"
           }
          }
         }
@@ -7613,7 +8106,57 @@
       }
      }
     },
-    "x-contract": "captured"
+    "x-contract": "captured",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "skipInvalid": {
+          "type": "boolean",
+          "default": false
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/imports/{id}/recheck": {
+   "post": {
+    "operationId": "post_imports_id_recheck",
+    "tags": [
+     "imports"
+    ],
+    "x-permissions": [
+     "imports:create"
+    ],
+    "x-source": "src/modules/imports/imports.routes.ts",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "object (dto)"
+     }
+    },
+    "x-contract": "static"
    }
   },
   "/api/v1/leave-types": {
@@ -7681,6 +8224,9 @@
              },
              "isActive": {
               "type": "boolean"
+             },
+             "version": {
+              "type": "integer"
              }
             }
            }
@@ -7751,6 +8297,9 @@
           },
           "isActive": {
            "type": "boolean"
+          },
+          "version": {
+           "type": "integer"
           }
          }
         }
@@ -7937,6 +8486,9 @@
           },
           "isActive": {
            "type": "boolean"
+          },
+          "version": {
+           "type": "integer"
           }
          }
         }
@@ -8007,6 +8559,10 @@
          },
          "isActive": {
           "type": "boolean"
+         },
+         "version": {
+          "type": "integer",
+          "exclusiveMinimum": 0
          }
         },
         "additionalProperties": false
@@ -8490,7 +9046,8 @@
      "leave"
     ],
     "x-permissions": [
-     "leave_requests:create"
+     "leave_requests:create",
+     "leave_on_behalf:create"
     ],
     "x-source": "src/modules/leave/leave.routes.ts",
     "security": [
@@ -8570,6 +9127,9 @@
           "createdAt": {
            "type": "string",
            "format": "date-time"
+          },
+          "appliedOnBehalf": {
+           "type": "boolean"
           }
          }
         }
@@ -9060,6 +9620,9 @@
           "createdAt": {
            "type": "string",
            "format": "date-time"
+          },
+          "appliedOnBehalf": {
+           "type": "boolean"
           }
          }
         }
@@ -9534,6 +10097,9 @@
              },
              "isActive": {
               "type": "boolean"
+             },
+             "version": {
+              "type": "integer"
              }
             }
            }
@@ -9625,6 +10191,9 @@
           },
           "isActive": {
            "type": "boolean"
+          },
+          "version": {
+           "type": "integer"
           }
          }
         }
@@ -9842,6 +10411,9 @@
           },
           "isActive": {
            "type": "boolean"
+          },
+          "version": {
+           "type": "integer"
           }
          }
         }
@@ -9944,6 +10516,10 @@
          },
          "isActive": {
           "type": "boolean"
+         },
+         "version": {
+          "type": "integer",
+          "exclusiveMinimum": 0
          }
         },
         "additionalProperties": false
@@ -10088,6 +10664,9 @@
              "isActive": {
               "type": "boolean"
              },
+             "version": {
+              "type": "integer"
+             },
              "parentId": {
               "type": "null"
              },
@@ -10122,41 +10701,7 @@
     "parameters": [],
     "responses": {
      "201": {
-      "description": "object (deptDto)"
-     }
-    },
-    "x-contract": "static"
-   }
-  },
-  "/api/v1/departments/{id}": {
-   "patch": {
-    "operationId": "patch_departments_id",
-    "tags": [
-     "org"
-    ],
-    "x-permissions": [
-     "org:update"
-    ],
-    "x-source": "src/modules/org/org.routes.ts",
-    "security": [
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "200",
+      "description": "201",
       "content": {
        "application/json": {
         "schema": {
@@ -10174,6 +10719,9 @@
           },
           "isActive": {
            "type": "boolean"
+          },
+          "version": {
+           "type": "integer"
           },
           "parentId": {
            "type": "null"
@@ -10227,9 +10775,165 @@
             "type": "null"
            }
           ]
+         }
+        },
+        "required": [
+         "code",
+         "name"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/departments/{id}": {
+   "patch": {
+    "operationId": "patch_departments_id",
+    "tags": [
+     "org"
+    ],
+    "x-permissions": [
+     "org:update"
+    ],
+    "x-source": "src/modules/org/org.routes.ts",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "200",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "code": {
+           "type": "string"
+          },
+          "name": {
+           "type": "string"
+          },
+          "isActive": {
+           "type": "boolean"
+          },
+          "version": {
+           "type": "integer"
+          },
+          "parentId": {
+           "type": "null"
+          },
+          "head": {
+           "type": "null"
+          }
+         }
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "409",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "integer"
+          },
+          "detail": {
+           "type": "string"
+          },
+          "instance": {
+           "type": "string"
+          },
+          "requestId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-contract": "captured",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9_-]+$"
+         },
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+         },
+         "parentId": {
+          "anyOf": [
+           {
+            "type": "string",
+            "format": "uuid"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "headEmployeeId": {
+          "anyOf": [
+           {
+            "type": "string",
+            "format": "uuid"
+           },
+           {
+            "type": "null"
+           }
+          ]
          },
          "isActive": {
           "type": "boolean"
+         },
+         "version": {
+          "type": "integer",
+          "exclusiveMinimum": 0
          }
         },
         "additionalProperties": false
@@ -10283,6 +10987,9 @@
              },
              "isActive": {
               "type": "boolean"
+             },
+             "version": {
+              "type": "integer"
              }
             }
            }
@@ -10367,6 +11074,9 @@
           },
           "isActive": {
            "type": "boolean"
+          },
+          "version": {
+           "type": "integer"
           }
          }
         }
@@ -10399,6 +11109,10 @@
          },
          "isActive": {
           "type": "boolean"
+         },
+         "version": {
+          "type": "integer",
+          "exclusiveMinimum": 0
          }
         },
         "additionalProperties": false
@@ -10490,6 +11204,9 @@
              },
              "isActive": {
               "type": "boolean"
+             },
+             "version": {
+              "type": "integer"
              }
             }
            }
@@ -10561,6 +11278,9 @@
           },
           "isActive": {
            "type": "boolean"
+          },
+          "version": {
+           "type": "integer"
           }
          }
         }
@@ -10727,6 +11447,9 @@
           },
           "isActive": {
            "type": "boolean"
+          },
+          "version": {
+           "type": "integer"
           }
          }
         }
@@ -10814,6 +11537,10 @@
          },
          "isActive": {
           "type": "boolean"
+         },
+         "version": {
+          "type": "integer",
+          "exclusiveMinimum": 0
          }
         },
         "additionalProperties": false
@@ -12067,6 +12794,9 @@
           "amount": {
            "type": "integer"
           },
+          "submissionNo": {
+           "type": "null"
+          },
           "url": {
            "type": "string"
           }
@@ -12139,6 +12869,9 @@
              },
              "amount": {
               "type": "integer"
+             },
+             "submissionNo": {
+              "type": "null"
              },
              "url": {
               "type": "string"
@@ -12216,6 +12949,9 @@
              },
              "amount": {
               "type": "integer"
+             },
+             "submissionNo": {
+              "type": "null"
              },
              "url": {
               "type": "string"
@@ -12537,6 +13273,9 @@
               "type": "string",
               "format": "uuid"
              },
+             "version": {
+              "type": "integer"
+             },
              "code": {
               "type": "string"
              },
@@ -12802,6 +13541,9 @@
            "type": "string",
            "format": "uuid"
           },
+          "version": {
+           "type": "integer"
+          },
           "code": {
            "type": "string"
           },
@@ -12933,6 +13675,10 @@
          },
          "isActive": {
           "type": "boolean"
+         },
+         "version": {
+          "type": "integer",
+          "exclusiveMinimum": 0
          }
         },
         "additionalProperties": false
@@ -13307,6 +14053,16 @@
        "type": "string",
        "minLength": 1,
        "maxLength": 60
+      }
+     },
+     {
+      "name": "validFrom",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+       "format": "date"
       }
      }
     ],
@@ -15003,13 +15759,13 @@
            "type": "integer"
           },
           "gross": {
-           "type": "number"
+           "type": "integer"
           },
           "deductions": {
-           "type": "number"
+           "type": "integer"
           },
           "net": {
-           "type": "number"
+           "type": "integer"
           },
           "employerCost": {
            "type": "number"
@@ -15024,7 +15780,7 @@
            "type": "integer"
           },
           "pt": {
-           "type": "number"
+           "type": "integer"
           },
           "tds": {
            "type": "integer"
@@ -15842,10 +16598,10 @@
            "type": "string"
           },
           "vendorGstin": {
-           "type": "null"
+           "type": "string"
           },
           "placeOfSupply": {
-           "type": "null"
+           "type": "string"
           },
           "hsnSac": {
            "type": "null"
@@ -15863,16 +16619,17 @@
            "type": "string"
           },
           "buyerGstin": {
-           "type": "null"
+           "type": "string",
+           "nullable": true
           },
           "itcReason": {
            "type": "string"
           },
           "cgst": {
-           "type": "integer"
+           "type": "number"
           },
           "sgst": {
-           "type": "integer"
+           "type": "number"
           },
           "igst": {
            "type": "integer"
@@ -15884,7 +16641,7 @@
            "type": "string"
           },
           "vendorTaxId": {
-           "type": "string"
+           "type": "null"
           },
           "taxLines": {
            "type": "array",
@@ -17279,6 +18036,9 @@
             "leave_requests:export": {
              "type": "string"
             },
+            "leave_on_behalf:create": {
+             "type": "string"
+            },
             "leave_policies:create": {
              "type": "string"
             },
@@ -17848,18 +18608,19 @@
             "type": "object",
             "properties": {
              "id": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
              },
              "at": {
               "type": "string",
               "format": "date-time"
              },
              "actorId": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
              },
              "role": {
-              "type": "string",
-              "nullable": true
+              "type": "string"
              },
              "action": {
               "type": "string"
@@ -17869,21 +18630,23 @@
              },
              "entityId": {
               "type": "string",
-              "format": "uuid",
-              "nullable": true
+              "format": "uuid"
              },
              "oldValue": {
-              "type": "null"
+              "type": "object",
+              "properties": {
+               "status": {
+                "type": "string"
+               },
+               "isActive": {
+                "type": "boolean"
+               }
+              },
+              "nullable": true
              },
              "newValue": {
               "type": "object",
               "properties": {
-               "path": {
-                "type": "string"
-               },
-               "method": {
-                "type": "string"
-               },
                "reason": {
                 "type": "string"
                },
@@ -17910,9 +18673,17 @@
                },
                "status": {
                 "type": "string"
+               },
+               "path": {
+                "type": "string"
+               },
+               "method": {
+                "type": "string"
+               },
+               "isActive": {
+                "type": "boolean"
                }
-              },
-              "nullable": true
+              }
              },
              "ip": {
               "type": "string"
@@ -18146,6 +18917,10 @@
              "isDefault": {
               "type": "boolean"
              },
+             "version": {
+              "type": "integer",
+              "nullable": true
+             },
              "validFrom": {
               "type": "string",
               "format": "date-time",
@@ -18349,6 +19124,43 @@
         }
        }
       }
+     },
+     "409": {
+      "description": "409",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "integer"
+          },
+          "detail": {
+           "type": "string"
+          },
+          "instance": {
+           "type": "string"
+          },
+          "requestId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
      }
     },
     "x-contract": "captured",
@@ -18385,6 +19197,10 @@
           "type": "string",
           "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
           "format": "date"
+         },
+         "version": {
+          "type": "integer",
+          "exclusiveMinimum": 0
          }
         },
         "required": [
@@ -18395,6 +19211,97 @@
       }
      }
     }
+   }
+  },
+  "/api/v1/settings/{key}/revisions": {
+   "get": {
+    "operationId": "get_settings_key_revisions",
+    "tags": [
+     "platform"
+    ],
+    "x-permissions": [
+     "settings:read"
+    ],
+    "x-source": "src/modules/platform/platform.routes.ts",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "company.profile",
+        "security.password",
+        "employee.codePattern",
+        "attendance.policy",
+        "attendance.overtime",
+        "attendance.compOff",
+        "leave.policy",
+        "payroll.policy",
+        "platform.modules",
+        "privacy.retention",
+        "payroll.settlement",
+        "payroll.wageRule",
+        "payroll.gratuity",
+        "payroll.bonus",
+        "payroll.lwf",
+        "company.gst",
+        "ae.pension",
+        "ae.gratuity",
+        "ae.savings",
+        "difc.dews"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "200",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "version": {
+              "type": "integer"
+             },
+             "value": {
+              "type": "object",
+              "properties": {
+               "allowBackdatedDays": {
+                "type": "integer"
+               }
+              }
+             },
+             "validFrom": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "createdAt": {
+              "type": "string",
+              "format": "date-time"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-contract": "captured"
    }
   },
   "/api/v1/notification-templates": {
@@ -18437,6 +19344,9 @@
              },
              "body": {
               "type": "string"
+             },
+             "version": {
+              "type": "integer"
              }
             }
            }
@@ -18538,6 +19448,9 @@
           },
           "body": {
            "type": "string"
+          },
+          "version": {
+           "type": "integer"
           }
          }
         }
@@ -18614,6 +19527,10 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 5000
+         },
+         "version": {
+          "type": "integer",
+          "exclusiveMinimum": 0
          }
         },
         "required": [
@@ -19907,6 +20824,9 @@
               "type": "string",
               "format": "uuid"
              },
+             "version": {
+              "type": "integer"
+             },
              "title": {
               "type": "string"
              },
@@ -20045,6 +20965,9 @@
           "id": {
            "type": "string",
            "format": "uuid"
+          },
+          "version": {
+           "type": "integer"
           },
           "title": {
            "type": "string"
@@ -20285,6 +21208,9 @@
            "type": "string",
            "format": "uuid"
           },
+          "version": {
+           "type": "integer"
+          },
           "title": {
            "type": "string"
           },
@@ -20448,6 +21374,10 @@
            "note"
           ],
           "additionalProperties": false
+         },
+         "version": {
+          "type": "integer",
+          "exclusiveMinimum": 0
          }
         },
         "additionalProperties": false
@@ -20590,6 +21520,9 @@
              "requiresMfa": {
               "type": "boolean"
              },
+             "version": {
+              "type": "integer"
+             },
              "permissions": {
               "type": "array",
               "items": {
@@ -20683,6 +21616,9 @@
           },
           "requiresMfa": {
            "type": "boolean"
+          },
+          "version": {
+           "type": "integer"
           }
          }
         }
@@ -20759,80 +21695,175 @@
      "content": {
       "application/json": {
        "schema": {
-        "type": "array",
-        "items": {
-         "type": "object",
-         "properties": {
-          "resource": {
-           "type": "string",
-           "enum": [
-            "users",
-            "roles",
-            "settings",
-            "employees",
-            "employee_sensitive",
-            "org",
-            "attendance",
-            "shifts",
-            "leave_requests",
-            "leave_policies",
-            "anomalies",
-            "documents",
-            "reports",
-            "audit",
-            "approval_flows",
-            "payroll_config",
-            "salary_structures",
-            "payroll_runs",
-            "payslips",
-            "reimbursements",
-            "letters",
-            "announcements",
-            "imports",
-            "overtime",
-            "probation",
-            "privacy",
-            "tax_declarations",
-            "policies",
-            "holidays",
-            "weekly_offs",
-            "assets",
-            "training",
-            "performance",
-            "recruitment"
-           ]
+        "anyOf": [
+         {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "resource": {
+             "type": "string",
+             "enum": [
+              "users",
+              "roles",
+              "settings",
+              "employees",
+              "employee_sensitive",
+              "org",
+              "attendance",
+              "shifts",
+              "leave_requests",
+              "leave_policies",
+              "anomalies",
+              "documents",
+              "reports",
+              "audit",
+              "approval_flows",
+              "payroll_config",
+              "salary_structures",
+              "payroll_runs",
+              "payslips",
+              "reimbursements",
+              "letters",
+              "announcements",
+              "imports",
+              "overtime",
+              "probation",
+              "privacy",
+              "tax_declarations",
+              "policies",
+              "holidays",
+              "weekly_offs",
+              "assets",
+              "training",
+              "performance",
+              "recruitment",
+              "leave_on_behalf"
+             ]
+            },
+            "action": {
+             "type": "string",
+             "enum": [
+              "create",
+              "read",
+              "update",
+              "delete",
+              "approve",
+              "export",
+              "finalise",
+              "mark_paid"
+             ]
+            },
+            "scope": {
+             "type": "string",
+             "enum": [
+              "own",
+              "team",
+              "dept",
+              "all"
+             ]
+            }
+           },
+           "required": [
+            "resource",
+            "action",
+            "scope"
+           ],
+           "additionalProperties": false
           },
-          "action": {
-           "type": "string",
-           "enum": [
-            "create",
-            "read",
-            "update",
-            "delete",
-            "approve",
-            "export",
-            "finalise",
-            "mark_paid"
-           ]
-          },
-          "scope": {
-           "type": "string",
-           "enum": [
-            "own",
-            "team",
-            "dept",
-            "all"
-           ]
-          }
+          "maxItems": 200
          },
-         "required": [
-          "resource",
-          "action",
-          "scope"
-         ],
-         "additionalProperties": false
-        },
-        "maxItems": 200
+         {
+          "type": "object",
+          "properties": {
+           "permissions": {
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "resource": {
+               "type": "string",
+               "enum": [
+                "users",
+                "roles",
+                "settings",
+                "employees",
+                "employee_sensitive",
+                "org",
+                "attendance",
+                "shifts",
+                "leave_requests",
+                "leave_policies",
+                "anomalies",
+                "documents",
+                "reports",
+                "audit",
+                "approval_flows",
+                "payroll_config",
+                "salary_structures",
+                "payroll_runs",
+                "payslips",
+                "reimbursements",
+                "letters",
+                "announcements",
+                "imports",
+                "overtime",
+                "probation",
+                "privacy",
+                "tax_declarations",
+                "policies",
+                "holidays",
+                "weekly_offs",
+                "assets",
+                "training",
+                "performance",
+                "recruitment",
+                "leave_on_behalf"
+               ]
+              },
+              "action": {
+               "type": "string",
+               "enum": [
+                "create",
+                "read",
+                "update",
+                "delete",
+                "approve",
+                "export",
+                "finalise",
+                "mark_paid"
+               ]
+              },
+              "scope": {
+               "type": "string",
+               "enum": [
+                "own",
+                "team",
+                "dept",
+                "all"
+               ]
+              }
+             },
+             "required": [
+              "resource",
+              "action",
+              "scope"
+             ],
+             "additionalProperties": false
+            },
+            "maxItems": 200
+           },
+           "version": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+           }
+          },
+          "required": [
+           "permissions"
+          ],
+          "additionalProperties": false
+         }
+        ]
        }
       }
      }
@@ -21093,16 +22124,93 @@
       "in": "path",
       "required": true,
       "schema": {
-       "type": "string"
+       "type": "string",
+       "format": "uuid"
       }
      }
     ],
     "responses": {
      "204": {
-      "description": "file / download"
+      "description": "204"
+     },
+     "400": {
+      "description": "400",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "integer"
+          },
+          "detail": {
+           "type": "string"
+          },
+          "instance": {
+           "type": "string"
+          },
+          "requestId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          },
+          "fields": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "path": {
+              "type": "string"
+             },
+             "message": {
+              "type": "string"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
      }
     },
-    "x-contract": "static"
+    "x-contract": "captured",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "isActive": {
+          "type": "boolean"
+         },
+         "reason": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 500
+         }
+        },
+        "required": [
+         "isActive",
+         "reason"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    }
    }
   },
   "/api/v1/users/{id}/permission-overrides": {
@@ -21286,7 +22394,8 @@
               "assets",
               "training",
               "performance",
-              "recruitment"
+              "recruitment",
+              "leave_on_behalf"
              ]
             },
             "action": {
@@ -25240,6 +26349,9 @@
               "type": "string",
               "format": "uuid"
              },
+             "version": {
+              "type": "integer"
+             },
              "title": {
               "type": "string"
              },
@@ -25348,6 +26460,9 @@
           "id": {
            "type": "string",
            "format": "uuid"
+          },
+          "version": {
+           "type": "integer"
           },
           "title": {
            "type": "string"

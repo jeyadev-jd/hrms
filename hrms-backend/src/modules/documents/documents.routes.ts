@@ -14,6 +14,8 @@ import { companyName, letterPdf } from '../../lib/pdf';
 import { DOC_TYPES, MAX_UPLOAD, putObject, removeObject, safeName, signDownload, sniff, streamObject, verifyDownload } from '../../lib/storage';
 import { permit } from '../../middleware/core';
 import { assertEmployeeInScope, can, employeeScopeWhere } from '../rbac/rbac.service';
+import { expectVersion, versionField } from '../../lib/version';
+import { Prisma } from '@prisma/client';
 
 export const documentsRouter = Router();
 export const fileRouter = Router();
@@ -141,20 +143,21 @@ const BASE_PLACEHOLDERS = ['employee.name', 'employee.firstName', 'employee.code
 
 documentsRouter.get('/letter-templates', permit('letters:read'), async (_req, res) => {
   const rows = await prisma.letterTemplate.findMany({ orderBy: { name: 'asc' } });
-  res.json({ placeholders: [...BASE_PLACEHOLDERS, 'extra.<name>'], items: rows.map((t) => ({ id: t.publicId, code: t.code, name: t.name, docType: t.docType, body: t.body, isActive: t.isActive })) });
+  res.json({ placeholders: [...BASE_PLACEHOLDERS, 'extra.<name>'], items: rows.map((t) => ({ id: t.publicId, code: t.code, name: t.name, docType: t.docType, body: t.body, isActive: t.isActive, version: t.version })) });
 });
 
 documentsRouter.put('/letter-templates/:code', permit('letters:update'), async (req, res) => {
   const { code } = parse(z.object({ code: z.string().regex(/^[a-z0-9_]{2,40}$/) }).strict(), req.params);
-  const b = parse(z.object({ name: reqStr(120), body: reqStr(20000), docType: z.enum(DOC_KINDS).default('other'), isActive: z.boolean().default(true) }).strict(), req.body);
+  const { version, ...b } = parse(z.object({ name: reqStr(120), body: reqStr(20000), docType: z.enum(DOC_KINDS).default('other'), isActive: z.boolean().default(true), ...versionField }).strict(), req.body);
   const unknown = [...b.body.matchAll(/\{\{\s*([\w.]+)\s*\}\}/g)].map((m) => m[1]).filter((p) => !BASE_PLACEHOLDERS.includes(p) && !/^extra\.\w+$/.test(p));
   if (unknown.length) throw badRequest(`Unknown placeholders: ${unknown.join(', ')}`);
   const t = await withTx(async (tx) => {
+    await expectVersion(tx, 'letter_templates', Prisma.sql`code = ${code}`, version);
     const row = await tx.letterTemplate.upsert({ where: { code }, create: { code, ...b }, update: b });
     await audit(tx, req.auth!, meta(req), { action: 'upsert', module: 'letters.template', entityId: code });
     return row;
   });
-  res.json({ id: t.publicId, code: t.code });
+  res.json({ id: t.publicId, code: t.code, version: t.version });
 });
 
 const fmtDate = (d: Date | null | undefined) => (d ? d.toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '');

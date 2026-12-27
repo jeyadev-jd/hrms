@@ -127,6 +127,9 @@ model EmployeeAddress {
 
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
 
+  /// D-07: optimistic lock; bumped by trigger hrms_bump_version.
+  version Int @default(1)
+
   @@map("employee_addresses")
 }
 
@@ -139,6 +142,9 @@ model EmergencyContact {
   phone      String @db.VarChar(20)
 
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  /// D-07: optimistic lock; bumped by trigger hrms_bump_version.
+  version Int @default(1)
 
   @@map("emergency_contacts")
 }
@@ -171,6 +177,9 @@ model BankAccount {
 
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
 
+  /// D-07: optimistic lock; bumped by trigger hrms_bump_version.
+  version Int @default(1)
+
   @@index([accountBidx])
   @@map("bank_accounts")
 }
@@ -196,6 +205,7 @@ model Document {
 
   employee       Employee        @relation(fields: [employeeId], references: [id], onDelete: Restrict)
   taxDeclaration TaxDeclaration? @relation(fields: [taxDeclarationId], references: [id], onDelete: Restrict)
+  taxProof       TaxProof?
 
   @@index([employeeId])
   @@index([taxDeclarationId])

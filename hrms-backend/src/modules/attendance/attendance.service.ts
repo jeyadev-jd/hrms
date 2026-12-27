@@ -9,6 +9,8 @@ import { distanceM, localDate, minutesBetween, toDate, zonedInstant } from '../.
 import type { AuthContext, RequestMeta } from '../../lib/context';
 import { nonWorkingDays, shiftOn } from './calendar.service';
 import { evaluatePunch } from '../anomaly/anomaly.service';
+import { expectVersion } from '../../lib/version';
+import { Prisma } from '@prisma/client';
 
 
 function shiftWindow(shift: Shift, date: string, tz: string) {
@@ -116,8 +118,10 @@ export async function periodLocked(tx: Tx, date: string, employeeId: bigint) {
 }
 
 /** FR-ATT-009: HR manual correction with reason, audited old -> new. */
-export async function correctDay(ctx: AuthContext, m: RequestMeta, employeeId: bigint, date: string, patch: { status?: DayStatus; firstIn?: Date; lastOut?: Date }, reason: string) {
+export async function correctDay(ctx: AuthContext, m: RequestMeta, employeeId: bigint, date: string, patch: { status?: DayStatus; firstIn?: Date; lastOut?: Date }, reason: string, version?: number) {
   return withTx(async (tx) => {
+    // D-07: lock the day row and compare versions before correcting it.
+    await expectVersion(tx, 'attendance_days', Prisma.sql`employee_id = ${employeeId} AND date = ${toDate(date)}::date`, version);
     const before = await tx.attendanceDay.findUnique({ where: { employeeId_date: { employeeId, date: toDate(date) } } });
     if (before?.isLocked || (await periodLocked(tx, date, employeeId))) throw unprocessable('Attendance for this period is locked', 'LOCKED');
     const worked = patch.firstIn && patch.lastOut ? minutesBetween(patch.firstIn, patch.lastOut) : undefined;

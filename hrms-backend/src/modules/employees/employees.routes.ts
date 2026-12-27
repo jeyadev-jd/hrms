@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { prisma, withTx } from '../../lib/prisma';
 import { parse, idParam, reqStr, optStr, ymdStr, phone } from '../../lib/validate';
 import { meta } from '../../lib/context';
@@ -14,6 +14,7 @@ import { idempotent } from '../../middleware/idempotency';
 import { assertEmployeeInScope, can, employeeScopeWhere } from '../rbac/rbac.service';
 import { empInclude, employeeDto } from './employees.dto';
 import * as svc from './employees.service';
+import { expectVersion, versionField } from '../../lib/version';
 
 export const employeesRouter = Router();
 
@@ -136,7 +137,7 @@ employeesRouter.get('/employees/:id', permit('employees:read'), async (req, res)
   res.json({
     ...employeeDto(e, opts),
     ...(opts.personal ? {
-      addresses: e.addresses.map((a) => ({ id: a.publicId, type: a.type, line1: a.line1, line2: a.line2, city: a.city, state: a.state, postalCode: a.postalCode, country: a.country })),
+      addresses: e.addresses.map((a) => ({ id: a.publicId, type: a.type, line1: a.line1, line2: a.line2, city: a.city, state: a.state, postalCode: a.postalCode, country: a.country, version: a.version })),
       emergencyContacts: e.emergencyContacts.map((c) => ({ id: c.publicId, name: c.name, relation: c.relation, phone: c.phone })),
     } : {}),
     ...(opts.sensitive ? { bankAccounts: e.bankAccounts.map((b) => ({ id: b.publicId, accountNo: mask(`0000${b.last4}`), ifsc: b.ifsc, isPrimary: b.isPrimary })) } : {}),
@@ -231,10 +232,42 @@ employeesRouter.get('/employees/:id/contacts', permit('employees:read'), async (
   ]);
   res.json({
     addresses: addresses.map((a) => ({ id: a.publicId, type: a.type, line1: a.line1, line2: a.line2, city: a.city, state: a.state, postalCode: a.postalCode, country: a.country })),
-    emergencyContacts: contacts.map((c) => ({ id: c.publicId, name: c.name, relation: c.relation, phone: c.phone })),
-    bankAccounts: banks.map((b) => ({ id: b.publicId, accountNo: `XXXX${b.last4}`, ifsc: b.ifsc, isPrimary: b.isPrimary })),
+    emergencyContacts: contacts.map((c) => ({ id: c.publicId, name: c.name, relation: c.relation, phone: c.phone, version: c.version })),
+    bankAccounts: banks.map((b) => ({ id: b.publicId, accountNo: `XXXX${b.last4}`, ifsc: b.ifsc, isPrimary: b.isPrimary, version: b.version })),
     canSeePersonal: v.personal, canSeeBank: v.sensitive,
   });
+});
+
+// N-04: edit one address or emergency contact (version-checked, audited, same scope as create).
+const addrPatch = z.object({ type: z.enum(['current', 'permanent']).optional(), line1: reqStr(200).optional(), line2: optStr(200), city: reqStr(80).optional(), state: reqStr(80).optional(), postalCode: z.string().regex(/^[0-9A-Z -]{3,12}$/i).optional(), country: reqStr(60).optional(), ...versionField }).strict();
+employeesRouter.patch('/employees/:id/addresses/:itemId', permit('employees:update'), async (req, res) => {
+  const p = parse(z.object({ id: z.string().uuid(), itemId: z.string().uuid() }).strict(), req.params);
+  const { version, ...b } = parse(addrPatch, req.body);
+  const employeeId = await ownedOrHr(req, p.id);
+  const a = await withTx(async (tx) => {
+    const row = await tx.employeeAddress.findFirst({ where: { publicId: p.itemId, employeeId } });
+    if (!row) throw notFound('Address');
+    await expectVersion(tx, 'employee_addresses', Prisma.sql`id = ${row.id}`, version);
+    const u = await tx.employeeAddress.update({ where: { id: row.id }, data: b });
+    await audit(tx, req.auth!, meta(req), { action: 'update', module: 'employees.address', entityId: row.publicId, oldValue: { city: row.city, state: row.state, postalCode: row.postalCode }, newValue: b });
+    return u;
+  });
+  res.json({ id: a.publicId, type: a.type, line1: a.line1, line2: a.line2, city: a.city, state: a.state, postalCode: a.postalCode, country: a.country, version: a.version });
+});
+
+employeesRouter.patch('/employees/:id/emergency-contacts/:itemId', permit('employees:update'), async (req, res) => {
+  const p = parse(z.object({ id: z.string().uuid(), itemId: z.string().uuid() }).strict(), req.params);
+  const { version, ...b } = parse(z.object({ name: reqStr(120).optional(), relation: reqStr(40).optional(), phone: phone.optional(), ...versionField }).strict(), req.body);
+  const employeeId = await ownedOrHr(req, p.id);
+  const c = await withTx(async (tx) => {
+    const row = await tx.emergencyContact.findFirst({ where: { publicId: p.itemId, employeeId } });
+    if (!row) throw notFound('Contact');
+    await expectVersion(tx, 'emergency_contacts', Prisma.sql`id = ${row.id}`, version);
+    const u = await tx.emergencyContact.update({ where: { id: row.id }, data: b });
+    await audit(tx, req.auth!, meta(req), { action: 'update', module: 'employees.contact', entityId: row.publicId, oldValue: { name: row.name, relation: row.relation }, newValue: { name: b.name, relation: b.relation, phoneChanged: !!b.phone } });
+    return u;
+  });
+  res.json({ id: c.publicId, name: c.name, relation: c.relation, phone: c.phone, version: c.version });
 });
 
 // ---------- bank accounts (HR direct; employees go through change requests) ----------
@@ -251,4 +284,24 @@ employeesRouter.post('/employees/:id/bank-accounts', permit('employee_sensitive:
     return row;
   });
   res.status(201).json({ id: acc.publicId, accountNo: mask(b.accountNo), ifsc: acc.ifsc, isPrimary: acc.isPrimary });
+});
+
+// N-04: HR changes IFSC / primary flag on a bank account; a new account number means a new account row (history kept).
+employeesRouter.patch('/employees/:id/bank-accounts/:itemId', permit('employee_sensitive:update'), async (req, res) => {
+  const p = parse(z.object({ id: z.string().uuid(), itemId: z.string().uuid() }).strict(), req.params);
+  if (!can(req.auth!, 'employee_sensitive:update', 'all')) throw forbidden();
+  const { version, ...b } = parse(z.object({ ifsc: z.string().toUpperCase().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/).optional(), isPrimary: z.literal(true).optional(), ...versionField }).strict()
+    .refine((x) => x.ifsc || x.isPrimary, 'Nothing to change'), req.body);
+  const e = await prisma.employee.findUnique({ where: { publicId: p.id }, select: { id: true } });
+  if (!e) throw notFound('Employee');
+  const acc = await withTx(async (tx) => {
+    const row = await tx.bankAccount.findFirst({ where: { publicId: p.itemId, employeeId: e.id } });
+    if (!row) throw notFound('Bank account');
+    await expectVersion(tx, 'bank_accounts', Prisma.sql`id = ${row.id}`, version);
+    if (b.isPrimary) await tx.bankAccount.updateMany({ where: { employeeId: e.id, id: { not: row.id } }, data: { isPrimary: false } });
+    const u = await tx.bankAccount.update({ where: { id: row.id }, data: b });
+    await audit(tx, req.auth!, meta(req), { action: 'update', module: 'employees.bank', entityId: row.publicId, oldValue: { ifsc: row.ifsc, isPrimary: row.isPrimary }, newValue: b });
+    return u;
+  });
+  res.json({ id: acc.publicId, accountNo: `XXXX${acc.last4}`, ifsc: acc.ifsc, isPrimary: acc.isPrimary, version: acc.version });
 });

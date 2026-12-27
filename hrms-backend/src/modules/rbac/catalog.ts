@@ -11,6 +11,8 @@ export const RESOURCES = [
   'tax_declarations', 'policies', 'holidays', 'weekly_offs',
   // FR-LTR-001/003/005/006
   'assets', 'training', 'performance', 'recruitment',
+  // Apply leave for another employee without full leave_requests rights.
+  'leave_on_behalf',
 ] as const;
 
 type Grant = [resource: string, actions: readonly string[], scope: Scope];
@@ -32,7 +34,7 @@ export const DEFAULT_ROLES: Record<string, { requiresMfa: boolean; description: 
     requiresMfa: true, description: 'HR team',
     grants: [
       ['users', ['read', 'create'], 'all'], ['settings', ['read', 'update'], 'all'], ['employees', F, 'all'], ['employee_sensitive', F, 'all'],
-      ['org', F, 'all'], ['attendance', F, 'all'], ['shifts', F, 'all'], ['leave_requests', F, 'all'], ['leave_policies', F, 'all'],
+      ['org', F, 'all'], ['attendance', F, 'all'], ['shifts', F, 'all'], ['leave_requests', F, 'all'], ['leave_on_behalf', ['create'], 'all'], ['leave_policies', F, 'all'],
       ['anomalies', F, 'all'], ['documents', F, 'all'], ['reports', F, 'all'], ['audit', R, 'all'], ['approval_flows', F, 'all'],
       ['payroll_config', R, 'all'], ['salary_structures', R, 'all'], ['payroll_runs', R, 'all'], ['payslips', R, 'all'],
       ['reimbursements', ['read', 'approve', 'export'], 'all'],

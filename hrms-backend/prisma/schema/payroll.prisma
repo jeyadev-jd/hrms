@@ -64,6 +64,9 @@ model SalaryComponent {
   lines       SalaryStructureLine[]
   adjustments PayrollAdjustment[]
 
+  /// D-07: optimistic lock; bumped by trigger hrms_bump_version.
+  version Int @default(1)
+
   @@map("salary_components")
 }
 
@@ -283,6 +286,10 @@ model ReimbursementClaim {
   /// Why credit is not available (blocked s.17(5), no company GSTIN, not registered in that state...) - null if eligible.
   itcReason     String?     @map("itc_reason") @db.VarChar(200)
   itcDecidedBy  BigInt?     @map("itc_decided_by")
+  itcDecidedAt  DateTime?   @map("itc_decided_at") @db.Timestamptz
+  /// FR-CLM-001: pack (and version) whose claim-tax rules judged this claim.
+  packCode      String?     @map("pack_code") @db.VarChar(30)
+  packVersion   String?     @map("pack_version") @db.VarChar(20)
   description   String?
   status        ClaimStatus @default(pending)
   createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz
@@ -310,6 +317,8 @@ model TaxDeclaration {
   metroCity          Boolean           @default(false) @map("metro_city")
   /// Old-regime deductions by section, e.g. {"80C": 150000, "80D": 25000}. Capped by the pack's limits.
   sections           Json              @default("{}")
+  /// Incremented on each submit; proofs record which submission they belong to.
+  submissionNo       Int               @default(0) @map("submission_no")
   status             DeclarationStatus @default(draft)
   reviewNote         String?           @map("review_note")
   reviewedBy         BigInt?           @map("reviewed_by")
@@ -320,7 +329,25 @@ model TaxDeclaration {
 
   employee Employee   @relation(fields: [employeeId], references: [id], onDelete: Restrict)
   proofs   Document[]
+  proofRows TaxProof[]
 
   @@unique([employeeId, taxYear])
   @@map("tax_declarations")
+}
+
+/// Structured tax proof: section, amount and the declaration submission it supports (file in documents).
+model TaxProof {
+  id               BigInt   @id @default(autoincrement())
+  taxDeclarationId BigInt   @map("tax_declaration_id")
+  documentId       BigInt   @unique @map("document_id")
+  section          String   @db.VarChar(20)
+  amount           Decimal  @db.Decimal(14, 2)
+  submissionNo     Int      @default(0) @map("submission_no")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  taxDeclaration TaxDeclaration @relation(fields: [taxDeclarationId], references: [id], onDelete: Restrict)
+  document       Document       @relation(fields: [documentId], references: [id], onDelete: Restrict)
+
+  @@index([taxDeclarationId, section], map: "tax_proofs_declaration_idx")
+  @@map("tax_proofs")
 }

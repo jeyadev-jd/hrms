@@ -10,7 +10,7 @@ import { call } from '../../lib/api-client';
 import { tt } from '../../lib/i18n';
 
 type Perm = { resource: string; action: string; scope: string };
-type Role = { id: string; name: string; description: string | null; isSystem: boolean; requiresMfa: boolean; permissions: Perm[] };
+type Role = { id: string; name: string; description: string | null; isSystem: boolean; requiresMfa: boolean; version?: number; permissions: Perm[] };
 type User = { id: string; email: string; isActive: boolean; mfaEnabled: boolean; lastLoginAt: string | null; roles: string[] };
 const SCOPES = ['', 'own', 'team', 'dept', 'all'];
 
@@ -32,7 +32,7 @@ export default function Roles() {
   useEffect(() => { if (role) { setGrid(Object.fromEntries(role.permissions.map((p) => [`${p.resource}:${p.action}`, p.scope]))); setDirty(false); } }, [role]);
   const save = async () => {
     try {
-      await api(`/roles/${role!.id}/permissions`, { method: 'PUT', body: Object.entries(grid).filter(([, s]) => s).map(([k, scope]) => { const [resource, action] = k.split(':'); return { resource, action, scope }; }) });
+      await api(`/roles/${role!.id}/permissions`, { method: 'PUT', body: { version: role!.version, permissions: Object.entries(grid).filter(([, s]) => s).map(([k, scope]) => { const [resource, action] = k.split(':'); return { resource, action, scope }; }) } });
       toast.ok('Permissions saved'); setDirty(false); qc.invalidateQueries({ queryKey: ['roles'] });
     } catch (e) { toast.err(e); }
   };
@@ -105,8 +105,12 @@ function Users({ roles }: { roles: string[] }) {
     setErr(null);
     try { await call('/users/{id}/roles', 'put', { path: { id: edit!.id }, body: picked }); toast.ok('Roles updated'); qc.invalidateQueries({ queryKey: ['users'] }); setEdit(null); } catch (e) { setErr(e); }
   };
-  const toggle = async (u: User) => {
-    try { await api(`/users/${u.id}/status`, { method: 'PATCH', body: { isActive: !u.isActive } }); qc.invalidateQueries({ queryKey: ['users'] }); } catch (e) { toast.err(e); }
+  const [statusFor, setStatusFor] = useState<User | null>(null);
+  const [reason, setReason] = useState('');
+  const toggle = (u: User) => { setReason(''); setErr(null); setStatusFor(u); };
+  const saveStatus = async () => {
+    const u = statusFor!;
+    try { await api(`/users/${u.id}/status`, { method: 'PATCH', body: { isActive: !u.isActive, reason: reason.trim() } }); qc.invalidateQueries({ queryKey: ['users'] }); setStatusFor(null); toast.ok(u.isActive ? 'Account disabled' : 'Account enabled'); } catch (e) { setErr(e); }
   };
   return (
     <Card pad={false} title={tt("Users")} action={<Input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} aria-label={tt("Search users")} placeholder={tt("Search by email")} className="w-56" />}>
@@ -132,6 +136,13 @@ function Users({ roles }: { roles: string[] }) {
           {roles.map((r) => <label key={r} className="flex items-center gap-2"><input type="checkbox" className="size-4 accent-brand-600" checked={picked.includes(r)} onChange={(e) => setPicked(e.target.checked ? [...picked, r] : picked.filter((x) => x !== r))} />{r}</label>)}
           <ErrorText error={err} />
           <div className="flex justify-end gap-2 pt-2"><Button variant="ghost" onClick={() => setEdit(null)}>{tt("Cancel")}</Button><Button variant="primary" disabled={!picked.length} onClick={save}>{tt("Save")}</Button></div>
+        </div>
+      </Modal>
+      <Modal open={!!statusFor} onClose={() => setStatusFor(null)} title={statusFor ? `${statusFor.isActive ? tt('Disable') : tt('Enable')}: ${statusFor.email}` : ''}>
+        <div className="space-y-3">
+          <Field label={tt("Reason")}><Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder={tt("Why? Saved in the audit log")} /></Field>
+          <ErrorText error={err} />
+          <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setStatusFor(null)}>{tt("Cancel")}</Button><Button variant="primary" disabled={reason.trim().length < 5} onClick={saveStatus}>{tt("Save")}</Button></div>
         </div>
       </Modal>
       {access && <UserAccess user={access} onClose={() => setAccess(null)} />}

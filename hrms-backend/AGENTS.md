@@ -130,6 +130,7 @@ src/
                          pdf, export (xlsx/pdf tables), jobs (outbox), dates, pagination, validate, errors
   middleware/            core (authenticate, permit, csrf, request id, errors), idempotency
   modules/<area>/        <area>.routes.ts (+ .service.ts) per SRS area
+  modules/manifest.ts    the single list of areas and their routers; app.ts mounts from it (new area = one entry)
 prisma/schema/           *.prisma by domain; migrations/ (forward only)
 prisma/seed.ts           idempotent seed
 tests/                   vitest + supertest; helpers.ts, global-setup.ts
@@ -180,6 +181,7 @@ Modules:
   - Production requires TLS.
 - **Other building blocks.** Large exports run in the worker (`EXPORT_SYNC_MAX`, My exports). Rate limits share Postgres (`PgRateStore`). Reports read through `reportsDb` (`REPORTS_DATABASE_URL` replica, else the main pool). Talent modules: recruitment, performance, training, assets (`modules/talent`); onboarding/exit checklists; SSO (OpenID Connect) in `modules/auth`; System health at `/system/health`.
 - **Production and measurements.** `../deploy/` holds the production compose stack (nginx TLS, migrate step, ClamAV, limits). `scripts/perf/` has the load and timing scripts; results in `../docs/NFR_VERIFICATION.md`. `npm run test:coverage` gates business-rule line coverage at 80%.
+- **History and guards (D-06, S-03, D-07).** Rules a payroll run reads are versioned in append-only `rule_revisions` (`lib/revisions.ts`); months with a finalised run are closed in the database (`PERIOD_CLOSED`). Allowed status moves live in `workflow_edges` (trigger on each status table): a new status move needs a new row in a migration. Editable records carry `version`; check it with `expectVersion()` (`lib/version.ts`).
 - **Settings.** Add a new setting to `SETTINGS` in `lib/settings.ts` (fields, type, default, owner, pack). The API and the Settings screen pick it up; no other registration.
 - **Review of v0.3.** `../docs/REVIEW_v0.3_RESPONSE.md` tracks each drawback (D) and change (CR): done, partial, open.
 - **Requirement IDs.** Cite the ID in a comment where you implement it (`// FR-LEV-004: …`). The SRS map and the graph rely on it.

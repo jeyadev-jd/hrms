@@ -37,11 +37,16 @@ model LeaveType {
   balances LeaveBalance[]
   ledger   LeaveLedger[]
 
+  /// D-07: optimistic lock; bumped by trigger hrms_bump_version.
+  version Int @default(1)
+
   @@map("leave_types")
 }
 
 model LeaveRequest {
   id          BigInt      @id @default(autoincrement())
+  /// Set when someone applied for the employee (leave on behalf).
+  appliedBy   BigInt?     @map("applied_by")
   publicId    String      @unique @default(uuid()) @map("public_id") @db.Uuid
   employeeId  BigInt      @map("employee_id")
   leaveTypeId BigInt      @map("leave_type_id")

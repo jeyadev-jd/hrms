@@ -1,0 +1,88 @@
+HRMS - who did what
+===================
+Repository: github.com/jeyadev-jd/hrms
+Source: git history (all branches), as of 27 Dec 2026.
+
+
+1. Jeyadev (jeyadev-jd) - project owner, main builder
+-----------------------------------------------------
+Branch: main
+
+10 Dec 2026   4aeef43 + 20c484e + 02ecdfe
+  - Backend (Express, Prisma, PostgreSQL) and frontend (React) built from SRS v0.2.
+  - Auth with 2-step sign-in, roles and permissions, employees, org, attendance,
+    leave ledger, approvals, payroll (PF, ESI, PT, LWF, TDS), GST on claims,
+    documents and letters, reports, imports, privacy, audit log.
+  - SRS v0.3, screen catalogue, AGENTS.md rules, project graph (graphify).
+
+16 Dec 2026   f723681
+  - Multi-country design: core plus country packs (India, UAE mainland, DIFC),
+    response to the v0.3 review, Arabic payslips and letters, UI redesign.
+
+27 Dec 2026   1653e0e
+  - GM design change document rounds 1-3, production readiness (backups, S3 storage,
+    virus scanning, monitoring, alerts), ADGM pack, full Arabic interface.
+
+27 Dec 2026   8319ab8
+  - Recruitment, performance, training, assets; single sign-on; salary formulas;
+    client extensions; SRS v0.4; speed and load checks; implementation checklist.
+
+27 Dec 2026   d66963d, 4a96216, 49774d3
+  - Cleanup of unused code and packages, currency rounding fix, design and HR team
+    documents, universal security review checklist, CI fix, Dependabot set to
+    security fixes only.
+
+After 27 Dec 2026 (this round, not yet committed)
+  - The 9 GM design-change gaps found by comparing with Nikilesh's branch, rebuilt on main:
+    single-use 2-step ticket, Idempotency-Key body check, version checks (409) on every
+    editable record, public ids on logs, settings and rule history plus closed-month guards,
+    nth-level manager and "all must approve" steps, database status-move guards,
+    import totals, edit routes for addresses, contacts and bank accounts.
+  - Nikilesh's own extras ported: leave on behalf, import re-check and skip invalid rows,
+    POST /employees/:id/shifts, reason when disabling an account, structured tax proofs,
+    pack code and credit-decision time on claims.
+  - Module manifest: one list mounts every backend area.
+
+
+2. Ashvin (Ash-044)
+-------------------
+Branch: main (merged)
+
+23 Dec 2026   be44bdc  "Redesign UI and improve responsive layouts across devices"
+  - 44 files, mostly the frontend: 27 pages, shared components, the app layout,
+    index.css and App.tsx, so screens work on phones, tablets and desktops.
+  - Also refreshed the project graph files.
+  - The project graph from this commit is kept; later graph updates merge on top of it.
+
+
+3. Nikilesh (Nikilesh-Gajan)
+----------------------------
+Branch: feature/hrms-backend-integration (not merged into main)
+Based on be44bdc, so it does not contain the work in main after 23 Dec.
+
+27 Dec 2026   1700206  D-06, C-08, S-04
+  - Backend: 27 database migrations (setting and contact versions, single-use 2-step
+    tickets, approval-flow snapshots and levels, log public ids, history integrity,
+    status-move guards, template references), payroll safeguards, India pack changes,
+    37 test files. 149 files.
+
+27 Dec 2026   214b4b6  S-06, N-11
+  - Frontend moved onto a generated API client; list of which screen calls which
+    endpoint; API contract tools and CI checks. 49 files.
+
+27 Dec 2026   f24c811  S-07
+  - Permission matrix, endpoint list, specifications, SRS coverage and status docs;
+    portable graph exports. 15 files.
+
+Notes
+  - His own status page says the migrations were not applied and the tests were not run.
+  - A trial merge into main gave 72 conflicts, so the branch was not merged.
+  - Instead, every feature it had that main lacked was rebuilt on main as new migrations
+    with tests (see section 1, "this round"). Details:
+    docs/BRANCH_COMPARISON_feature-hrms-backend-integration.md
+
+
+4. Automated
+------------
+Dependabot: 8 version-bump pull requests (#1-#8), closed and their branches deleted.
+Dependabot now opens security-fix pull requests only.

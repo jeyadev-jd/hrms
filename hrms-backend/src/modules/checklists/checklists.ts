@@ -9,6 +9,8 @@ import { conflict, forbidden, notFound } from '../../lib/errors';
 import { ymd } from '../../lib/dates';
 import { permit } from '../../middleware/core';
 import { assertEmployeeInScope, can, employeeScopeWhere } from '../rbac/rbac.service';
+import { expectVersion, versionField } from '../../lib/version';
+import { Prisma } from '@prisma/client';
 
 /**
  * FR-LTR-002: onboarding and exit checklists. Templates are data (checklist_templates); tasks are made per
@@ -79,7 +81,7 @@ checklistsRouter.post('/checklist-tasks/:id', async (req, res) => {
 // Templates (HR configuration).
 checklistsRouter.get('/checklist-templates', permit('employees:update'), async (_req, res) => {
   const rows = await prisma.checklistTemplate.findMany({ orderBy: [{ kind: 'asc' }, { sortOrder: 'asc' }] });
-  res.json({ items: rows.map((t) => ({ id: t.publicId, kind: t.kind, title: t.title, owner: t.ownerRole, dueDays: t.dueDays, sortOrder: t.sortOrder, isActive: t.isActive })) });
+  res.json({ items: rows.map((t) => ({ id: t.publicId, kind: t.kind, title: t.title, owner: t.ownerRole, dueDays: t.dueDays, sortOrder: t.sortOrder, isActive: t.isActive, version: t.version })) });
 });
 const tplBody = z.object({ kind: z.enum(['onboarding', 'exit']), title: reqStr(200), owner: z.enum(['hr', 'it', 'manager', 'finance', 'employee']), dueDays: z.number().int().min(-60).max(180), sortOrder: z.number().int().min(0).max(999).default(0) }).strict();
 checklistsRouter.post('/checklist-templates', permit('employees:update'), async (req, res) => {
@@ -96,10 +98,11 @@ checklistsRouter.post('/checklist-templates', permit('employees:update'), async 
 checklistsRouter.patch('/checklist-templates/:id', permit('employees:update'), async (req, res) => {
   if (!can(req.auth!, 'employees:update', 'all')) throw forbidden();
   const { id } = parse(idParam, req.params);
-  const b = parse(tplBody.partial().extend({ isActive: z.boolean().optional() }).strict(), req.body);
+  const { version, ...b } = parse(tplBody.partial().extend({ isActive: z.boolean().optional(), ...versionField }).strict(), req.body);
   await withTx(async (tx) => {
     const t = await tx.checklistTemplate.findUnique({ where: { publicId: id } });
     if (!t) throw notFound('Template');
+    await expectVersion(tx, 'checklist_templates', Prisma.sql`id = ${t.id}`, version);
     const { owner, ...rest } = b;
     await tx.checklistTemplate.update({ where: { id: t.id }, data: { ...rest, ...(owner ? { ownerRole: owner } : {}) } });
     await audit(tx, req.auth!, meta(req), { action: 'update', module: 'checklists', entityId: id, newValue: b });

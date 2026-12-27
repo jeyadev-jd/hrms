@@ -1,6 +1,6 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { prisma, withTx, type Tx } from '../../lib/prisma';
 import { parse, idParam, optStr, reqStr, ymdStr } from '../../lib/validate';
 import { meta } from '../../lib/context';
@@ -11,6 +11,7 @@ import { toDate, ymd } from '../../lib/dates';
 import { listPageQuery, pageArgs, pageResult } from '../../lib/pagination';
 import { permit } from '../../middleware/core';
 import { assertEmployeeInScope, can, employeeScopeWhere } from '../rbac/rbac.service';
+import { expectVersion, versionField } from '../../lib/version';
 
 /**
  * FR-LTR-005 assets, FR-LTR-006 training, FR-LTR-003 performance, FR-LTR-001 recruitment.
@@ -378,7 +379,7 @@ talentRouter.post('/performance-reviews/:id/finalise', permit('performance:appro
 // FR-LTR-001: recruitment (candidate data is HR-only; interviewers see the name and opening only)
 // =====================================================================================================
 const openingOut = (o: Prisma.JobOpeningGetPayload<{ include: { department: true; location: true; _count: { select: { applications: true } } } }>) => ({
-  id: o.publicId, title: o.title, openings: o.openings, description: o.description, status: o.status, createdAt: o.createdAt,
+  id: o.publicId, version: o.version, title: o.title, openings: o.openings, description: o.description, status: o.status, createdAt: o.createdAt,
   department: o.department?.name ?? null, location: o.location?.name ?? null, applications: o._count.applications,
 });
 const openingInclude = { department: true, location: true, _count: { select: { applications: true } } } as const;
@@ -409,11 +410,13 @@ talentRouter.post('/job-openings', permit('recruitment:create'), async (req, res
 talentRouter.patch('/job-openings/:id', permit('recruitment:update'), async (req, res) => {
   hrOnly(req, 'update');
   const { id } = parse(idParam, req.params);
-  const b = parse(z.object({ title: reqStr(200).optional(), openings: z.number().int().min(1).max(500).optional(), description: optStr(5000), status: z.enum(['open', 'on_hold', 'closed']).optional() }).strict(), req.body);
+  const b = parse(z.object({ title: reqStr(200).optional(), openings: z.number().int().min(1).max(500).optional(), description: optStr(5000), status: z.enum(['open', 'on_hold', 'closed']).optional(), ...versionField }).strict(), req.body);
   const out = await withTx(async (tx) => {
     const o = await tx.jobOpening.findUnique({ where: { publicId: id } });
     if (!o) throw notFound('Opening');
-    const u = await tx.jobOpening.update({ where: { id: o.id }, data: b, include: openingInclude });
+    const { version, ...data } = b;
+    await expectVersion(tx, 'job_openings', Prisma.sql`id = ${o.id}`, version);
+    const u = await tx.jobOpening.update({ where: { id: o.id }, data, include: openingInclude });
     await audit(tx, req.auth!, meta(req), { action: 'update', module: 'recruitment', entityId: id, oldValue: { status: o.status, openings: o.openings }, newValue: b });
     return openingOut(u);
   });

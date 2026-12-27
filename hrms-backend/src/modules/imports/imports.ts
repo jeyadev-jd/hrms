@@ -196,6 +196,7 @@ export async function runImport(publicId: string) {
   await prisma.importJob.update({ where: { id: job.id }, data: { status: 'running' } });
   let errors: RowErr[] = [];
   let total = 0;
+  let skipped = 0;
   try {
     const { headers, rows } = await readSheet(await getObject(job.storageKey));
     total = rows.length;
@@ -205,9 +206,17 @@ export async function runImport(publicId: string) {
     else if (rows.length > MAX_ROWS) errors = [{ row: 1, message: `limit is ${MAX_ROWS} rows per file` }];
     else if (job.dryRun) errors = await withTx((tx) => process(tx, job.type, rows, false, job.createdBy));
     else errors = await withTx(async (tx) => {
-      const errs = await process(tx, job.type, rows, true, job.createdBy);
+      let todo = rows;
+      if (job.skipInvalid) {
+        // Re-validate inside this transaction; write only rows with no problems.
+        const bad = new Set((await process(tx, job.type, rows, false, job.createdBy)).map((x) => x.row));
+        todo = rows.filter((r) => !bad.has(r.n));
+        skipped = rows.length - todo.length;
+        if (!todo.length) throw Object.assign(new Error('rows invalid'), { rowErrors: [{ row: 0, message: 'no valid rows to write' }] });
+      }
+      const errs = await process(tx, job.type, todo, true, job.createdBy);
       if (errs.length) throw Object.assign(new Error('rows invalid'), { rowErrors: errs });
-      await audit(tx, null, null, { action: 'import', module: `imports.${job.type}`, entityId: job.publicId, actorId: job.createdBy, newValue: { rows: rows.length, file: job.fileName } });
+      await audit(tx, null, null, { action: 'import', module: `imports.${job.type}`, entityId: job.publicId, actorId: job.createdBy, newValue: { rows: todo.length, skipped, file: job.fileName } });
       return errs;
     });
   } catch (e) {
@@ -216,7 +225,7 @@ export async function runImport(publicId: string) {
   const failed = errors.length > 0;
   await prisma.importJob.update({
     where: { id: job.id },
-    data: { status: failed ? 'failed' : job.dryRun ? 'validated' : 'completed', totalRows: total, okRows: failed ? Math.max(0, total - new Set(errors.map((x) => x.row)).size) : total, errors: errors.slice(0, 1000), finishedAt: new Date() },
+    data: { status: failed ? 'failed' : job.dryRun ? 'validated' : 'completed', totalRows: total, okRows: failed ? Math.max(0, total - new Set(errors.map((x) => x.row)).size) : total - skipped, skippedRows: skipped, committedAt: !failed && !job.dryRun ? new Date() : null, errors: errors.slice(0, 1000), finishedAt: new Date() },
   });
   await withTx((tx) => notify(tx, job.createdBy, { type: 'import', title: `Import ${job.fileName}: ${failed ? `${errors.length} problem(s)` : job.dryRun ? 'ready to commit' : 'done'}`, link: '/imports', email: false }));
 }

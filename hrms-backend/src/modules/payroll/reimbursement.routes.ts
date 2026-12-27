@@ -98,6 +98,7 @@ reimbursementRouter.post('/reimbursements', permit('reimbursements:create'), ide
         cgst: t.cgst, sgst: t.sgst, igst: t.igst, total: t.total, supplyKind: kind, buyerGstin: b.buyerGstin,
         // D23/D24: never set by the claimant; finance decides after the system checks pass.
         itcEligible: false, itcReason: blocker ?? 'Awaiting finance review', description: b.description,
+        packCode: claimPack.pack.code, packVersion: claimPack.pack.version,
       },
       include: inc,
     });
@@ -140,7 +141,7 @@ reimbursementRouter.post('/reimbursements/:id/itc', permit('reimbursements:updat
       ? (!row.vendorTaxId || !vatLine?.rate ? `No recoverable ${row.taxKind.toUpperCase()} on this bill` : VAT_BLOCKED.has(row.category) ? `Input ${row.taxKind.toUpperCase()} on ${row.category} is not recoverable` : null)
       : itcBlocker({ category: row.category, kind: row.supplyKind as SupplyKind, buyerGstin: row.buyerGstin, companyGstins: [companyGst.gstin, ...(companyGst.additionalGstins ?? [])].filter(Boolean), taxType: row.taxType as TaxType, placeOfSupply: row.placeOfSupply, gstRate: Number(row.gstRate) });
     if (b.eligible && blocker) throw unprocessable(blocker, 'ITC_BLOCKED');
-    const out = await tx.reimbursementClaim.update({ where: { id: row.id }, data: { itcEligible: b.eligible, itcReason: b.eligible ? null : (b.reason ?? blocker ?? 'Not claimed by finance'), itcDecidedBy: req.auth!.userId }, include: inc });
+    const out = await tx.reimbursementClaim.update({ where: { id: row.id }, data: { itcEligible: b.eligible, itcReason: b.eligible ? null : (b.reason ?? blocker ?? 'Not claimed by finance'), itcDecidedAt: new Date(), itcDecidedBy: req.auth!.userId }, include: inc });
     await audit(tx, req.auth!, meta(req), { action: 'itc_decision', module: 'reimbursements', entityId: id, oldValue: { itcEligible: row.itcEligible, itcReason: row.itcReason }, newValue: { itcEligible: out.itcEligible, itcReason: out.itcReason } });
     return out;
   });
@@ -232,6 +233,7 @@ async function packTaxClaim(req: Parameters<Parameters<typeof reimbursementRoute
         taxableValue: b.taxableValue, gstRate: 0, taxType: ct.kind.toUpperCase(), total: Math.round((b.taxableValue + amount) * 100) / 100,
         taxKind: ct.kind, vendorTaxId: b.vendorTaxId, taxLines: [{ code: ct.kind.toUpperCase(), rate, amount }], currency: p.entity.currency,
         supplyKind: 'service', itcEligible: false, itcReason: blocker ?? 'Awaiting finance review', description: b.description,
+        packCode: p.pack.code, packVersion: p.pack.version,
       },
       include: inc,
     });

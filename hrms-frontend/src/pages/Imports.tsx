@@ -30,7 +30,9 @@ export default function Imports() {
     try { await uploadFile(`/imports?${new URLSearchParams({ type, fileName: f.name })}`, f); toast.ok('Checking file…'); ref.current!.value = ''; qc.invalidateQueries({ queryKey: ['imports'] }); }
     catch (e) { toast.err(e); } finally { setBusy(false); }
   };
-  const commit = async (id: string) => { try { await call('/imports/{id}/commit', 'post', { path: { id } }); toast.ok('Importing…'); qc.invalidateQueries({ queryKey: ['imports'] }); } catch (e) { toast.err(e); } };
+  const commit = async (id: string, skipInvalid = false) => { try { await call('/imports/{id}/commit', 'post', { path: { id }, body: { skipInvalid } }); toast.ok('Importing…'); qc.invalidateQueries({ queryKey: ['imports'] }); } catch (e) { toast.err(e); } };
+
+  const recheck = async (id: string) => { try { await call('/imports/{id}/recheck', 'post', { path: { id } }); toast.ok('Checking file…'); qc.invalidateQueries({ queryKey: ['imports'] }); } catch (e) { toast.err(e); } };
 
   return (
     <>
@@ -49,10 +51,12 @@ export default function Imports() {
             <tr key={j.id}>
               <td className="font-semibold">{j.fileName}</td>
               <td>{titleCase(j.type)}</td>
-              <td className="num">{j.okRows}/{j.totalRows}</td>
+              <td className="num">{j.totals.valid}/{j.totals.total}{j.totals.skipped ? <span className="text-xs text-muted"> · {j.totals.skipped} {tt('skipped')}</span> : null}</td>
               <td><Status value={TONE[j.status] ?? j.status} /> <span className="text-xs text-muted">{j.status === 'validated' ? 'checked, not saved' : j.status}</span></td>
               <td className="whitespace-nowrap text-end">
                 {!!j.errorCount && <Button size="sm" variant="ghost" onClick={() => setView(j.id)}><Badge tone="red">{j.errorCount}</Badge> {tt("errors")}</Button>}
+                {['validated', 'failed'].includes(j.status) && <Button size="sm" variant="ghost" onClick={() => recheck(j.id)}>{tt("Re-check")}</Button>}
+                {j.status === 'failed' && j.dryRun && j.totals.valid > 0 && <Button size="sm" onClick={() => commit(j.id, true)}>{tt("Import valid rows")}</Button>}
                 {j.status === 'validated' && j.dryRun && <Button size="sm" variant="primary" onClick={() => commit(j.id)}>{tt("Commit")}</Button>}
               </td>
             </tr>

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { prisma, withTx } from '../../lib/prisma';
 import { parse, idParam, reqStr, optStr, ymdStr } from '../../lib/validate';
 import { meta, type AuthContext } from '../../lib/context';
@@ -17,6 +17,7 @@ import { assertEmployeeInScope, employeeScopeWhere, can } from '../rbac/rbac.ser
 import * as svc from './leave.service';
 import { lockBalance, post } from './ledger';
 import { decide } from '../approvals/approvals.service';
+import { expectVersion, versionField } from '../../lib/version';
 
 export const leaveRouter = Router();
 
@@ -36,7 +37,7 @@ async function targetEmployee(ctx: AuthContext, perm: string, publicId?: string)
 type LT = Prisma.LeaveTypeGetPayload<object>;
 const typeDto = (t: LT) => ({
   id: t.publicId, code: t.code, name: t.name, isPaid: t.isPaid, annualQuota: Number(t.annualQuota), accrual: t.accrual,
-  carryForwardLimit: Number(t.carryForwardLimit), encashable: t.encashable, eligibility: t.eligibility, isActive: t.isActive,
+  carryForwardLimit: Number(t.carryForwardLimit), encashable: t.encashable, eligibility: t.eligibility, isActive: t.isActive, version: t.version,
 });
 const typeBody = z.object({
   code: reqStr(10).regex(/^[A-Z0-9]+$/i), name: reqStr(80), isPaid: z.boolean().default(true),
@@ -59,10 +60,11 @@ leaveRouter.post('/leave-types', permit('leave_policies:create'), async (req, re
 });
 leaveRouter.patch('/leave-types/:id', permit('leave_policies:update'), async (req, res) => {
   const { id } = parse(idParam, req.params);
-  const b = parse(typeBody.partial().extend({ isActive: z.boolean().optional() }).strict(), req.body);
+  const { version, ...b } = parse(typeBody.partial().extend({ isActive: z.boolean().optional(), ...versionField }).strict(), req.body);
   const t = await withTx(async (tx) => {
     const before = await tx.leaveType.findUnique({ where: { publicId: id } });
     if (!before) throw notFound('Leave type');
+    await expectVersion(tx, 'leave_types', Prisma.sql`id = ${before.id}`, version);
     const row = await tx.leaveType.update({ where: { id: before.id }, data: { ...b, code: b.code?.toUpperCase() } });
     await audit(tx, req.auth!, meta(req), { action: 'update', module: 'leave.type', entityId: id, ...diff(before, b) });
     return row;
@@ -138,7 +140,7 @@ const reqInclude = { leaveType: true, employee: { select: { publicId: true, firs
 const reqDto = (r: LR) => ({
   id: r.publicId, employee: { id: r.employee.publicId, code: r.employee.employeeCode, name: [r.employee.firstName, r.employee.lastName].filter(Boolean).join(' ') },
   leaveType: { id: r.leaveType.publicId, code: r.leaveType.code }, startDate: ymd(r.startDate), endDate: ymd(r.endDate),
-  isHalfDay: r.isHalfDay, totalDays: Number(r.totalDays), reason: r.reason, status: r.status, createdAt: r.createdAt,
+  isHalfDay: r.isHalfDay, totalDays: Number(r.totalDays), reason: r.reason, status: r.status, createdAt: r.createdAt, appliedOnBehalf: r.appliedBy !== null,
 });
 
 leaveRouter.post('/leave-requests/preview', permit('leave_requests:create'), async (req, res) => {
@@ -147,13 +149,21 @@ leaveRouter.post('/leave-requests/preview', permit('leave_requests:create'), asy
   res.json(await svc.preview(employeeId, b));
 });
 
-leaveRouter.post('/leave-requests', permit('leave_requests:create'), idempotent, async (req, res) => {
+leaveRouter.post('/leave-requests', permit('leave_requests:create', 'leave_on_behalf:create'), idempotent, async (req, res) => {
   const b = parse(z.object({
     leaveTypeId: z.string().uuid(), startDate: ymdStr, endDate: ymdStr, isHalfDay: z.boolean().default(false),
     reason: reqStr(1000, 3), employeeId: z.string().uuid().optional(),
   }).strict().refine((x) => x.endDate >= x.startDate, { message: 'endDate must not be before startDate', path: ['endDate'] })
     .refine((x) => !x.isHalfDay || x.startDate === x.endDate, { message: 'half-day only on single-day leave', path: ['isHalfDay'] }), req.body);
-  const employeeId = await targetEmployee(req.auth!, 'leave_requests:create', b.employeeId);
+  // Own leave needs leave_requests:create. For someone else, leave_on_behalf:create at their scope is enough;
+  // otherwise leave_requests:create at their scope (HR) still works.
+  let employeeId: bigint;
+  if (!b.employeeId || !can(req.auth!, 'leave_on_behalf:create')) {
+    if (!can(req.auth!, 'leave_requests:create')) throw forbidden();
+    employeeId = await targetEmployee(req.auth!, 'leave_requests:create', b.employeeId);
+  } else {
+    employeeId = await targetEmployee(req.auth!, 'leave_on_behalf:create', b.employeeId);
+  }
   const r = await svc.apply(req.auth!, meta(req), { ...b, employeeId });
   res.status(201).json(reqDto(await prisma.leaveRequest.findUniqueOrThrow({ where: { id: r.id }, include: reqInclude })));
 });

@@ -12,6 +12,8 @@ import { notFound, unprocessable } from '../../lib/errors';
 import { toDate, ymd } from '../../lib/dates';
 import { permit } from '../../middleware/core';
 import { PACKS } from '../../packs/registry';
+import { Prisma } from '@prisma/client';
+import { expectVersion, versionField } from '../../lib/version';
 import { defaultEntity, entityIdOf } from './entities';
 
 export const entitiesRouter = Router();
@@ -19,7 +21,7 @@ export const entitiesRouter = Router();
 type E = Awaited<ReturnType<typeof prisma.legalEntity.findFirstOrThrow>>;
 const dto = (e: E) => ({
   id: e.publicId, code: e.code, name: e.name, country: e.country, pack: e.packCode, packFrom: ymd(e.packFrom), packHistory: e.packHistory, currency: e.currency, locale: e.locale,
-  timeZone: e.timeZone, weekendDays: e.weekendDays, registrations: e.registrations, calculatorChoices: e.calculatorChoices, isActive: e.isActive,
+  timeZone: e.timeZone, weekendDays: e.weekendDays, registrations: e.registrations, calculatorChoices: e.calculatorChoices, isActive: e.isActive, version: e.version,
 });
 const packCode = z.string().refine((c) => c in PACKS, 'unknown pack');
 const body = z.object({
@@ -70,10 +72,11 @@ entitiesRouter.post('/legal-entities', permit('org:create'), async (req, res) =>
 
 entitiesRouter.patch('/legal-entities/:id', permit('org:update'), async (req, res) => {
   const { id } = parse(idParam, req.params);
-  const b = parse(body.omit({ code: true }).partial().extend({ isActive: z.boolean().optional() }).strict(), req.body);
+  const { version, ...b } = parse(body.omit({ code: true }).partial().extend({ isActive: z.boolean().optional(), ...versionField }).strict(), req.body);
   const e = await withTx(async (tx) => {
     const before = await tx.legalEntity.findUnique({ where: { publicId: id } });
     if (!before) throw notFound('Legal entity');
+    await expectVersion(tx, 'legal_entities', Prisma.sql`id = ${before.id}`, version);
     const pack = b.pack ?? before.packCode;
     checkChoices(pack, b.calculatorChoices ?? (before.calculatorChoices as Record<string, string>));
     const switching = !!b.pack && b.pack !== before.packCode;

@@ -9,6 +9,8 @@ import { toDate, ymd } from '../../lib/dates';
 import { permit } from '../../middleware/core';
 import { defaultEntity } from './entities';
 import { recomputeDay } from '../attendance/attendance.service';
+import { Prisma } from '@prisma/client';
+import { expectVersion, versionField } from '../../lib/version';
 
 export const orgRouter = Router();
 
@@ -29,8 +31,8 @@ async function idOf(tx: Tx, model: 'department' | 'employee' | 'location' | 'shi
 }
 
 // ---------- departments (FR-ORG-001/004/005) ----------
-const deptDto = (d: { publicId: string; code: string; name: string; isActive: boolean; parent?: { publicId: string } | null; head?: { publicId: string; firstName: string; lastName: string | null } | null }) => ({
-  id: d.publicId, code: d.code, name: d.name, isActive: d.isActive, parentId: d.parent?.publicId ?? null,
+const deptDto = (d: { publicId: string; code: string; name: string; isActive: boolean; version?: number; parent?: { publicId: string } | null; head?: { publicId: string; firstName: string; lastName: string | null } | null }) => ({
+  id: d.publicId, code: d.code, name: d.name, isActive: d.isActive, version: d.version, parentId: d.parent?.publicId ?? null,
   head: d.head ? { id: d.head.publicId, name: [d.head.firstName, d.head.lastName].filter(Boolean).join(' ') } : null,
 });
 const deptInclude = { parent: { select: { publicId: true } }, head: { select: { publicId: true, firstName: true, lastName: true } } } as const;
@@ -60,10 +62,11 @@ orgRouter.post('/departments', permit('org:create'), async (req, res) => {
 
 orgRouter.patch('/departments/:id', permit('org:update'), async (req, res) => {
   const { id } = parse(idParam, req.params);
-  const b = parse(deptBody.partial().extend({ isActive: z.boolean().optional() }).strict(), req.body);
+  const { version, ...b } = parse(deptBody.partial().extend({ isActive: z.boolean().optional(), ...versionField }).strict(), req.body);
   const d = await withTx(async (tx) => {
     const before = await tx.department.findUnique({ where: { publicId: id } });
     if (!before) throw notFound('Department');
+    await expectVersion(tx, 'departments', Prisma.sql`id = ${before.id}`, version);
     const data = {
       code: b.code?.toUpperCase(), name: b.name, isActive: b.isActive,
       parentId: await idOf(tx, 'department', b.parentId), headEmployeeId: await idOf(tx, 'employee', b.headEmployeeId),
@@ -77,7 +80,7 @@ orgRouter.patch('/departments/:id', permit('org:update'), async (req, res) => {
 });
 
 // ---------- designations (FR-ORG-002) ----------
-const desigDto = (d: { publicId: string; code: string; name: string; grade: string | null; isActive: boolean }) => ({ id: d.publicId, code: d.code, name: d.name, grade: d.grade, isActive: d.isActive });
+const desigDto = (d: { publicId: string; code: string; name: string; grade: string | null; isActive: boolean; version?: number }) => ({ id: d.publicId, code: d.code, name: d.name, grade: d.grade, isActive: d.isActive, version: d.version });
 const desigBody = z.object({ code: reqStr(20).regex(/^[A-Z0-9_-]+$/i), name: reqStr(120), grade: optStr(20) }).strict();
 
 orgRouter.get('/designations', permit('org:read'), async (_req, res) => {
@@ -94,10 +97,11 @@ orgRouter.post('/designations', permit('org:create'), async (req, res) => {
 });
 orgRouter.patch('/designations/:id', permit('org:update'), async (req, res) => {
   const { id } = parse(idParam, req.params);
-  const b = parse(desigBody.partial().extend({ isActive: z.boolean().optional() }).strict(), req.body);
+  const { version, ...b } = parse(desigBody.partial().extend({ isActive: z.boolean().optional(), ...versionField }).strict(), req.body);
   const d = await withTx(async (tx) => {
     const before = await tx.designation.findUnique({ where: { publicId: id } });
     if (!before) throw notFound('Designation');
+    await expectVersion(tx, 'designations', Prisma.sql`id = ${before.id}`, version);
     const row = await tx.designation.update({ where: { id: before.id }, data: { ...b, code: b.code?.toUpperCase() } });
     await audit(tx, req.auth!, meta(req), { action: 'update', module: 'org.designation', entityId: id, ...diff(before, b) });
     return row;
@@ -106,11 +110,11 @@ orgRouter.patch('/designations/:id', permit('org:update'), async (req, res) => {
 });
 
 // ---------- locations (FR-ORG-003) ----------
-type Loc = { publicId: string; name: string; address: string | null; state: string | null; zone?: string | null; legalEntity?: { publicId: string; code: string } | null; timeZone: string; geoLat: unknown; geoLng: unknown; geoRadiusM: number | null; geoBlock: boolean; isActive: boolean };
+type Loc = { publicId: string; version?: number; name: string; address: string | null; state: string | null; zone?: string | null; legalEntity?: { publicId: string; code: string } | null; timeZone: string; geoLat: unknown; geoLng: unknown; geoRadiusM: number | null; geoBlock: boolean; isActive: boolean };
 const locDto = (l: Loc) => ({
   id: l.publicId, name: l.name, address: l.address, state: l.state, zone: l.zone ?? null, legalEntity: l.legalEntity ? { id: l.legalEntity.publicId, code: l.legalEntity.code } : null, timeZone: l.timeZone,
   geoFence: l.geoLat != null ? { lat: Number(l.geoLat), lng: Number(l.geoLng), radiusM: l.geoRadiusM, block: l.geoBlock } : null,
-  isActive: l.isActive,
+  isActive: l.isActive, version: l.version,
 });
 const tz = z.string().max(60).refine((t) => { try { new Intl.DateTimeFormat('en', { timeZone: t }); return true; } catch { return false; } }, 'unknown time zone');
 const locBody = z.object({
@@ -134,10 +138,11 @@ orgRouter.post('/locations', permit('org:create'), async (req, res) => {
 });
 orgRouter.patch('/locations/:id', permit('org:update'), async (req, res) => {
   const { id } = parse(idParam, req.params);
-  const { geoFence, legalEntityId, ...b } = parse(locBody.partial().extend({ isActive: z.boolean().optional() }).strict(), req.body);
+  const { geoFence, legalEntityId, version, ...b } = parse(locBody.partial().extend({ isActive: z.boolean().optional(), ...versionField }).strict(), req.body);
   const l = await withTx(async (tx) => {
     const before = await tx.location.findUnique({ where: { publicId: id } });
     if (!before) throw notFound('Location');
+    await expectVersion(tx, 'locations', Prisma.sql`id = ${before.id}`, version);
     const entityId = await entityIdFor(tx, legalEntityId);
     const data = { ...b, ...geoData(geoFence), ...(entityId !== undefined ? { legalEntityId: entityId } : {}) };
     const row = await tx.location.update({ where: { id: before.id }, data, include: { legalEntity: { select: { publicId: true, code: true } } } });

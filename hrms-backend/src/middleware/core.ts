@@ -83,6 +83,8 @@ function fromDb(err: unknown): AppError | null {
   if (/is locked/.test(msg)) return new AppError(409, 'LOCKED', 'Record is locked');
   if (/hierarchy cycle|chain cycle/.test(msg)) return new AppError(409, 'CYCLE', 'Change would create a circular hierarchy');
   if (/append-only/.test(msg)) return new AppError(409, 'IMMUTABLE', 'Record cannot be changed');
+  if (/HRMS_BAD_TRANSITION/.test(msg)) return new AppError(409, 'BAD_TRANSITION', 'This status change is not allowed');
+  if (/HRMS_PERIOD_CLOSED/.test(msg)) return new AppError(409, 'PERIOD_CLOSED', msg.match(/HRMS_PERIOD_CLOSED: ([^\n"]+)/)?.[1] ?? 'Payroll for this month is finalised');
   if (/violates check constraint|23514/.test(msg)) return new AppError(400, 'CONSTRAINT', 'Values violate a data rule');
   return null;
 }

@@ -798,4 +798,10 @@ export const AR: Record<string, string> = {
   "Salary components": "مكوّنات الراتب",
   "Used when a salary is revised with “Company rules”. Fixed components are entered per employee.": "تُستخدم عند تعديل الراتب بـ«قواعد الشركة». المكوّنات الثابتة تُدخل لكل موظف.",
   "of basic": "من الأساسي",
+  "Re-check": "إعادة الفحص",
+  "Import valid rows": "استيراد الصفوف الصحيحة",
+  "skipped": "تم تخطيها",
+  "Why? Saved in the audit log": "السبب؟ يُحفظ في سجل التدقيق",
+  "Account disabled": "تم تعطيل الحساب",
+  "Account enabled": "تم تفعيل الحساب",
 };

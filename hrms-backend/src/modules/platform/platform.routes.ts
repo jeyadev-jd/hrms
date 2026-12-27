@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { OPTIONAL_TYPES } from '../../lib/jobs';
 import { enabledModules, resetModuleCache } from '../../middleware/modules';
 import { z } from 'zod';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { prisma, withTx } from '../../lib/prisma';
 import { parse, idParam, optStr, ymdStr } from '../../lib/validate';
 import { meta } from '../../lib/context';
@@ -13,6 +13,8 @@ import { toDate } from '../../lib/dates';
 import { permit } from '../../middleware/core';
 import { can } from '../rbac/rbac.service';
 import { SETTINGS, SETTING_BY_KEY, getSetting, settingSchema } from '../../lib/settings';
+import { expectVersion, versionField } from '../../lib/version';
+import { recordRevision, revisionsOf } from '../../lib/revisions';
 
 export const platformRouter = Router();
 
@@ -68,8 +70,10 @@ platformRouter.get('/audit-logs', permit('audit:read'), async (req, res) => {
   };
   const rows = await prisma.auditLog.findMany({ where, orderBy: { id: 'desc' }, take: q.limit + 1 });
   const items = rows.slice(0, q.limit);
+  // D-07: public ids only; the cursor is opaque.
+  const actors = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(items.map((a) => a.actorId).filter((x): x is bigint => x !== null))] } }, select: { id: true, publicId: true } })).map((u) => [u.id.toString(), u.publicId]));
   res.json({
-    items: items.map((a) => ({ id: a.id.toString(), at: a.createdAt, actorId: a.actorId?.toString() ?? null, role: a.role, action: a.action, module: a.module, entityId: a.entityId, oldValue: a.oldValue, newValue: a.newValue, ip: a.ip, requestId: a.requestId, result: a.result })),
+    items: items.map((a) => ({ id: a.publicId, at: a.createdAt, actorId: a.actorId ? actors.get(a.actorId.toString()) ?? null : null, role: a.role, action: a.action, module: a.module, entityId: a.entityId, oldValue: a.oldValue, newValue: a.newValue, ip: a.ip, requestId: a.requestId, result: a.result })),
     nextCursor: rows.length > q.limit ? encodeCursor(items.at(-1)!.id) : null,
   });
 });
@@ -80,7 +84,7 @@ platformRouter.get('/settings', permit('settings:read'), async (_req, res) => {
   const rows = new Map((await prisma.setting.findMany()).map((s) => [s.key, s]));
   const items = await Promise.all(SETTINGS.map(async (d) => {
     const row = rows.get(d.key);
-    return { key: d.key, label: d.label, owner: d.owner, pack: d.pack, help: d.help, fields: d.fields, value: await getSetting(d.key), saved: row?.value ?? null, isDefault: !row, validFrom: row?.validFrom ?? null, updatedAt: row?.updatedAt ?? null };
+    return { key: d.key, label: d.label, owner: d.owner, pack: d.pack, help: d.help, fields: d.fields, value: await getSetting(d.key), saved: row?.value ?? null, isDefault: !row, version: row?.version ?? null, validFrom: row?.validFrom ?? null, updatedAt: row?.updatedAt ?? null };
   }));
   res.json({ items, keys: SETTINGS.map((d) => d.key) });
 });
@@ -90,15 +94,24 @@ platformRouter.put('/settings/:key', permit('settings:update'), async (req, res)
   const def = SETTING_BY_KEY.get(key)!;
   // HR Admin may change HR-area settings only ("P" in the matrix); system settings need roles:update (Super Admin).
   if (def.owner === 'system' && !can(req.auth!, 'roles:update', 'all')) throw forbidden('Only Super Admin can change system settings');
-  const b = parse(z.object({ value: settingSchema(def), validFrom: ymdStr.optional() }).strict(), req.body);
+  const b = parse(z.object({ value: settingSchema(def), validFrom: ymdStr.optional(), ...versionField }).strict(), req.body);
   await withTx(async (tx) => {
     const before = await tx.setting.findUnique({ where: { key } });
+    if (before) await expectVersion(tx, 'settings', Prisma.sql`key = ${key}`, b.version);
     const data = { value: b.value as Prisma.InputJsonValue, validFrom: b.validFrom ? toDate(b.validFrom) : new Date(), updatedBy: req.auth!.userId };
     await tx.setting.upsert({ where: { key }, create: { key, ...data }, update: data });
+    await recordRevision(tx, 'setting', key, b.value, data.validFrom, req.auth!.userId); // D-06
     await audit(tx, req.auth!, meta(req), { action: 'update', module: 'settings', entityId: key, oldValue: before?.value ?? null, newValue: b });
   });
   if (key === 'platform.modules') resetModuleCache();
   res.status(204).end();
+});
+
+// D-06: change history of one setting (newest first).
+platformRouter.get('/settings/:key/revisions', permit('settings:read'), async (req, res) => {
+  const { key } = parse(z.object({ key: z.enum(SETTINGS.map((d) => d.key) as [string, ...string[]]) }).strict(), req.params);
+  const rows = await revisionsOf(prisma, 'setting', key);
+  res.json({ items: rows.map((r) => ({ version: r.version, value: r.value, validFrom: r.validFrom, createdAt: r.createdAt })) });
 });
 
 // ---------- N-10: email templates ----------
@@ -109,19 +122,20 @@ const tplCode = z.object({ code: z.string().regex(/^[a-z0-9_.]{2,60}$/) }).stric
 platformRouter.get('/notification-templates', permit('settings:read'), async (_req, res) => {
   const rows = await prisma.notificationTemplate.findMany({ orderBy: { code: 'asc' } });
   const types = await prisma.notification.groupBy({ by: ['type'] });
-  res.json({ items: rows.map((t) => ({ code: t.code, channel: t.channel, subject: t.subject, body: t.body })), knownTypes: types.map((t) => t.type).sort() });
+  res.json({ items: rows.map((t) => ({ code: t.code, channel: t.channel, subject: t.subject, body: t.body, version: t.version })), knownTypes: types.map((t) => t.type).sort() });
 });
 
 platformRouter.put('/notification-templates/:code', permit('settings:update'), async (req, res) => {
   const { code } = parse(tplCode, req.params);
-  const b = parse(z.object({ subject: z.string().trim().min(1).max(200).regex(/^[^\r\n]*$/, 'one line only'), body: z.string().trim().min(1).max(5000) }).strict(), req.body);
+  const { version, ...b } = parse(z.object({ subject: z.string().trim().min(1).max(200).regex(/^[^\r\n]*$/, 'one line only'), body: z.string().trim().min(1).max(5000), ...versionField }).strict(), req.body);
   const out = await withTx(async (tx) => {
     const before = await tx.notificationTemplate.findUnique({ where: { code } });
+    if (before) await expectVersion(tx, 'notification_templates', Prisma.sql`code = ${code}`, version);
     const t = await tx.notificationTemplate.upsert({ where: { code }, create: { code, channel: 'email', ...b }, update: b });
     await audit(tx, req.auth!, meta(req), { action: before ? 'update' : 'create', module: 'notification_template', entityId: code, oldValue: before ? { subject: before.subject } : undefined, newValue: { subject: b.subject } });
     return t;
   });
-  res.json({ code: out.code, channel: out.channel, subject: out.subject, body: out.body });
+  res.json({ code: out.code, channel: out.channel, subject: out.subject, body: out.body, version: out.version });
 });
 
 /** Remove a template: that notification type goes back to the built-in email. */

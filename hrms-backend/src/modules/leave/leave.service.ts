@@ -118,7 +118,7 @@ export async function apply(ctx: AuthContext, m: RequestMeta, input: ApplyInput)
 
     // Exclusion constraint rejects overlap with pending/approved leave (FR-LEV-005) -> mapped to 409 OVERLAP.
     const req = await tx.leaveRequest.create({
-      data: { employeeId: emp.id, leaveTypeId: type.id, startDate: toDate(input.startDate), endDate: toDate(input.endDate), isHalfDay: input.isHalfDay, totalDays: days, reason: input.reason, status: 'pending' },
+      data: { employeeId: emp.id, appliedBy: ctx.employeeId === emp.id ? null : ctx.userId, leaveTypeId: type.id, startDate: toDate(input.startDate), endDate: toDate(input.endDate), isHalfDay: input.isHalfDay, totalDays: days, reason: input.reason, status: 'pending' },
     });
     await tx.leaveRequestHistory.create({ data: { leaveRequestId: req.id, fromStatus: null, toStatus: 'pending', changedBy: ctx.userId } });
     await post(tx, key, 'reserve', days, { leaveRequestId: req.id, createdBy: ctx.userId }); // FR-LEV-006

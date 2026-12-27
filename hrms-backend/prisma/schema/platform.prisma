@@ -38,12 +38,16 @@ model NotificationTemplate {
   subject String
   body    String
 
+  /// D-07: optimistic lock; bumped by trigger hrms_bump_version.
+  version Int @default(1)
+
   @@map("notification_templates")
 }
 
 /// Partitioned by month in raw SQL; app role has INSERT/SELECT only.
 model AuditLog {
   id        BigInt      @default(autoincrement())
+  publicId  String      @default(uuid()) @map("public_id") @db.Uuid
   createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz
   actorId   BigInt?     @map("actor_id")
   role      String?     @db.VarChar(200)
@@ -70,17 +74,22 @@ model Setting {
   updatedBy BigInt?  @map("updated_by")
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
+  /// D-07: optimistic lock; bumped by trigger hrms_bump_version.
+  version Int @default(1)
+
   @@map("settings")
 }
 
 model IdempotencyKey {
-  userId     BigInt   @map("user_id")
-  key        String   @db.VarChar(100)
-  method     String   @db.VarChar(10)
-  path       String
-  statusCode Int      @map("status_code")
-  body       Json
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  userId      BigInt   @map("user_id")
+  key         String   @db.VarChar(100)
+  method      String   @db.VarChar(10)
+  path        String
+  statusCode  Int      @map("status_code")
+  body        Json
+  /// D-07: sha256 of method, path and canonical body; a different request under the same key is rejected.
+  requestHash String?  @map("request_hash") @db.Char(64)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   @@id([userId, key])
   @@map("idempotency_keys")
@@ -108,4 +117,18 @@ model SystemHeartbeat {
   info      Json     @default("{}")
 
   @@map("system_heartbeats")
+}
+
+/// D-06: append-only history of every rule a payroll run reads (settings, statutory rates, PT and tax slabs).
+model RuleRevision {
+  kind      String   @db.VarChar(30)
+  key       String   @db.VarChar(80)
+  version   Int
+  value     Json
+  validFrom DateTime? @map("valid_from") @db.Date
+  changedBy BigInt?  @map("changed_by")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@id([kind, key, version])
+  @@map("rule_revisions")
 }

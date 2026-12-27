@@ -62,6 +62,7 @@ model EmployeeShift {
 
 model AttendanceEvent {
   id         BigInt      @id @default(autoincrement())
+  publicId   String      @unique @default(uuid()) @map("public_id") @db.Uuid
   employeeId BigInt      @map("employee_id")
   punchedAt  DateTime    @map("punched_at") @db.Timestamptz
   type       PunchType
@@ -98,6 +99,9 @@ model AttendanceDay {
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
   shift    Shift?   @relation(fields: [shiftId], references: [id], onDelete: Restrict)
 
+  /// D-07: optimistic lock; bumped by trigger hrms_bump_version.
+  version Int @default(1)
+
   @@unique([employeeId, date])
   @@index([date, status])
   @@map("attendance_days")
@@ -130,6 +134,9 @@ model AnomalyRule {
   location  Location?           @relation(fields: [locationId], references: [id], onDelete: Restrict)
   anomalies AttendanceAnomaly[]
 
+  /// D-07: optimistic lock; bumped by trigger hrms_bump_version.
+  version Int @default(1)
+
   @@unique([code, locationId])
   @@map("anomaly_rules")
 }
@@ -153,6 +160,9 @@ model AttendanceAnomaly {
   event    AttendanceEvent? @relation(fields: [eventId], references: [id], onDelete: Restrict)
   employee Employee         @relation(fields: [employeeId], references: [id], onDelete: Restrict)
   rule     AnomalyRule?     @relation(fields: [ruleId], references: [id], onDelete: Restrict)
+
+  /// D-07: optimistic lock; bumped by trigger hrms_bump_version.
+  version Int @default(1)
 
   @@index([status, createdAt])
   @@index([employeeId])

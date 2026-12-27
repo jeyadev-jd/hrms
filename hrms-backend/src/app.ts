@@ -1,9 +1,5 @@
 import { moduleGate } from './middleware/modules';
-import { talentRouter } from './modules/talent/talent.routes';
-import { exportsRouter } from './modules/platform/exports';
-import { checklistsRouter } from './modules/checklists/checklists';
-import { statementRouter } from './modules/payroll/statement.routes';
-import { systemRouter } from './modules/platform/system.routes';
+import { mountedRouters } from './modules/manifest';
 import express from 'express';
 import { healthDetails, metricsText, requireMetricsToken } from './lib/monitor';
 import helmet from 'helmet';
@@ -18,27 +14,7 @@ import { authenticate, errorHandler, problem, requestId } from './middleware/cor
 import { contractMiddleware } from './lib/contract';
 import { AppError } from './lib/errors';
 import { authRouter } from './modules/auth/auth.routes';
-import { rbacRouter } from './modules/rbac/rbac.routes';
-import { orgRouter } from './modules/org/org.routes';
-import { entitiesRouter } from './modules/org/entities.routes';
-import { employeesRouter } from './modules/employees/employees.routes';
-import { profileChangeRouter } from './modules/employees/profile-change.routes';
-import { attendanceRouter } from './modules/attendance/attendance.routes';
-import { leaveRouter } from './modules/leave/leave.routes';
-import { approvalsRouter } from './modules/approvals/approvals.routes';
-import { anomalyRouter } from './modules/anomaly/anomaly.routes';
-import { platformRouter } from './modules/platform/platform.routes';
-import { dashboardRouter } from './modules/dashboard/dashboard.routes';
-import { payrollRouter } from './modules/payroll/payroll.routes';
-import { payrollFilesRouter } from './modules/payroll/payroll-files.routes';
-import { reimbursementRouter } from './modules/payroll/reimbursement.routes';
-import { declarationRouter } from './modules/payroll/declaration.routes';
-import { documentsRouter, fileRouter } from './modules/documents/documents.routes';
-import { commsRouter } from './modules/comms/comms.routes';
-import { workforceRouter } from './modules/workforce/workforce.routes';
-import { reportsRouter } from './modules/reports/reports.routes';
-import { importsRouter } from './modules/imports/imports.routes';
-import { privacyRouter } from './modules/privacy/privacy.routes';
+import { fileRouter } from './modules/documents/documents.routes';
 
 import { rateStore } from './lib/rate-limit';
 export function createApp() {
@@ -71,7 +47,7 @@ export function createApp() {
   api.use(fileRouter); // signed, short-lived download links carry their own authorisation
   api.use(authenticate); // everything below needs a session
   api.use(moduleGate); // FR-MOD-001: switched-off modules answer 404
-  for (const r of [platformRouter, dashboardRouter, rbacRouter, orgRouter, entitiesRouter, employeesRouter, profileChangeRouter, attendanceRouter, leaveRouter, approvalsRouter, anomalyRouter, payrollRouter, payrollFilesRouter, reimbursementRouter, declarationRouter, documentsRouter, commsRouter, workforceRouter, reportsRouter, importsRouter, privacyRouter, talentRouter, exportsRouter, checklistsRouter, statementRouter, systemRouter]) api.use(r);
+  for (const r of mountedRouters()) api.use(r); // src/modules/manifest.ts
   app.use('/api/v1', api);
 
   app.use((_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'Route not found')));

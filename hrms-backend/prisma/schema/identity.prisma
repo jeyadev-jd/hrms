@@ -32,6 +32,7 @@ model User {
   delegationsGiven    ApprovalDelegation[]     @relation("DelegationFrom")
   delegationsReceived ApprovalDelegation[]     @relation("DelegationTo")
   resetTokens         PasswordResetToken[]
+  mfaTickets          MfaTicket[]
   roles               UserRole[]
   overrides           UserPermissionOverride[]
   notifications       Notification[]
@@ -86,6 +87,9 @@ model Role {
   users       UserRole[]
   steps       ApprovalStep[]
 
+  /// D-07: optimistic lock; bumped by trigger hrms_bump_version.
+  version Int @default(1)
+
   @@map("roles")
 }
 
@@ -137,4 +141,18 @@ model UserPermissionOverride {
 
   @@unique([userId, permissionId])
   @@map("user_permission_overrides")
+}
+
+/// C-01: single-use 2-step ticket. The signed ticket carries jti; verify consumes the row once.
+model MfaTicket {
+  jti        String    @id @db.Uuid
+  userId     BigInt    @map("user_id")
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("mfa_tickets")
 }

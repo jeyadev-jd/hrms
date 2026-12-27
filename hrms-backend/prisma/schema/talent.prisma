@@ -144,6 +144,9 @@ model JobOpening {
   location     Location?     @relation(fields: [locationId], references: [id], onDelete: Restrict)
   applications Application[]
 
+  /// D-07: optimistic lock; bumped by trigger hrms_bump_version.
+  version Int @default(1)
+
   @@map("job_openings")
 }
 

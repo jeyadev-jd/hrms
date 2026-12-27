@@ -12,6 +12,8 @@ import { notFound, unprocessable } from '../../lib/errors';
 import { permit } from '../../middleware/core';
 import { canAct, decide, myRequests, pendingFor } from './approvals.service';
 import { listPageQuery, pageResult } from '../../lib/pagination';
+import { Prisma } from '@prisma/client';
+import { expectVersion, versionField } from '../../lib/version';
 
 export const approvalsRouter = Router();
 
@@ -35,8 +37,8 @@ approvalsRouter.get('/approval-flows', permit('approval_flows:read'), async (_re
   const flows = await prisma.approvalFlow.findMany({ include: { steps: { orderBy: { level: 'asc' }, include: { role: { select: { name: true } } } } } });
   res.json({
     items: flows.map((f) => ({
-      requestType: f.requestType, isActive: f.isActive,
-      steps: f.steps.map((s) => ({ level: s.level, approverRule: s.approverRule, role: s.role?.name ?? null, userId: s.userId?.toString() ?? null, minDays: s.minDays ? Number(s.minDays) : null, escalateAfterH: s.escalateAfterH })),
+      requestType: f.requestType, isActive: f.isActive, version: f.version,
+      steps: f.steps.map((s) => ({ level: s.level, approverRule: s.approverRule, managerDepth: s.managerDepth, requireAll: s.requireAll, role: s.role?.name ?? null, userId: s.userId?.toString() ?? null, minDays: s.minDays ? Number(s.minDays) : null, escalateAfterH: s.escalateAfterH })),
     })),
   });
 });
@@ -49,12 +51,16 @@ approvalsRouter.put('/approval-flows/:type', permit('approval_flows:update'), as
       approverRule: z.enum(['manager', 'dept_head', 'role', 'user']),
       role: z.string().max(60).optional(), userId: z.string().uuid().optional(),
       minDays: z.number().min(0.5).max(365).optional(), escalateAfterH: z.number().int().min(1).max(720).optional(),
-    }).strict()).min(1).max(5),
+      managerDepth: z.number().int().min(1).max(10).default(1), requireAll: z.boolean().default(false),
+    }).strict().refine((x) => x.managerDepth === 1 || x.approverRule === 'manager', { message: 'managerDepth applies to the manager rule only', path: ['managerDepth'] })).min(1).max(5),
+    ...versionField,
   }).strict(), req.body);
 
   await withTx(async (tx) => {
     const before = await tx.approvalFlow.findUnique({ where: { requestType: type }, include: { steps: true } });
-    const flow = await tx.approvalFlow.upsert({ where: { requestType: type }, create: { requestType: type, isActive: b.isActive }, update: { isActive: b.isActive } });
+    if (before) await expectVersion(tx, 'approval_flows', Prisma.sql`id = ${before.id}`, b.version);
+    // Steps live in their own table, so bump the flow's version explicitly (D-07).
+    const flow = await tx.approvalFlow.upsert({ where: { requestType: type }, create: { requestType: type, isActive: b.isActive }, update: { isActive: b.isActive, version: { increment: 1 } } });
     // Past actions keep their level number; their step link is set to NULL (FK ON DELETE SET NULL).
     await tx.approvalStep.deleteMany({ where: { flowId: flow.id } });
     for (const [i, s] of b.steps.entries()) {
@@ -62,7 +68,7 @@ approvalsRouter.put('/approval-flows/:type', permit('approval_flows:update'), as
       if (s.role && !role) throw notFound('Role');
       const user = s.userId ? await tx.user.findUnique({ where: { publicId: s.userId } }) : null;
       if (s.userId && !user) throw notFound('User');
-      await tx.approvalStep.create({ data: { flowId: flow.id, level: i + 1, approverRule: s.approverRule, roleId: role?.id, userId: user?.id, minDays: s.minDays, escalateAfterH: s.escalateAfterH } });
+      await tx.approvalStep.create({ data: { flowId: flow.id, level: i + 1, approverRule: s.approverRule, roleId: role?.id, userId: user?.id, minDays: s.minDays, escalateAfterH: s.escalateAfterH, managerDepth: s.managerDepth, requireAll: s.requireAll } });
     }
     await audit(tx, req.auth!, meta(req), { action: 'update', module: 'approval_flows', entityId: type, oldValue: before, newValue: b });
   });

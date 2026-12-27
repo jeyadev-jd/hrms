@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { grantsNeedMfa } from '../rbac/catalog';
 import { generateSecret, generateURI, verifySync } from 'otplib';
 import { prisma, withTx } from '../../lib/prisma';
@@ -72,21 +73,27 @@ export async function afterPrimaryAuth(
   });
   if (grantsNeedMfa(grants.map((g) => ({ resource: g.permission.resource, scope: g.scope })))
     || user.roles.some((r) => r.role.requiresMfa || grantsNeedMfa(r.role.permissions.map((p) => ({ resource: p.permission.resource, scope: p.scope }))))) {
-    const ticket = signToken({ typ: 'mfa', sub: user.publicId }, policy.mfaTicketTtlSec);
+    // C-01: single-use ticket. The row is consumed by a successful verify; wrong codes count toward lockout.
+    const jti = crypto.randomUUID();
+    await prisma.mfaTicket.create({ data: { jti, userId: user.id, expiresAt: new Date(Date.now() + policy.mfaTicketTtlSec * 1000) } });
+    const ticket = signToken({ typ: 'mfa', sub: user.publicId, jti }, policy.mfaTicketTtlSec);
     return { kind: 'mfa', ticket, setupRequired: !user.mfaEnabled };
   }
   return startSession(user.id, user.publicId, opts.skipPasswordChange ? false : user.mustChangePassword, m);
 }
 
 async function userFromTicket(ticket: string) {
-  const { sub } = verifyToken<{ sub: string }>(ticket, 'mfa');
+  const { sub, jti } = verifyToken<{ sub: string; jti?: string }>(ticket, 'mfa');
   const user = await prisma.user.findUnique({ where: { publicId: sub } });
-  if (!user || !user.isActive) throw unauthorized();
-  return user;
+  if (!user || !user.isActive || !jti) throw unauthorized();
+  const t = await prisma.mfaTicket.findUnique({ where: { jti } });
+  if (!t || t.userId !== user.id || t.consumedAt || t.expiresAt <= new Date()) throw unauthorized('Sign-in step expired. Sign in again.');
+  if (user.lockedUntil && user.lockedUntil > new Date()) throw new AppError(429, 'ACCOUNT_LOCKED', 'Too many failed attempts. Try again later.');
+  return { user, jti };
 }
 
 export async function mfaSetup(ticket: string) {
-  const user = await userFromTicket(ticket);
+  const { user } = await userFromTicket(ticket);
   if (user.mfaEnabled) throw new AppError(409, 'MFA_ALREADY_ENABLED', 'MFA is already set up');
   const secret = generateSecret();
   await prisma.user.update({ where: { id: user.id }, data: { mfaSecret: encrypt(secret) } });
@@ -94,13 +101,22 @@ export async function mfaSetup(ticket: string) {
 }
 
 export async function mfaVerify(ticket: string, code: string, m: RequestMeta) {
-  const user = await userFromTicket(ticket);
+  const { user, jti } = await userFromTicket(ticket);
   if (!user.mfaSecret) throw badRequest('MFA has not been set up');
   const valid = verifySync({ secret: decrypt(user.mfaSecret), token: code, epochTolerance: 30 }).valid;
   if (!valid) {
+    // C-01: wrong codes count toward the same lockout as wrong passwords; a lock also burns the ticket.
+    const u = await prisma.user.update({ where: { id: user.id }, data: { failedAttempts: { increment: 1 } }, select: { failedAttempts: true } });
+    if (u.failedAttempts >= policy.maxFailedLogins) {
+      await prisma.user.update({ where: { id: user.id }, data: { failedAttempts: 0, lockedUntil: new Date(Date.now() + policy.lockMinutes * 60_000) } });
+      await prisma.mfaTicket.updateMany({ where: { jti, consumedAt: null }, data: { consumedAt: new Date() } });
+    }
     await audit(prisma, null, m, { actorId: user.id, action: 'mfa_failed', module: 'auth', entityId: user.publicId, result: 'failure' });
     throw unauthorized('Invalid code');
   }
+  // Consume exactly once: a replay or a parallel request finds the row already used.
+  const used = await prisma.mfaTicket.updateMany({ where: { jti, consumedAt: null, expiresAt: { gt: new Date() } }, data: { consumedAt: new Date() } });
+  if (used.count !== 1) throw unauthorized('Sign-in step expired. Sign in again.');
   if (!user.mfaEnabled) {
     await prisma.user.update({ where: { id: user.id }, data: { mfaEnabled: true } });
     await audit(prisma, null, m, { actorId: user.id, action: 'mfa_enabled', module: 'auth', entityId: user.publicId });

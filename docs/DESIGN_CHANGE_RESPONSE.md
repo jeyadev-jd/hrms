@@ -135,3 +135,25 @@ Also fixed while doing this: `GET /users/:id/sessions` no longer returns interna
 | Sign-off sheets | Ready for signatures | `docs/SIGNOFF_SHEETS.md` / `.pdf` |
 | ADGM pack | Done (figures need specialist sign-off) | `src/packs/ae-adgm` |
 | Arabic interface, right-to-left | Done: 540 strings; data from the API stays as stored; needs native review | `hrms-frontend/src/lib/i18n*.ts` |
+
+## Round 5 (27 Dec 2026): gaps found against the document's own bullets
+
+A line-by-line comparison with Nikilesh's branch showed nine rows marked Done above that missed part of what the document asks. All nine are now built on `main`, with tests in `hrms-backend/tests/gm-gaps.test.ts`, `mfa-ticket.test.ts`, `idempotency-hash.test.ts` and `module-manifest.test.ts`.
+
+| Item | Was missing | Now |
+|---|---|---|
+| C-01 | 2-step ticket reusable until expiry; wrong codes did not count to lockout | Ticket is single-use (`mfa_tickets`), wrong codes count toward lockout, a lock burns the ticket |
+| D-07 | Same Idempotency-Key with a different body replayed the old reply | Request hash stored; a different body gets 422 `IDEMPOTENCY_KEY_REUSED` |
+| D-07 | Version checks on a few tables only | `version` + trigger on 20 editable tables; stale version gets 409 `STALE_VERSION`; DTOs return `version` |
+| D-07 | Logs exposed internal row numbers | `public_id` on audit logs and punches; lists return uuids, cursor stays opaque |
+| D-06 | Settings and rates edited in place | Append-only `rule_revisions` for settings, statutory rates, PT and tax slabs; `GET /settings/:key/revisions`; PT slabs versioned by date; adjustments and rates used by a finalised month refused by the database (`PERIOD_CLOSED`) |
+| S-04 | One manager level; one approver per step | `managerDepth` (nth manager up) and `requireAll` (every approver must approve) on flow steps |
+| S-03 | Status flows enforced in code only | `workflow_edges` table + trigger on 11 tables; any other move gets 409 `BAD_TRANSITION` |
+| C-06 | Import reply had no totals or commit time | `totals { total, valid, invalid, skipped }` and `committedAt` on every import reply |
+| N-04 | Create-only routes for addresses, contacts, bank | `PATCH` for each, version-checked, audited, bank masked |
+
+Also ported from the branch (his own additions, not in the document): leave on behalf (`leave_on_behalf:create`, `appliedOnBehalf` on the request), import re-check and "import valid rows", `POST /employees/:id/shifts`, a reason when disabling or enabling an account, structured tax proofs (`tax_proofs` with submission number), and pack code/version plus credit-decision time on claims.
+
+Tax slabs stay editable inside a tax year (budget amendments); history is kept in `rule_revisions` and each run stores its own rates snapshot.
+
+Modularity: `src/modules/manifest.ts` is now the single list of backend areas; `app.ts` mounts from it and a test fails if a router is left out.

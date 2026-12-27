@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { listPageQuery, pageArgs, pageResult } from '../../lib/pagination';
 import { prisma, withTx, type Tx } from '../../lib/prisma';
@@ -14,6 +14,7 @@ import { removeObject } from '../../lib/storage';
 import { permit } from '../../middleware/core';
 import { defaultEntity, employeeEntityId } from '../org/entities';
 import { getPack, PACKS } from '../../packs/registry';
+import { expectVersion, versionField } from '../../lib/version';
 
 /** FR-PRV-001..006 (DPDP Act 2023): consent, access, erasure after retention, configurable retention. */
 export const privacyRouter = Router();
@@ -209,7 +210,7 @@ async function breachDeadline(db: Tx | typeof prisma, legalEntityId: bigint | nu
   return { entityId: ent.id, pack: ent.packCode, hours: h ?? FALLBACK_HOURS, statutory: h !== null, due: new Date(detectedAt.getTime() + (h ?? FALLBACK_HOURS) * 3_600_000) };
 }
 const breachOut = (b: Prisma.BreachIncidentGetPayload<{ include: { legalEntity: true } }>) => ({
-  id: b.publicId, title: b.title, description: b.description, severity: b.severity, affectedCount: b.affectedCount,
+  id: b.publicId, version: b.version, title: b.title, description: b.description, severity: b.severity, affectedCount: b.affectedCount,
   entity: b.legalEntity ? { code: b.legalEntity.code, name: b.legalEntity.name, pack: b.legalEntity.packCode } : null,
   detectedAt: b.detectedAt, regulatorDueAt: b.regulatorDueAt, regulatorNotifiedAt: b.regulatorNotifiedAt,
   subjectsNotifiedAt: b.subjectsNotifiedAt, status: b.status, closingNote: b.closingNote, createdAt: b.createdAt,
@@ -255,10 +256,12 @@ privacyRouter.patch('/privacy/breaches/:id', permit('privacy:update'), async (re
   const b = parse(z.object({
     regulatorNotified: z.literal(true).optional(), subjectsNotified: z.literal(true).optional(),
     close: z.object({ note: reqStr(2000) }).strict().optional(),
+    ...versionField,
   }).strict().refine((v) => v.regulatorNotified || v.subjectsNotified || v.close, 'Nothing to change'), req.body);
   const out = await withTx(async (tx) => {
     const row = await tx.breachIncident.findUnique({ where: { publicId: id } });
     if (!row) throw notFound('Breach');
+    await expectVersion(tx, 'breach_incidents', Prisma.sql`id = ${row.id}`, b.version);
     if (row.status === 'closed') throw conflict('Breach is closed');
     // A breach can only be closed once the regulator has been told.
     if (b.close && !(row.regulatorNotifiedAt || b.regulatorNotified)) throw unprocessable('Record the regulator notice before closing', 'REGULATOR_FIRST');

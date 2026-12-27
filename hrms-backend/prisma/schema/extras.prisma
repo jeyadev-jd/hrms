@@ -42,6 +42,9 @@ model LetterTemplate {
   isActive  Boolean  @default(true) @map("is_active")
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
+  /// D-07: optimistic lock; bumped by trigger hrms_bump_version.
+  version Int @default(1)
+
   @@map("letter_templates")
 }
 
@@ -102,6 +105,11 @@ model ImportJob {
   createdBy  BigInt       @map("created_by")
   createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz
   finishedAt DateTime?    @map("finished_at") @db.Timestamptz
+  /// C-06: set when rows were actually written.
+  committedAt DateTime?   @map("committed_at") @db.Timestamptz
+  /// Commit writes the valid rows and skips the invalid ones.
+  skipInvalid Boolean     @default(false) @map("skip_invalid")
+  skippedRows Int         @default(0) @map("skipped_rows")
 
   @@map("import_jobs")
 }
@@ -230,6 +238,9 @@ model BreachIncident {
 
   legalEntity LegalEntity? @relation(fields: [legalEntityId], references: [id], onDelete: Restrict)
 
+  /// D-07: optimistic lock; bumped by trigger hrms_bump_version.
+  version Int @default(1)
+
   @@index([status, regulatorDueAt])
   @@map("breach_incidents")
 }
@@ -265,6 +276,9 @@ model ChecklistTemplate {
   dueDays   Int     @default(0) @map("due_days")
   sortOrder Int     @default(0) @map("sort_order")
   isActive  Boolean @default(true) @map("is_active")
+
+  /// D-07: optimistic lock; bumped by trigger hrms_bump_version.
+  version Int @default(1)
 
   @@map("checklist_templates")
 }

@@ -37,6 +37,9 @@ model ApprovalFlow {
   steps    ApprovalStep[]
   requests ApprovalRequest[]
 
+  /// D-07: optimistic lock; bumped by trigger hrms_bump_version.
+  version Int @default(1)
+
   @@map("approval_flows")
 }
 
@@ -49,6 +52,10 @@ model ApprovalStep {
   userId         BigInt?      @map("user_id")
   minDays        Decimal?     @map("min_days") @db.Decimal(5, 2) // step applies only if request days >= minDays
   escalateAfterH Int?         @map("escalate_after_h")
+  /// S-04: for the manager rule, 1 = reporting manager, 2 = their manager, and so on.
+  managerDepth   Int          @default(1) @map("manager_depth") @db.SmallInt
+  /// S-04: parallel step; every resolved approver must approve (false = any one).
+  requireAll     Boolean      @default(false) @map("require_all")
 
   flow    ApprovalFlow     @relation(fields: [flowId], references: [id], onDelete: Cascade)
   role    Role?            @relation(fields: [roleId], references: [id], onDelete: Restrict)

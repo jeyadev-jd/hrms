@@ -13,12 +13,14 @@ import { hashPassword } from '../auth/passwords';
 import { appUrl, revokeAllSessions } from '../auth/sessions';
 import { invalidatePermissions } from './rbac.service';
 import { ACTIONS, RESOURCES } from './catalog';
+import { expectVersion, versionField } from '../../lib/version';
+import { Prisma } from '@prisma/client';
 
 export const rbacRouter = Router();
 const scope = z.enum(['own', 'team', 'dept', 'all']);
 
-const roleDto = (r: { publicId: string; name: string; description: string | null; isSystem: boolean; requiresMfa: boolean }) =>
-  ({ id: r.publicId, name: r.name, description: r.description, isSystem: r.isSystem, requiresMfa: r.requiresMfa });
+const roleDto = (r: { publicId: string; name: string; description: string | null; isSystem: boolean; requiresMfa: boolean; version?: number }) =>
+  ({ id: r.publicId, name: r.name, description: r.description, isSystem: r.isSystem, requiresMfa: r.requiresMfa, version: r.version });
 
 rbacRouter.get('/permissions', permit('roles:read'), async (_req, res) => {
   res.json({ resources: RESOURCES, actions: ACTIONS, scopes: scope.options });
@@ -45,16 +47,20 @@ rbacRouter.post('/roles', permit('roles:create'), async (req, res) => {
 
 rbacRouter.put('/roles/:id/permissions', permit('roles:update'), async (req, res) => {
   const { id } = parse(idParam, req.params);
-  const items = parse(
-    z.array(z.object({ resource: z.enum(RESOURCES), action: z.enum(ACTIONS), scope }).strict()).max(200),
-    req.body,
-  );
+  // D-07: body is { permissions: [...], version } (a bare array is still accepted from older clients).
+  const grant = z.array(z.object({ resource: z.enum(RESOURCES), action: z.enum(ACTIONS), scope }).strict()).max(200);
+  const parsed = parse(z.union([grant, z.object({ permissions: grant, ...versionField }).strict()]), req.body);
+  const items = Array.isArray(parsed) ? parsed : parsed.permissions;
+  const version = Array.isArray(parsed) ? undefined : parsed.version;
   const role = await prisma.role.findUnique({ where: { publicId: id }, include: { users: { select: { userId: true } } } });
   if (!role) throw notFound('Role');
   // Elevation guard: nobody edits the permissions of a role they hold themselves.
   if (role.users.some((u) => u.userId === req.auth!.userId)) throw forbidden('You cannot change a role you hold');
 
   await withTx(async (tx) => {
+    await expectVersion(tx, 'roles', Prisma.sql`id = ${role.id}`, version);
+    // Grants live in role_permissions, so bump the role's version explicitly.
+    await tx.role.update({ where: { id: role.id }, data: { version: { increment: 1 } } });
     const before = await tx.rolePermission.findMany({ where: { roleId: role.id }, select: { scope: true, permission: { select: { resource: true, action: true } } } });
     await tx.rolePermission.deleteMany({ where: { roleId: role.id } });
     for (const it of items) {
@@ -138,14 +144,15 @@ rbacRouter.put('/users/:id/roles', permit('roles:update'), async (req, res) => {
 
 rbacRouter.patch('/users/:id/status', permit('users:update'), async (req, res) => {
   const { id } = parse(idParam, req.params);
-  const { isActive } = parse(z.object({ isActive: z.boolean() }).strict(), req.body);
+  // Disabling or re-enabling an account needs a written reason; it goes into the audit log.
+  const { isActive, reason } = parse(z.object({ isActive: z.boolean(), reason: z.string().trim().min(5).max(500) }).strict(), req.body);
   const user = await prisma.user.findUnique({ where: { publicId: id } });
   if (!user) throw notFound('User');
   if (user.id === req.auth!.userId) throw forbidden('You cannot deactivate yourself');
   await withTx(async (tx) => {
     await tx.user.update({ where: { id: user.id }, data: { isActive } });
     if (!isActive) await revokeAllSessions(tx, user.id);
-    await audit(tx, req.auth!, meta(req), { action: isActive ? 'activate' : 'deactivate', module: 'users', entityId: user.publicId, oldValue: { isActive: user.isActive }, newValue: { isActive } });
+    await audit(tx, req.auth!, meta(req), { action: isActive ? 'activate' : 'deactivate', module: 'users', entityId: user.publicId, oldValue: { isActive: user.isActive }, newValue: { isActive, reason } });
   });
   invalidatePermissions(user.id);
   res.status(204).end();

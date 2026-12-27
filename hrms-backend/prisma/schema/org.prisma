@@ -15,6 +15,9 @@ model Department {
 
   jobOpenings JobOpening[]
 
+  /// D-07: optimistic lock; bumped by trigger hrms_bump_version.
+  version Int @default(1)
+
   @@map("departments")
 }
 
@@ -28,6 +31,9 @@ model Designation {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   employees Employee[]
+
+  /// D-07: optimistic lock; bumped by trigger hrms_bump_version.
+  version Int @default(1)
 
   @@map("designations")
 }
@@ -64,6 +70,9 @@ model LegalEntity {
 
   breaches BreachIncident[]
 
+  /// D-07: optimistic lock; bumped by trigger hrms_bump_version.
+  version Int @default(1)
+
   @@map("legal_entities")
 }
 
@@ -91,6 +100,9 @@ model Location {
   anomalyRules AnomalyRule[]
 
   jobOpenings JobOpening[]
+
+  /// D-07: optimistic lock; bumped by trigger hrms_bump_version.
+  version Int @default(1)
 
   @@map("locations")
 }

@@ -28,7 +28,7 @@ async function target(ctx: AuthContext, perm: string, publicId?: string) {
 
 const dayDto = (d: AttendanceDay) => ({
   date: ymd(d.date), status: d.status, firstIn: d.firstIn, lastOut: d.lastOut, workedMinutes: d.workedMinutes,
-  lateMinutes: d.lateMinutes, earlyExitMinutes: d.earlyExitMinutes, overtimeMinutes: d.overtimeMinutes, isLocked: d.isLocked,
+  lateMinutes: d.lateMinutes, earlyExitMinutes: d.earlyExitMinutes, overtimeMinutes: d.overtimeMinutes, isLocked: d.isLocked, version: d.version,
 });
 
 attendanceRouter.post('/attendance/punches', permit('attendance:create'), idempotent, async (req, res) => {
@@ -67,11 +67,11 @@ attendanceRouter.get('/attendance/events', permit('attendance:read'), async (req
   const employeeId = await target(req.auth!, 'attendance:read', q.employeeId);
   const rows = await prisma.attendanceEvent.findMany({
     where: { employeeId, ...(q.cursor ? { id: { lt: BigInt(q.cursor) } } : {}) }, orderBy: { id: 'desc' }, take: q.limit + 1,
-    select: { id: true, type: true, punchedAt: true, source: true },
+    select: { id: true, publicId: true, type: true, punchedAt: true, source: true },
   });
   const more = rows.length > q.limit;
   const items = rows.slice(0, q.limit);
-  res.json({ items: items.map((e) => ({ type: e.type, punchedAt: e.punchedAt, source: e.source })), nextCursor: more ? encodeCursor(items.at(-1)!.id) : null });
+  res.json({ items: items.map((e) => ({ id: e.publicId, type: e.type, punchedAt: e.punchedAt, source: e.source })), nextCursor: more ? encodeCursor(items.at(-1)!.id) : null });
 });
 
 attendanceRouter.patch('/attendance/days/:employeeId/:date', permit('attendance:update'), async (req, res) => {
@@ -80,9 +80,10 @@ attendanceRouter.patch('/attendance/days/:employeeId/:date', permit('attendance:
   const b = parse(z.object({
     status: z.enum(['present', 'absent', 'half_day', 'on_leave', 'holiday', 'weekly_off', 'on_duty']).optional(),
     firstIn: z.string().datetime({ offset: true }).optional(), lastOut: z.string().datetime({ offset: true }).optional(), reason: reqStr(500, 5),
+    version: z.number().int().positive().optional(),
   }).strict(), req.body);
   const employeeId = await target(req.auth!, 'attendance:update', p.employeeId);
-  const d = await svc.correctDay(req.auth!, meta(req), employeeId, p.date, { status: b.status, firstIn: b.firstIn ? new Date(b.firstIn) : undefined, lastOut: b.lastOut ? new Date(b.lastOut) : undefined }, b.reason);
+  const d = await svc.correctDay(req.auth!, meta(req), employeeId, p.date, { status: b.status, firstIn: b.firstIn ? new Date(b.firstIn) : undefined, lastOut: b.lastOut ? new Date(b.lastOut) : undefined }, b.reason, b.version);
   res.json(dayDto(d));
 });
 
@@ -189,10 +190,10 @@ attendanceRouter.post('/shifts', permit('shifts:create'), async (req, res) => {
   res.status(201).json(shiftDto(s));
 });
 
-attendanceRouter.post('/shifts/assignments', permit('shifts:create'), async (req, res) => {
-  const b = parse(z.object({ employeeId: z.string().uuid(), shiftId: z.string().uuid(), effectiveFrom: ymdStr, effectiveTo: ymdStr.optional() }).strict()
-    .refine((x) => !x.effectiveTo || x.effectiveTo >= x.effectiveFrom, { message: 'effectiveTo must be on or after effectiveFrom', path: ['effectiveTo'] }), req.body);
-  const r = await withTx(async (tx) => {
+const assignBody = z.object({ shiftId: z.string().uuid(), effectiveFrom: ymdStr, effectiveTo: ymdStr.optional() }).strict()
+  .refine((x) => !x.effectiveTo || x.effectiveTo >= x.effectiveFrom, { message: 'effectiveTo must be on or after effectiveFrom', path: ['effectiveTo'] });
+async function assignShift(req: Parameters<Parameters<typeof attendanceRouter.post>[1]>[0], b: { employeeId: string; shiftId: string; effectiveFrom: string; effectiveTo?: string }) {
+  return withTx(async (tx) => {
     const [emp, shift] = await Promise.all([tx.employee.findUnique({ where: { publicId: b.employeeId } }), tx.shift.findUnique({ where: { publicId: b.shiftId } })]);
     if (!emp) throw notFound('Employee');
     if (!shift) throw notFound('Shift');
@@ -203,6 +204,20 @@ attendanceRouter.post('/shifts/assignments', permit('shifts:create'), async (req
     await audit(tx, req.auth!, meta(req), { action: 'assign', module: 'shifts', entityId: row.publicId, newValue: b });
     return row;
   });
+}
+
+attendanceRouter.post('/shifts/assignments', permit('shifts:create'), async (req, res) => {
+  const b = parse(z.object({ employeeId: z.string().uuid(), shiftId: z.string().uuid(), effectiveFrom: ymdStr, effectiveTo: ymdStr.optional() }).strict()
+    .refine((x) => !x.effectiveTo || x.effectiveTo >= x.effectiveFrom, { message: 'effectiveTo must be on or after effectiveFrom', path: ['effectiveTo'] }), req.body);
+  const r = await assignShift(req, b);
+  res.status(201).json({ id: r.publicId, ...b });
+});
+
+/** Same assignment, addressed from the employee: POST /employees/:id/shifts with effective dates. */
+attendanceRouter.post('/employees/:id/shifts', permit('shifts:create'), async (req, res) => {
+  const { id } = parse(z.object({ id: z.string().uuid() }).strict(), req.params);
+  const b = { employeeId: id, ...parse(assignBody, req.body) };
+  const r = await assignShift(req, b);
   res.status(201).json({ id: r.publicId, ...b });
 });
 

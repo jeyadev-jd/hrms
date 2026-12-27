@@ -63,8 +63,8 @@ declarationRouter.put('/me/tax-declarations/:year', permit('tax_declarations:cre
     if (before && b.version !== undefined && before.version !== b.version) throw conflict('Changed by someone else; reload');
     const data = { regime: b.regime, prevEmployerIncome: b.prevEmployerIncome, prevEmployerTds: b.prevEmployerTds, rentPaidAnnual: b.rentPaidAnnual, metroCity: b.metroCity, sections: b.sections, status: 'submitted' as const, reviewNote: null, reviewedBy: null, reviewedAt: null };
     const row = before
-      ? await tx.taxDeclaration.update({ where: { id: before.id }, data: { ...data, version: { increment: 1 } }, include: inc })
-      : await tx.taxDeclaration.create({ data: { ...data, employeeId, taxYear: year }, include: inc });
+      ? await tx.taxDeclaration.update({ where: { id: before.id }, data: { ...data, version: { increment: 1 }, submissionNo: { increment: 1 } }, include: inc })
+      : await tx.taxDeclaration.create({ data: { ...data, employeeId, taxYear: year, submissionNo: 1 }, include: inc });
     await audit(tx, req.auth!, meta(req), { action: 'submit', module: 'payroll.declaration', entityId: row.publicId, oldValue: before ?? null, newValue: b });
     return row;
   });
@@ -96,9 +96,10 @@ declarationRouter.post('/tax-declarations/:id/:decision', permit('tax_declaratio
 });
 
 // ---------- N-08: proofs ----------
-const proofDto = (d: { publicId: string; fileName: string; mime: string; size: number; meta: unknown; createdAt: Date; storageKey: string }) => ({
+const proofDto = (d: { publicId: string; fileName: string; mime: string; size: number; meta: unknown; createdAt: Date; storageKey: string; taxProof?: { submissionNo: number } | null }) => ({
   id: d.publicId, fileName: d.fileName, mime: d.mime, size: d.size, createdAt: d.createdAt,
   section: (d.meta as { section?: string }).section ?? null, amount: (d.meta as { amount?: number }).amount ?? null,
+  submissionNo: d.taxProof?.submissionNo ?? null,
   url: `/api/v1/files/${signDownload(d.storageKey, d.fileName, d.mime)}`,
 });
 
@@ -123,6 +124,7 @@ declarationRouter.post('/me/tax-declarations/:year/proofs', permit('tax_declarat
         employeeId, type: 'tax_proof', storageKey: key, fileName, mime, size: data.length, isSensitive: true, uploadedBy: req.auth!.userId,
         taxDeclarationId: decl.id, meta: { section: q.section, amount: q.amount },
       } });
+      await tx.taxProof.create({ data: { taxDeclarationId: decl.id, documentId: d.id, section: q.section, amount: q.amount, submissionNo: decl.submissionNo } });
       await audit(tx, req.auth!, meta(req), { action: 'upload', module: 'payroll.declaration.proof', entityId: d.publicId, newValue: { year, section: q.section, amount: q.amount, size: data.length } });
       return d;
     });

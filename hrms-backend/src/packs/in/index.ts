@@ -78,7 +78,7 @@ export const INDIA: JurisdictionPack = {
     const exemptions = approved && regimeType === 'old'
       ? hraExemption({ hraReceived: hra * 12, basic: basic * 12, rentPaid: Number(approved.rentPaidAnnual), metro: approved.metroCity }) + cappedSections(approved.sections as Record<string, number>) : 0;
     const regime = ageAdjusted(pickRegime(b.regimes, fy, regimeType), ageAtTaxYearEnd(a.employee.dateOfBirth, fy));
-    const ptSlabs = a.employee.region ? await tx.ptSlab.findMany({ where: { state: a.employee.region, validFrom: { lte: a.end } } }) : [];
+    const ptSlabs = a.employee.region ? latestPtVersion(await tx.ptSlab.findMany({ where: { state: a.employee.region, validFrom: { lte: a.end } } })) : [];
     return {
       adjustments,
       params: {
@@ -114,3 +114,10 @@ export const INDIA: JurisdictionPack = {
   totals: { epf: ['epfEmployee', 'epfEmployer'], eps: ['eps'], esi: ['esiEmployee', 'esiEmployer'], pt: ['pt'], tds: ['tds'] },
   amountInWords: (n) => amountInWords(n),
 };
+
+/** D-06: PT slabs are versioned by valid_from; only the newest version in force applies. */
+export function latestPtVersion<T extends { validFrom: Date }>(rows: T[]): T[] {
+  if (!rows.length) return rows;
+  const top = Math.max(...rows.map((r) => r.validFrom.getTime()));
+  return rows.filter((r) => r.validFrom.getTime() === top);
+}

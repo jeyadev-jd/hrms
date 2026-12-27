@@ -17,12 +17,12 @@ const handlers = new Map<RequestType, ApprovalHandler>();
 export const registerApprovalHandler = (t: RequestType, h: ApprovalHandler) => handlers.set(t, h);
 
 type Target = Pick<Prisma.ApprovalRequestUncheckedCreateInput, 'leaveRequestId' | 'regularisationId' | 'profileChangeId' | 'payrollRunId' | 'reimbursementId' | 'overtimeId' | 'compOffId' | 'probationActionId' | 'separationRequestId'>;
-type VirtualStep = Pick<ApprovalStep, 'level' | 'approverRule' | 'roleId' | 'userId'> & { id: bigint | null; requestType?: RequestType };
+type VirtualStep = Pick<ApprovalStep, 'level' | 'approverRule' | 'roleId' | 'userId'> & { id: bigint | null; requestType?: RequestType; managerDepth?: number; requireAll?: boolean };
 
 /** S-04: steps are pinned on the request when it starts, so editing a flow never changes an in-flight request. */
-type PinnedStep = { id: string | null; level: number; approverRule: ApprovalStep['approverRule']; roleId: string | null; userId: string | null };
-const pin = (st: VirtualStep[]): PinnedStep[] => st.map((x) => ({ id: x.id?.toString() ?? null, level: x.level, approverRule: x.approverRule, roleId: x.roleId?.toString() ?? null, userId: x.userId?.toString() ?? null }));
-const unpin = (st: PinnedStep[]): VirtualStep[] => st.map((x) => ({ id: x.id ? BigInt(x.id) : null, level: x.level, approverRule: x.approverRule, roleId: x.roleId ? BigInt(x.roleId) : null, userId: x.userId ? BigInt(x.userId) : null }));
+type PinnedStep = { id: string | null; level: number; approverRule: ApprovalStep['approverRule']; roleId: string | null; userId: string | null; managerDepth?: number; requireAll?: boolean };
+const pin = (st: VirtualStep[]): PinnedStep[] => st.map((x) => ({ id: x.id?.toString() ?? null, level: x.level, approverRule: x.approverRule, roleId: x.roleId?.toString() ?? null, userId: x.userId?.toString() ?? null, managerDepth: x.managerDepth ?? 1, requireAll: x.requireAll ?? false }));
+const unpin = (st: PinnedStep[]): VirtualStep[] => st.map((x) => ({ id: x.id ? BigInt(x.id) : null, level: x.level, approverRule: x.approverRule, roleId: x.roleId ? BigInt(x.roleId) : null, userId: x.userId ? BigInt(x.userId) : null, managerDepth: x.managerDepth ?? 1, requireAll: x.requireAll ?? false }));
 
 /** Steps that apply to this request; a step with minDays only applies to longer requests (e.g. HR for leave > 5 days). */
 async function stepsFor(db: Tx, type: RequestType, days?: number): Promise<{ flowId: bigint | null; steps: VirtualStep[] }> {
@@ -33,14 +33,28 @@ async function stepsFor(db: Tx, type: RequestType, days?: number): Promise<{ flo
   return { flowId: flow.id, steps: steps.length ? steps : [flow.steps[0]] };
 }
 
-/** User ids allowed to decide a step for a requester. Falls back to HR Admins when nobody resolves. */
-export async function approversFor(db: Tx | typeof prisma, step: VirtualStep, requesterEmployeeId: bigint): Promise<bigint[]> {
+/** S-04: the nth manager up the reporting line (1 = direct manager). Stops at the top; a loop is cut. */
+async function nthManagerUser(db: Tx | typeof prisma, employeeId: bigint, depth: number): Promise<bigint | null> {
+  let cur: bigint | null = employeeId; const seen = new Set<string>();
+  let user: bigint | null = null;
+  for (let i = 0; i < depth && cur; i++) {
+    if (seen.has(cur.toString())) return null;
+    seen.add(cur.toString());
+    const e: { manager: { id: bigint; userId: bigint | null } | null } | null = await db.employee.findUnique({ where: { id: cur }, select: { manager: { select: { id: true, userId: true } } } });
+    cur = e?.manager?.id ?? null; user = e?.manager?.userId ?? null;
+    if (!cur) return null;
+  }
+  return user;
+}
+
+/** Approvers named by the step itself (no delegates). Falls back to HR Admins when nobody resolves. */
+async function baseApprovers(db: Tx | typeof prisma, step: VirtualStep, requesterEmployeeId: bigint): Promise<{ ids: bigint[]; requesterUserId: bigint | null }> {
   const emp = await db.employee.findUniqueOrThrow({
     where: { id: requesterEmployeeId },
     select: { userId: true, manager: { select: { userId: true } }, department: { select: { head: { select: { userId: true } } } } },
   });
   let ids: (bigint | null | undefined)[] = [];
-  if (step.approverRule === 'manager') ids = [emp.manager?.userId];
+  if (step.approverRule === 'manager') ids = [(step.managerDepth ?? 1) > 1 ? await nthManagerUser(db, requesterEmployeeId, step.managerDepth!) : emp.manager?.userId];
   else if (step.approverRule === 'dept_head') ids = [emp.department?.head?.userId];
   else if (step.approverRule === 'user') ids = [step.userId];
   else if (step.approverRule === 'role' && step.roleId)
@@ -51,7 +65,25 @@ export async function approversFor(db: Tx | typeof prisma, step: VirtualStep, re
     out = (await db.userRole.findMany({ where: { role: { name: 'HR Admin' }, user: { isActive: true } }, select: { userId: true } }))
       .map((u) => u.userId).filter((x) => x !== emp.userId);
   }
-  return [...new Set([...out, ...(await delegatesFor(db, out, step.requestType, emp.userId))])];
+  return { ids: [...new Set(out)], requesterUserId: emp.userId };
+}
+
+/** User ids allowed to decide a step for a requester: the step's approvers plus today's delegates. */
+export async function approversFor(db: Tx | typeof prisma, step: VirtualStep, requesterEmployeeId: bigint): Promise<bigint[]> {
+  const { ids, requesterUserId } = await baseApprovers(db, step, requesterEmployeeId);
+  return [...new Set([...ids, ...(await delegatesFor(db, ids, step.requestType, requesterUserId))])];
+}
+
+/** S-04 parallel step: every base approver must have approved, in person or through one of today's delegates. */
+async function allApproved(tx: Tx, req: ApprovalRequest, step: VirtualStep): Promise<boolean> {
+  const { ids, requesterUserId } = await baseApprovers(tx, step, req.requesterId);
+  const acted = new Set((await tx.approvalAction.findMany({ where: { approvalRequestId: req.id, level: req.currentLevel, decision: 'approve' }, select: { actorId: true } })).map((a) => a.actorId.toString()));
+  for (const b of ids) {
+    if (acted.has(b.toString())) continue;
+    const subs = await delegatesFor(tx, [b], step.requestType, requesterUserId);
+    if (!subs.some((d) => acted.has(d.toString()))) return false;
+  }
+  return true;
 }
 
 /** FR-APR-005: users who stand in for these approvers today (active, not revoked, type matches). */
@@ -124,15 +156,22 @@ export async function decide(ctx: AuthContext, m: RequestMeta, publicId: string,
 
     const h = handlers.get(req.requestType)!;
     const { step, next } = await currentStep(tx, req, await requestDays(tx, req));
+    if (decision === 'approve' && step.requireAll
+      && await tx.approvalAction.count({ where: { approvalRequestId: req.id, level: req.currentLevel, actorId: ctx.userId } }))
+      throw conflict('You have already approved this step', 'ALREADY_DECIDED');
     await tx.approvalAction.create({ data: { approvalRequestId: req.id, stepId: step.id, level: req.currentLevel, actorId: ctx.userId, decision, comment } });
 
     let status: ApprovalStatus = req.status;
+    let level = req.currentLevel;
     if (decision === 'reject') {
       status = 'rejected';
       await tx.approvalRequest.update({ where: { id: req.id }, data: { status } });
       await h.onRejected(tx, { ...req, status }, ctx, m, comment);
+    } else if (step.requireAll && !(await allApproved(tx, req, step))) {
+      // S-04 parallel step: wait for the other approvers; the request stays at this level.
     } else if (next) {
       await tx.approvalRequest.update({ where: { id: req.id }, data: { currentLevel: next.level } });
+      level = next.level;
       const d = await h.describe(req);
       for (const uid of await approversFor(tx, next, req.requesterId))
         await notify(tx, uid, { type: 'approval_pending', title: d.title, link: '/approvals' });
@@ -143,9 +182,9 @@ export async function decide(ctx: AuthContext, m: RequestMeta, publicId: string,
     }
     await audit(tx, ctx, m, {
       action: decision, module: `approval.${req.requestType}`, entityId: req.publicId,
-      oldValue: { status: req.status, level: req.currentLevel }, newValue: { status, level: next?.level ?? req.currentLevel, comment },
+      oldValue: { status: req.status, level: req.currentLevel }, newValue: { status, level, comment },
     });
-    return { id: req.publicId, status, currentLevel: next?.level ?? req.currentLevel };
+    return { id: req.publicId, status, currentLevel: level };
   });
 }
 
