@@ -66,7 +66,8 @@ const schema = z.object({
   ALERT_WEBHOOK_URL: z.string().url().optional(),
 });
 
-const parsed = schema.safeParse(process.env);
+// A blank line like `METRICS_TOKEN=` in .env means "not set", not an invalid value.
+const parsed = schema.safeParse(Object.fromEntries(Object.entries(process.env).filter(([, v]) => v !== '')));
 if (!parsed.success) {
   // Print only the variable names, never their values.
   console.error('Invalid environment:', Object.keys(parsed.error.flatten().fieldErrors).join(', '));
