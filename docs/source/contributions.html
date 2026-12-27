@@ -1,0 +1,33 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>HRMS - who did what</title><style>@page{size:A4;margin:16mm}body{font:10.5pt/1.5 "Inter","Segoe UI",Arial,sans-serif;color:#1b2430}h1{font-size:20pt;margin:0 0 2mm;border-bottom:3px solid #7DBF78;padding-bottom:2mm}.src{color:#5b6675;font-size:9pt;margin-bottom:6mm}h2{font-size:13pt;margin:7mm 0 2mm;padding:1.5mm 3mm;background:#eef6ed;border-left:4px solid #7DBF78}.br{color:#5b6675;font-size:9pt;margin:0 0 2mm}.c{display:grid;grid-template-columns:30mm 1fr;gap:1mm 4mm;margin:2.5mm 0;break-inside:avoid}.d{font-weight:600}.h{font-family:monospace;font-size:8.5pt;color:#3b6fb6}ul{margin:0;padding-left:5mm}li{margin:.5mm 0}.n{font-weight:600;margin-top:3mm}</style></head><body>
+<h1>HRMS - who did what</h1><div class="src">Repository: github.com/jeyadev-jd/hrms<br>Source: git history (all branches), as of 27 Dec 2026, after commit ed67b90.</div>
+<h2>1. Jeyadev (jeyadev-jd) - project owner, main builder</h2>
+<p class="br">Branch: main</p>
+<div class="c"><div><div class="d">10 Dec 2026</div><div class="h">4aeef43 + 20c484e + 02ecdfe</div></div><div><ul><li>Backend (Express, Prisma, PostgreSQL) and frontend (React) built from SRS v0.2.</li><li>Auth with 2-step sign-in, roles and permissions, employees, org, attendance, leave ledger, approvals, payroll (PF, ESI, PT, LWF, TDS), GST on claims, documents and letters, reports, imports, privacy, audit log.</li><li>SRS v0.3, screen catalogue, AGENTS.md rules, project graph (graphify).</li></ul></div></div>
+<div class="c"><div><div class="d">16 Dec 2026</div><div class="h">f723681</div></div><div><ul><li>Multi-country design: core plus country packs (India, UAE mainland, DIFC), response to the v0.3 review, Arabic payslips and letters, UI redesign.</li></ul></div></div>
+<div class="c"><div><div class="d">27 Dec 2026</div><div class="h">1653e0e</div></div><div><ul><li>GM design change document rounds 1-3, production readiness (backups, S3 storage, virus scanning, monitoring, alerts), ADGM pack, full Arabic interface.</li></ul></div></div>
+<div class="c"><div><div class="d">27 Dec 2026</div><div class="h">8319ab8</div></div><div><ul><li>Recruitment, performance, training, assets; single sign-on; salary formulas; client extensions; SRS v0.4; speed and load checks; implementation checklist.</li></ul></div></div>
+<div class="c"><div><div class="d">27 Dec 2026</div><div class="h">d66963d, 4a96216, 49774d3</div></div><div><ul><li>Cleanup of unused code and packages, currency rounding fix, design and HR team documents, universal security review checklist, CI fix, Dependabot set to security fixes only.</li></ul></div></div>
+<div class="c"><div><div class="d">27 Dec 2026</div><div class="h">8f94cfc</div></div><div><ul><li>The 9 GM design-change gaps found by comparing with Nikilesh&#x27;s branch, rebuilt on main: single-use 2-step ticket, Idempotency-Key body check, version checks (409) on every editable record, public ids on logs, settings and rule history plus closed-month guards, nth-level manager and &quot;all must approve&quot; steps, database status-move guards, import totals, edit routes for addresses, contacts and bank accounts.</li><li>Nikilesh&#x27;s own extras ported: leave on behalf, import re-check and skip invalid rows, POST /employees/:id/shifts, reason when disabling an account, structured tax proofs, pack code and credit-decision time on claims.</li><li>Module manifest: one list mounts every backend area.</li></ul></div></div>
+<div class="c"><div><div class="d">27 Dec 2026</div><div class="h">61c2b51</div></div><div><ul><li>One rules file for the whole repo (AGENTS.md at the root, with do / don&#x27;t lists and mandatory graphify), root CLAUDE.md, README rewritten.</li></ul></div></div>
+<div class="c"><div><div class="d">27 Dec 2026</div><div class="h">435db60, ed67b90</div></div><div><ul><li>CI fixed: real ClamAV scanner started in CI so upload tests pass with scanning on; GitHub actions moved to v5 (Node 24). CI green on ed67b90.</li></ul></div></div>
+<h2>2. Ashvin (Ash-044, shown on GitHub as Ashwin004-ux)</h2>
+<p class="br">Branch: main (merged)</p>
+<div class="c"><div><div class="d">23 Dec 2026</div><div class="h">be44bdc  &quot;Redesign UI and improve responsive layouts across devices&quot;</div></div><div><ul><li>44 files, mostly the frontend: 27 pages, shared components, the app layout, index.css and App.tsx, so screens work on phones, tablets and desktops.</li><li>Also refreshed the project graph files.</li><li>The project graph from this commit is kept; later graph updates merge on top of it.</li></ul></div></div>
+<h2>3. Nikilesh (Nikilesh-Gajan)</h2>
+<p class="br">Branch: feature/hrms-backend-integration (not merged; deleted from GitHub on 27 Dec 2026)</p>
+<p class="br">Based on be44bdc, so it does not contain the work in main after 23 Dec.</p>
+<div class="c"><div><div class="d">27 Dec 2026</div><div class="h">1700206  D-06, C-08, S-04</div></div><div><ul><li>Backend: 27 database migrations (setting and contact versions, single-use 2-step tickets, approval-flow snapshots and levels, log public ids, history integrity, status-move guards, template references), payroll safeguards, India pack changes, 37 test files. 149 files.</li></ul></div></div>
+<div class="c"><div><div class="d">27 Dec 2026</div><div class="h">214b4b6  S-06, N-11</div></div><div><ul><li>Frontend moved onto a generated API client; list of which screen calls which endpoint; API contract tools and CI checks. 49 files.</li></ul></div></div>
+<div class="c"><div><div class="d">27 Dec 2026</div><div class="h">f24c811  S-07</div></div><div><ul><li>Permission matrix, endpoint list, specifications, SRS coverage and status docs; portable graph exports. 15 files.</li></ul></div></div>
+<p class="n">Notes</p>
+<ul>
+<li>His own status page says the migrations were not applied and the tests were not run.
+<li>A trial merge into main gave 72 conflicts, so the branch was not merged.
+<li>Instead, every feature it had that main lacked was rebuilt on main as new migrations with tests (section 1, commit 8f94cfc). Details: docs/BRANCH_COMPARISON_feature-hrms-backend-integration.md
+<li>His 3 commits are kept on the owner&#x27;s machine in the local tag archive/nikilesh-feature-hrms-backend-integration (not on GitHub).
+</ul>
+<h2>4. Automated</h2>
+<p class="br">Dependabot: 9 version-bump pull requests (#1-#9), closed and their branches deleted.</p>
+<p class="br">Dependabot now opens security-fix pull requests only.</p>
+<p class="br">GitHub now has one branch: main.</p>
+</body></html>
