@@ -25,7 +25,7 @@ jobs:
       DATABASE_URL: postgresql://hrms:hrms_dev_password@127.0.0.1:5544/hrms
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm, cache-dependency-path: hrms-backend/package-lock.json }
       - run: npm ci
       - run: npm run audit:check   # fails on high/critical advisories not in security/audit-allowlist.json
@@ -48,7 +48,7 @@ jobs:
         working-directory: hrms-frontend
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm, cache-dependency-path: hrms-frontend/package-lock.json }
       - run: npm ci
       - run: npm run audit:check
