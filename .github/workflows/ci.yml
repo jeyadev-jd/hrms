@@ -17,6 +17,9 @@ jobs:
         ports: ['5544:5432']
         options: >-
           --health-cmd "pg_isready -U hrms" --health-interval 5s --health-timeout 5s --health-retries 10
+      clamav:   # uploads are virus-scanned and fail closed, so tests need a real clamd
+        image: clamav/clamav:stable
+        ports: ['3310:3310']
     defaults:
       run:
         working-directory: hrms-backend
@@ -37,6 +40,13 @@ jobs:
           for k in FIELD_ENCRYPTION_KEY ACCESS_TOKEN_SECRET; do
             v=$(openssl rand -base64 32); sed -i "s|^$k=.*|$k=$v|" .env
           done
+      - name: Wait for ClamAV (loads signatures on start)
+        run: |
+          for i in $(seq 1 60); do
+            if [ "$(printf 'PING\n' | nc -w 2 127.0.0.1 3310 2>/dev/null)" = "PONG" ]; then echo "clamd ready"; exit 0; fi
+            sleep 5
+          done
+          echo "clamd did not start"; exit 1
       - run: npx prisma generate
       - run: npx tsc -p . --noEmit
       - run: npm run contract:check   # runs the full test suite and fails on an API break (S-06)
