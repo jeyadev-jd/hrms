@@ -96,7 +96,7 @@ function Lines({ title, rows, total, currency }: { title: string; rows: Line[]; 
 
 /** Form 16 Part B (to 2025-26) / Form 130 Part B (Income-tax Act 2025, from tax year 2026-27) - D18. */
 function Form16() {
-  const now = new Date();
+  const [now] = useState(() => new Date());
   const cur = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
   const [fy, setFy] = useState(cur - (now.getMonth() < 6 ? 1 : 0));
   const [busy, setBusy] = useState(false);

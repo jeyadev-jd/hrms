@@ -114,7 +114,6 @@ export const Status = ({ value }: { value: string }) => {
 };
 
 /* ---------- loading ---------- */
-export const Spinner = ({ className }: { className?: string }) => <Loader2 className={cx('size-4 animate-spin text-muted', className)} />;
 export const Skeleton = ({ className }: { className?: string }) => <span aria-hidden className={cx('skeleton block h-3.5', className)} />;
 
 /** Placeholder rows shaped like the table that is loading. */

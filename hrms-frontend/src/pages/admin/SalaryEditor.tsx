@@ -12,7 +12,7 @@ import { tt } from '../../lib/i18n';
 export function SalaryRevision({ employeeId, open, onClose }: { employeeId: string; open: boolean; onClose: () => void }) {
   const qc = useQueryClient();
   const comps = useQuery({ queryKey: ['components'], enabled: open, queryFn: () => call('/salary-components', 'get') });
-  const [f, setF] = useState({ effectiveFrom: `${new Date().toISOString().slice(0, 7)}-01`, ctcAnnual: 600000, taxRegime: 'new', pfApplicable: true, esiApplicable: true, ptApplicable: true, declaredDeductions: 0 });
+  const [f, setF] = useState(() => ({ effectiveFrom: `${new Date().toISOString().slice(0, 7)}-01`, ctcAnnual: 600000, taxRegime: 'new', pfApplicable: true, esiApplicable: true, ptApplicable: true, declaredDeductions: 0 }));
   const [mode, setMode] = useState<'split' | 'lines' | 'rules'>('split');
   const [split, setSplit] = useState({ basicPercentOfGross: 50, hraPercentOfBasic: 40 });
   const [lines, setLines] = useState<Record<string, number>>({});

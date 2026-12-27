@@ -132,16 +132,16 @@
 <section class="view on" id="sys"><div class="wrap">
   <h2>Architecture</h2><p class="lead">One web app, one API, one database. A worker sends emails after each save.</p>
   <div class="panel">
-    <div class="row"><div class="bx"><b>Browser</b><span>React 19 · :5173</span></div><div class="ar">→</div>
+    <div class="row"><div class="bx"><b>Browser</b><span>React 19 · :5173 · EN / AR</span></div><div class="ar">→</div>
       <div class="bx bm"><b>API</b><span>Express 5 · /api/v1 · :4000</span></div><div class="ar">→</div>
-      <div class="bx bm"><b>Core modules</b><span>people · leave · payroll engine · approvals</span></div><div class="ar">→</div>
+      <div class="bx bm"><b>Core modules</b><span>people · leave · payroll · approvals · talent</span></div><div class="ar">→</div>
       <div class="bx dash"><b>Country packs</b><span>India · UAE · DIFC · ADGM</span></div><div class="ar">→</div>
       <div class="bx d"><b>PostgreSQL 16</b><span>all data · triggers · constraints</span></div></div>
     <div class="row" style="margin-top:8px"><div style="flex:2.4"></div><div class="down" style="flex:1">↓ jobs saved in the same transaction</div><div style="flex:2.4"></div></div>
     <div class="row"><div style="flex:1"></div><div class="ar"></div>
       <div class="bx"><b>File storage</b><span>local or S3 · virus scan · 5-min links</span></div><div class="ar">←</div>
       <div class="bx bm"><b>Worker</b><span>outbox · scheduled jobs</span></div><div class="ar">→</div>
-      <div class="bx"><b>Email</b><span>SMTP · Mailpit in dev</span></div><div class="ar"></div><div style="flex:1"></div></div>
+      <div class="bx"><b>Email</b><span>SMTP · Mailpit in dev</span></div><div class="ar"></div><div class="bx"><b>Single sign-on</b><span>Google · Microsoft (OIDC)</span></div><div class="ar"></div><div style="flex:1"></div></div>
     <div class="row" style="margin-top:8px"><div style="flex:1"></div><div class="ar"></div>
       <div class="bx"><b>Monitoring</b><span>heartbeats · /health/details · /metrics</span></div><div class="ar">→</div>
       <div class="bx"><b>Alerts</b><span>email · webhook</span></div><div class="ar"></div>
@@ -157,12 +157,12 @@
 
   <h2>Layers</h2><p class="lead">A client is the core, one or more country packs, and its own settings.</p>
   <div class="panel">
-    <div class="bx" style="margin-bottom:8px"><b>Company configuration</b><span>salary parts · policies · approval chains · roles · settings</span></div>
+    <div class="bx" style="margin-bottom:8px"><b>Company configuration</b><span>salary components + formulas · policies · approval chains · roles · module on/off · client extensions</span></div>
     <div class="grid g4" style="margin-bottom:8px">
       <div class="bx bm"><b>India</b><span>PF · ESI · PT · LWF · TDS · GST</span></div><div class="bx bm"><b>UAE mainland</b><span>gratuity · GPSSA · WPS · VAT</span></div>
       <div class="bx bm"><b>DIFC</b><span>DEWS · DIFC law</span></div><div class="bx bm"><b>ADGM</b><span>ADPF · gratuity · ADGM law</span></div></div>
     <div class="bx dash" style="margin-bottom:8px"><b>Next country</b><span>new folder in src/packs + one registry line</span></div>
-    <div class="bx d"><b>Core: no country rules</b><span>entities · people · attendance · leave ledger · payroll engine · approvals · roles · audit · documents</span></div>
+    <div class="bx d"><b>Core: no country rules</b><span>entities · people · attendance · leave ledger · payroll engine · approvals · roles · audit · documents · recruitment · performance · training · assets</span></div>
   </div>
 
   <h2>Data areas</h2><p class="lead">Tables grouped by schema file. Names as stored in PostgreSQL.</p>
@@ -170,7 +170,7 @@
 
   <h2>Safety built in</h2>
   <div class="grid g4">
-    <div class="card"><h4>Identity</h4><p>argon2id passwords · breached-password check · lockout after 5 · 2-step for sensitive roles · 15-min tokens · refresh rotation</p></div>
+    <div class="card"><h4>Identity</h4><p>argon2id passwords · breached-password check · lockout after 5 · 2-step for sensitive roles · SSO option · 15-min tokens · refresh rotation</p></div>
     <div class="card"><h4>Access</h4><p>permission on every route · scope filter · output DTOs · masked IDs</p></div>
     <div class="card"><h4>Data</h4><p>AES-256-GCM for PAN, Aadhaar, bank · signed file links · file type check + virus scan</p></div>
     <div class="card"><h4>Database</h4><p>append-only audit + ledger · payroll lock · no-overlap leave · forward-only migrations · tested backups</p></div>

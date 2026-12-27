@@ -17,7 +17,7 @@ import { decrypt } from '../../lib/crypto';
 import { ymd } from '../../lib/dates';
 import { permit } from '../../middleware/core';
 import { assertEmployeeInScope, can } from '../rbac/rbac.service';
-import { amountInWords, inr } from '../gst/gst';
+import { inr } from '../gst/gst';
 import { pickRegime, taxBreakdown, taxForms } from './tds';
 import { taxRegimes } from './payroll.service';
 

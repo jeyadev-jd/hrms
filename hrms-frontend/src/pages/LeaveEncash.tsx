@@ -14,7 +14,7 @@ import { tt } from '../lib/i18n';
 export function LeaveTab({ employeeId }: { employeeId: string }) {
   const can = useCan();
   const qc = useQueryClient();
-  const year = new Date().getFullYear();
+  const [year] = useState(() => new Date().getFullYear());
   const bal = useQuery({ queryKey: ['balances', employeeId, year], queryFn: () => call('/leave/balances', 'get', { query: { employeeId, year } }) });
   const types = useQuery({ queryKey: ['leave-types'], queryFn: () => call('/leave-types', 'get') });
   const encashable = new Set(types.data?.items.filter((t) => t.encashable && t.isActive).map((t) => t.id));

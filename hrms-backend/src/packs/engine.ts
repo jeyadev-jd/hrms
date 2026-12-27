@@ -16,6 +16,8 @@ export interface EngineInput {
   month: number; year: number; calendarDays: number; payableDays: number; lopDays: number;
   /** 'calendar' = days in the month; a number = fixed month length (30, 26). */
   payDivisor?: 'calendar' | number;
+  /** ISO currency; totals round to its minor unit (FR-PEN-005). Default 2 decimals. */
+  currency?: string;
   structure: { lines: ComponentLine[]; flags: Record<string, unknown> };
   adjustments: Adjustment[];
   employee: EmployeeFacts;
@@ -34,6 +36,7 @@ export function selectCalculators(list: Calculator[], choices: Record<string, st
 }
 
 export function runEngine(i: EngineInput, calculators: Calculator[]) {
+  const rd = i.currency ? roundFor(i.currency) : r2;
   const daysForSalary = Math.max(0, r2(i.payableDays - i.lopDays));
   const unpaid = (i.calendarDays - i.payableDays) + i.lopDays;
   const factor = typeof i.payDivisor === 'number'
@@ -47,7 +50,7 @@ export function runEngine(i: EngineInput, calculators: Calculator[]) {
   };
 
   for (const c of [...i.structure.lines].sort((a, b) => a.sortOrder - b.sortOrder)) {
-    const amt = r2(c.monthly * factor);
+    const amt = rd(c.monthly * factor);
     if (amt <= 0) continue;
     ctx.lines.push({ code: c.code, name: c.name, kind: 'earning', amount: amt, sortOrder: c.sortOrder });
     ctx.sums.gross += amt; ctx.sums.structural += amt;
@@ -55,27 +58,26 @@ export function runEngine(i: EngineInput, calculators: Calculator[]) {
     for (const k of c.classes) ctx.sums.byClass[k] = (ctx.sums.byClass[k] ?? 0) + amt;
   }
   for (const [n, a] of i.adjustments.filter((x) => x.kind === 'earning').entries()) {
-    ctx.lines.push({ code: a.code, name: a.label, kind: 'earning', amount: r2(a.amount), sortOrder: 500 + n });
+    ctx.lines.push({ code: a.code, name: a.label, kind: 'earning', amount: rd(a.amount), sortOrder: 500 + n });
     ctx.sums.gross += a.amount;
     if (a.isTaxable) ctx.sums.taxable += a.amount;
   }
-  ctx.sums.gross = r2(ctx.sums.gross); ctx.sums.taxable = r2(ctx.sums.taxable); ctx.sums.structural = r2(ctx.sums.structural);
-  for (const k of Object.keys(ctx.sums.byClass)) ctx.sums.byClass[k] = r2(ctx.sums.byClass[k]);
+  ctx.sums.gross = rd(ctx.sums.gross); ctx.sums.taxable = rd(ctx.sums.taxable); ctx.sums.structural = rd(ctx.sums.structural);
+  for (const k of Object.keys(ctx.sums.byClass)) ctx.sums.byClass[k] = rd(ctx.sums.byClass[k]);
 
   for (const calc of calculators) calc.run(ctx);
 
   for (const [n, a] of i.adjustments.filter((x) => x.kind === 'deduction').entries())
-    ctx.lines.push({ code: a.code, name: a.label, kind: 'deduction', amount: r2(a.amount), sortOrder: 700 + n });
+    ctx.lines.push({ code: a.code, name: a.label, kind: 'deduction', amount: rd(a.amount), sortOrder: 700 + n });
 
-  const gross = r2(ctx.lines.filter((l) => l.kind === 'earning').reduce((s, l) => s + l.amount, 0));
-  const deductions = r2(ctx.lines.filter((l) => l.kind === 'deduction').reduce((s, l) => s + l.amount, 0));
-  const employerContrib = r2(ctx.lines.filter((l) => l.kind === 'employer').reduce((s, l) => s + l.amount, 0));
-  const net = r2(gross - deductions);
+  const gross = rd(ctx.lines.filter((l) => l.kind === 'earning').reduce((s, l) => s + l.amount, 0));
+  const deductions = rd(ctx.lines.filter((l) => l.kind === 'deduction').reduce((s, l) => s + l.amount, 0));
+  const employerContrib = rd(ctx.lines.filter((l) => l.kind === 'employer').reduce((s, l) => s + l.amount, 0));
+  const net = rd(gross - deductions);
   if (net < 0) throw new Error('NEGATIVE_NET');
-  return { daysForSalary, gross, deductions, net, employerCost: r2(gross + employerContrib), lines: ctx.lines, statutory: ctx.statutory, accruals: ctx.accruals };
+  return { daysForSalary, gross, deductions, net, employerCost: rd(gross + employerContrib), lines: ctx.lines, statutory: ctx.statutory, accruals: ctx.accruals };
 }
-export type EngineResult = ReturnType<typeof runEngine>;
 
 export function runPack(pack: JurisdictionPack, i: EngineInput, choices: Record<string, string> = {}) {
-  return runEngine(i, selectCalculators(pack.calculators, choices));
+  return runEngine({ currency: pack.currency, ...i }, selectCalculators(pack.calculators, choices));
 }

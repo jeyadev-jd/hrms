@@ -256,7 +256,7 @@ export function ShiftsCard({ employeeId }: { employeeId: string }) {
 export function LeaveLedger({ employeeId }: { employeeId: string }) {
   const can = useCan();
   const qc = useQueryClient();
-  const [year, setYear] = useState(new Date().getFullYear());
+  const [year, setYear] = useState(() => new Date().getFullYear());
   const q = useQuery({ queryKey: ['ledger', employeeId, year], queryFn: () => call('/leave/ledger', 'get', { query: { employeeId, year } }) });
   const types = useQuery({ queryKey: ['leave-types'], queryFn: () => call('/leave-types', 'get') });
   const [open, setOpen] = useState(false);
@@ -296,7 +296,7 @@ type Sum = { code: string; employees: number; carry: number; lapse: number };
 /** FR-LEV-011: year-end carry-forward and lapse, previewed before it is committed. */
 export function YearEndCard() {
   const qc = useQueryClient();
-  const [year, setYear] = useState(new Date().getFullYear());
+  const [year, setYear] = useState(() => new Date().getFullYear());
   const [plan, setPlan] = useState<Sum[] | null>(null);
   const [confirm, setConfirm] = useState(false);
   const s = useSubmit();

@@ -2,7 +2,6 @@ import { Fragment, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Cake, Award, Download, CheckCircle2, Circle } from 'lucide-react';
 import { api, download, openSigned, qs } from '../lib/api';
-import { useCan } from '../lib/auth';
 import { date, titleCase } from '../lib/format';
 import { Button, Card, Table, Empty, Badge, PageHeader, Status, Pager, Skeleton, SkeletonRows, Select, Field } from '../components/ui';
 import { toast } from '../components/toast';
@@ -116,8 +115,8 @@ export function SystemHealth() {
 
 /** FR-ESS-006: birthdays (opted in) and work anniversaries this week. */
 export function Celebrations({ items }: { items?: { employeeId: string; name: string; department: string | null; kind: 'birthday' | 'anniversary'; on: string; years?: number }[] }) {
+  const [today] = useState(() => new Date().toLocaleDateString('en-CA'));
   if (!items?.length) return null;
-  const today = new Date().toLocaleDateString('en-CA');
   return (
     <Card title={tt("This week")}>
       <ul className="space-y-2">
@@ -136,7 +135,7 @@ export function Celebrations({ items }: { items?: { employeeId: string; name: st
 
 /** FR-ESS-001: in-year tax statement, any time, as PDF or Excel. */
 export function TaxStatement() {
-  const now = new Date();
+  const [now] = useState(() => new Date());
   const start = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
   const [year, setYear] = useState(start);
   const get = async (format: 'pdf' | 'xlsx') => { try { await download(`/tax-statement/${year}?format=${format}`, `tax-statement-${year}.${format}`); } catch (e) { toast.err(e); } };
@@ -204,4 +203,3 @@ export function ChecklistWorklist() {
   </>);
 }
 
-export const useIsSuperAdmin = () => useCan()('settings:update', 'all');

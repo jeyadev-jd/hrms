@@ -24,7 +24,7 @@ export default function Statutory() {
   const qc = useQueryClient();
   const { data } = useQuery({ queryKey: ['statutory'], queryFn: () => api<Data>('/payroll/statutory') });
   const [rates, setRates] = useState<Rates>({});
-  const [from, setFrom] = useState(`${new Date().toISOString().slice(0, 7)}-01`);
+  const [from, setFrom] = useState(() => `${new Date().toISOString().slice(0, 7)}-01`);
   const [state, setState] = useState('');
   const [pt, setPt] = useState<Pt[]>([]);
   const [tax, setTax] = useState<Tax | null>(null);

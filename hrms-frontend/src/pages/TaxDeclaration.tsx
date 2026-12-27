@@ -30,7 +30,7 @@ export default function TaxDeclaration() {
 
 function MyDeclaration() {
   const qc = useQueryClient();
-  const now = new Date();
+  const [now] = useState(() => new Date());
   const cur = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
   const [year, setYear] = useState(cur);
   const { data } = useQuery({ queryKey: ['decl', year], queryFn: () => api<Mine>(`/me/tax-declarations/${year}`) });
@@ -97,7 +97,7 @@ type Proof = { id: string; fileName: string; section: string | null; amount: num
 /** N-08: proof documents (rent receipts, 80C statements) attached to this year's declaration. */
 function Proofs() {
   const qc = useQueryClient();
-  const now = new Date();
+  const [now] = useState(() => new Date());
   const year = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
   const meta = useQuery({ queryKey: ['decl', year], queryFn: () => api<Mine>(`/me/tax-declarations/${year}`) });
   const list = useQuery({ queryKey: ['decl-proofs', year], queryFn: () => api<{ items: Proof[] }>(`/me/tax-declarations/${year}/proofs`) });

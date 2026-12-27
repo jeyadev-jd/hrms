@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, qs } from '../lib/api';
 import { Input, Select } from './ui';
@@ -15,7 +15,7 @@ export function EmployeeSelect({ value, onChange, required, status }: { value: s
     queryKey: ['emp-pick', deb, status],
     queryFn: () => api<{ items: Emp[] }>(`/employees${qs({ q: deb || undefined, pageSize: 20, status })}`),
   });
-  const items = data?.items ?? [];
+  const items = useMemo(() => data?.items ?? [], [data]);
   useEffect(() => { if (!value && items.length === 1) onChange(items[0].id); }, [items, value, onChange]);
   return (
     <div className="grid gap-2 sm:grid-cols-[1fr_1.4fr]">

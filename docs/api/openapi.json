@@ -4993,7 +4993,9 @@
               "type": "null"
              },
              "lastWorkingDate": {
-              "type": "null"
+              "type": "string",
+              "format": "date",
+              "nullable": true
              },
              "department": {
               "type": "object",
@@ -5031,7 +5033,8 @@
                "name": {
                 "type": "string"
                }
-              }
+              },
+              "nullable": true
              },
              "manager": {
               "type": "object",
@@ -5070,7 +5073,9 @@
               "type": "null"
              },
              "dateOfBirth": {
-              "type": "null"
+              "type": "string",
+              "format": "date",
+              "nullable": true
              },
              "gender": {
               "type": "null"
@@ -6022,8 +6027,7 @@
            "format": "date"
           },
           "probationEndDate": {
-           "type": "string",
-           "format": "date"
+           "type": "null"
           },
           "lastWorkingDate": {
            "type": "null"
@@ -6098,10 +6102,11 @@
            "type": "integer"
           },
           "phone": {
-           "type": "string"
+           "type": "null"
           },
           "dateOfBirth": {
-           "type": "null"
+           "type": "string",
+           "format": "date"
           },
           "gender": {
            "type": "null"
@@ -6119,7 +6124,7 @@
            "type": "string"
           },
           "panNumber": {
-           "type": "null"
+           "type": "string"
           },
           "aadhaarNumber": {
            "type": "null"
@@ -14098,7 +14103,17 @@
               "type": "string"
              },
              "run": {
-              "type": "null"
+              "type": "object",
+              "properties": {
+               "id": {
+                "type": "string",
+                "format": "uuid"
+               },
+               "status": {
+                "type": "string"
+               }
+              },
+              "nullable": true
              },
              "employee": {
               "type": "object",
@@ -15827,10 +15842,10 @@
            "type": "string"
           },
           "vendorGstin": {
-           "type": "string"
+           "type": "null"
           },
           "placeOfSupply": {
-           "type": "string"
+           "type": "null"
           },
           "hsnSac": {
            "type": "null"
@@ -15848,17 +15863,16 @@
            "type": "string"
           },
           "buyerGstin": {
-           "type": "string",
-           "nullable": true
+           "type": "null"
           },
           "itcReason": {
            "type": "string"
           },
           "cgst": {
-           "type": "number"
+           "type": "integer"
           },
           "sgst": {
-           "type": "number"
+           "type": "integer"
           },
           "igst": {
            "type": "integer"
@@ -15870,7 +15884,7 @@
            "type": "string"
           },
           "vendorTaxId": {
-           "type": "null"
+           "type": "string"
           },
           "taxLines": {
            "type": "array",
@@ -18348,33 +18362,21 @@
          "value": {
           "type": "object",
           "properties": {
-           "payableDaysBasis": {
-            "type": "string",
-            "enum": [
-             "calendar",
-             "fixed_30",
-             "fixed_26"
-            ]
-           },
-           "missingAttendanceIsLop": {
-            "type": "boolean"
-           },
-           "encashmentDivisor": {
-            "type": "integer",
-            "minimum": 20,
-            "maximum": 31
-           },
-           "makerChecker": {
-            "type": "string",
-            "enum": [
-             "different_user",
-             "self_with_reason"
-            ]
-           },
-           "attendanceCutoffDay": {
+           "allowBackdatedDays": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 28
+            "maximum": 90
+           },
+           "sandwichRule": {
+            "type": "boolean"
+           },
+           "proRataOnJoin": {
+            "type": "boolean"
+           },
+           "negativeBalanceDays": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 30
            }
           },
           "additionalProperties": false
@@ -22086,6 +22088,64 @@
      }
     ],
     "responses": {
+     "200": {
+      "description": "200",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "columns": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "key": {
+              "type": "string"
+             },
+             "label": {
+              "type": "string"
+             },
+             "width": {
+              "type": "integer"
+             },
+             "num": {
+              "type": "boolean"
+             }
+            }
+           }
+          },
+          "items": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "department": {
+              "type": "string"
+             },
+             "employees": {
+              "type": "integer"
+             },
+             "gross": {
+              "type": "integer"
+             },
+             "deductions": {
+              "type": "integer"
+             },
+             "net": {
+              "type": "integer"
+             },
+             "employerCost": {
+              "type": "integer"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
      "400": {
       "description": "400",
       "content": {

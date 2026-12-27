@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import { prisma, withTx, type Tx } from '../../lib/prisma';
+import { withTx, type Tx } from '../../lib/prisma';
 import { audit } from '../../lib/audit';
 import { encrypt, blindIndex } from '../../lib/crypto';
 import { conflict, notFound } from '../../lib/errors';

@@ -91,7 +91,7 @@ d.page('1 · Big picture', 'Who talks to whom', 'One web app, one API, one datab
     flow([('Browser', 'React app · :5173'), ('API', 'Express · /api/v1 · :4000', 'm'), ('PostgreSQL 16', 'all data', 'd')]) +
     '<div class="row" style="margin-top:3mm"><div style="flex:1"></div><div class="ar"></div><div style="flex:1;text-align:center" class="ard">↓ writes a job in the same save</div><div class="ar"></div><div style="flex:1"></div></div>' +
     flow([('File storage', 'uploads · local disk → S3'), ('Worker', 'reads jobs after save', 'm'), ('Email', 'SMTP · Mailpit in dev')]) +
-    '<h2>What sits inside the API</h2>' + flow([('Core', 'people · leave · payroll engine · approvals · audit', 'm'), ('Country packs', 'India · UAE · DIFC rules', 'dash'), ('Settings', 'per company choices')]))
+    '<h2>What sits inside the API</h2>' + flow([('Core', 'people · leave · payroll engine · approvals · talent · audit', 'm'), ('Country packs', 'India · UAE · DIFC · ADGM rules', 'dash'), ('Settings', 'per company choices')]))
 
 d.page('2 · One request', 'How one request travels', 'Every call passes the same checks, in this order. Any failed check stops it with a clear error.',
     flow([('1 Request ID', 'tag + rate limit'), ('2 Sign-in', 'Bearer token valid?'), ('3 Permission', 'role allows it?', 'm'), ('4 Scope', 'own / team / dept / all', 'm'), ('5 Validation', 'strict input check'), ('6 Save', 'one transaction', 'd')]) +
@@ -316,7 +316,8 @@ c.page('4 · Add an endpoint', 'Add a new endpoint in 7 steps', None,
 c.page('5 · Country packs', 'How country rules plug in', 'The core never names a country. Each pack fills the same slots.',
     flow([('Core engine', 'run, lock, round, payslip', 'd'), ('Pack calculators', 'ordered list', 'm'), ('Payslip lines', 'earnings · deductions · employer cost')]) +
     '<h2>What a pack provides (src/packs/types.ts)</h2>' + cards([('calculators', 'PF, ESI, TDS… or gratuity, GPSSA'), ('settings', 'declared with type + default'), ('documentTypes', 'PAN, Emirates ID, expiry rules'), ('claimTax', 'GST or VAT checks'), ('files', 'NEFT, ECR, WPS SIF'), ('settlementDays', 'final dues deadline')], 3) +
-    '<h2>Add a country</h2>' + flow([('src/packs/&lt;code&gt;/', 'new folder'), ('registry.ts', 'one line'), ('settings-index.ts', 'its settings'), ('tests', 'known answers', 'm')]))
+    '<h2>Add a country</h2>' + flow([('src/packs/&lt;code&gt;/', 'new folder'), ('registry.ts', 'one line'), ('settings-index.ts', 'its settings'), ('tests', 'known answers', 'm')]) +
+    '<h2>One client needs something extra</h2>' + flow([('src/packs/clients/', 'ClientExtension'), ('extendPack()', 'add or replace calculators, settings, doc types', 'm'), ('registry', 'pack code IN+ACME')]))
 
 c.page('6 · Frontend folders', 'hrms-frontend/src', None,
     '<div class="grid g2"><pre>src/\n  main.tsx, App.tsx   routes + boot\n  index.css           theme tokens, animations\n  lib/api.ts          ALL server calls go here\n  lib/auth.ts         session store, useCan()\n  components/ui.tsx   Button, Input, Table, Modal…\n  components/GmLogo   vector logo\n  layout/Shell.tsx    sidebar, header, crumbs\n  pages/              one file per screen\n  pages/admin/        Configuration screens</pre><div>' +

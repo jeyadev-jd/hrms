@@ -22,7 +22,7 @@ export default function Reports() {
   const org = useOrg();
   const first = `${today().slice(0, 8)}01`;
   const [kind, setKind] = useState<(typeof REPORTS)[number]['key']>('headcount');
-  const [p, setP] = useState({ from: first, to: today(), year: String(new Date().getFullYear()), period: today().slice(0, 7), departmentId: '' });
+  const [p, setP] = useState(() => ({ from: first, to: today(), year: String(new Date().getFullYear()), period: today().slice(0, 7), departmentId: '' }));
   const r = REPORTS.find((x) => x.key === kind)!;
   const query = r.params === 'range' ? { from: p.from, to: p.to, departmentId: p.departmentId } : r.params === 'year' ? { year: p.year, departmentId: p.departmentId } : { period: p.period };
   const { data, isFetching, error } = useQuery({ queryKey: ['report', kind, query], queryFn: () => api<{ columns: Col[]; items: Record<string, unknown>[] }>(`/reports/${kind}${qs(query)}`), retry: false });
@@ -45,7 +45,7 @@ export default function Reports() {
           <div className="ms-auto flex flex-wrap gap-2"><Button onClick={() => exp('xlsx')}><Download className="size-4" />{tt("Excel")}</Button><Button onClick={() => exp('pdf')}><Download className="size-4" />{tt("PDF")}</Button></div>
         </Toolbar>
         {isFetching ? <div className="space-y-4 p-5">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-4" />)}</div> : error ? <p className="p-4 text-danger">{(error as Error).message}</p> : (
-          <Table head={data?.columns.map((c) => <span className={c.num ? 'block text-end' : ''}>{c.label}</span>) ?? []} emptyText="No records match these report filters." empty={data?.items.length === 0}>
+          <Table head={data?.columns.map((c) => <span key={c.label} className={c.num ? 'block text-end' : ''}>{c.label}</span>) ?? []} emptyText="No records match these report filters." empty={data?.items.length === 0}>
             {data?.items.map((row, i) => (
               <tr key={i} className={row.department === 'Total' ? 'font-semibold' : ''}>
                 {data.columns.map((c) => <td key={c.key} className={c.num ? 'num text-end' : ''}>{typeof row[c.key] === 'number' ? (row[c.key] as number).toLocaleString('en-IN') : String(row[c.key] ?? '')}</td>)}

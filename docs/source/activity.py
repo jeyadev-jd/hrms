@@ -25,8 +25,9 @@ n('err', 'act', C + 1, 4, 'Show error|count failure'); n('lock', 'dec', C + 1, 5
 n('mfa', 'dec', C, 5, '2-step|needed?'); n('setup', 'dec', C, 6, 'Set up|before?'); n('qr', 'act', C - 1, 6, 'Scan QR|set up app')
 n('code', 'act', C, 7, 'Enter 6-digit|code'); n('cok', 'dec', C, 8, 'Code ok?')
 n('first', 'dec', C, 9, 'First|sign-in?'); n('chpw', 'act', C + 1, 9, 'Change pw|breach check'); n('home', 'act', C, 10, 'Dashboard|menu by role')
+n('sso', 'act', C + 1, 1, 'Or: Google /|Microsoft SSO')
 n('fork', 'bar', C, 11, (-0.4, 29.95))
-e('start', 'open'); e('open', 'fp'); e('fp', 'mail', 'Yes', 'side'); e('mail', 'reset'); e('reset', 'signin', '', 'h')
+e('start', 'open'); e('open', 'sso', '', 'side'); e('sso', 'mfa', '', 'join'); e('open', 'fp'); e('fp', 'mail', 'Yes', 'side'); e('mail', 'reset'); e('reset', 'signin', '', 'h')
 e('fp', 'signin', 'No'); e('signin', 'ok'); e('ok', 'err', 'No', 'side'); e('err', 'lock'); e('lock', 'wait', 'Yes')
 e('lock', 'signin', 'No', 'loop', C + 1.62); e('wait', 'signin', '', 'loop', C + 1.62)
 e('ok', 'mfa', 'Yes'); e('mfa', 'first', 'No', 'sideL', C - 1.62); e('mfa', 'setup', 'Yes')
@@ -87,7 +88,7 @@ P = M + 2.6
 n('pb1', 'act', P, R0, 'Probation due|reminder'); n('pb2', 'act', P, R0 + 1, 'Propose confirm /|extend / end')
 n('pb3', 'act', P, R0 + 2, 'HR approves'); n('pb4', 'end', P, R0 + 3)
 sub(b, 'pb1'); e('pb1', 'pb2'); e('pb2', 'pb3'); e('pb3', 'pb4')
-menu(b, 'mg', P - 0.65, R0 + 4.4, ['Delegate|approvals', 'Delegate|acts for me'])
+menu(b, 'mg', P - 0.65, R0 + 4.4, ['Delegate|approvals', 'Delegate|acts for me', 'Goals +|reviews', 'Interview|feedback'])
 
 # ---------------- HR admin
 H, I, XS, HV = 15.6, 18.2, 20.8, 21.6
@@ -103,7 +104,7 @@ sub(b, 'i1'); e('i1', 'i2'); e('i2', 'i3'); e('i3', 'i4', 'Yes', 'side'); e('i4'
 n('x1', 'act', XS, R0, 'Record|separation'); n('x2', 'act', XS, R0 + 1, 'Off-cycle run|final settlement'); n('x3', 'act', XS, R0 + 2, 'Encash|unused leave')
 n('x4', 'end', XS, R0 + 3)
 sub(b, 'x1'); e('x1', 'x2'); e('x2', 'x3'); e('x3', 'x4')
-menu(b, 'hr', HV, R0 + 4.2, ['Review|anomalies', 'Decide profile|changes', 'Decide erasure|(8-year rule)', 'Reports +|Excel / PDF', 'Document expiry|reminders'])
+menu(b, 'hr', HV, R0 + 4.2, ['Review|anomalies', 'Decide profile|changes', 'Decide erasure|(8-year rule)', 'Reports +|Excel / PDF', 'Document expiry|reminders', 'Recruitment|offer → hire', 'Assets +|training'])
 
 # ---------------- payroll
 Q = 23.8
@@ -118,7 +119,7 @@ n('pe', 'end', Q, R0 + 11)
 sub(b, 'p1'); e('p1', 'p2'); e('p2', 'p3'); e('p3', 'p4'); e('p4', 'p5', 'Yes', 'side'); e('p5', 'p2', '', 'loop', Q + 1.6)
 e('p4', 'p6', 'No'); e('p6', 'p7'); e('p7', 'p7s', 'Yes', 'side'); e('p7s', 'p8', 'Yes'); e('p8', 'p8e')
 e('p7s', 'p8r', 'No', 'side'); e('p8r', 'p9', '', 'join'); e('p7', 'p9', 'No'); e('p9', 'p10'); e('p10', 'p11'); e('p11', 'pe')
-menu(b, 'pv', Q + 2.6, R0, ['Revise salary', 'Arrears for|back-dated rise', 'Adjustments|bonus / recovery', 'Approve tax|declarations', 'Off-cycle run|settlement'])
+menu(b, 'pv', Q + 2.6, R0, ['Revise salary', 'Arrears for|back-dated rise', 'Adjustments|bonus / recovery', 'Approve tax|declarations', 'Off-cycle run|settlement', 'Salary formulas|+ preview'])
 
 # ---------------- super admin
 S = 28.6

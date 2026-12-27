@@ -26,8 +26,7 @@ export default function PayrollRuns() {
   const [open, setOpen] = useState(false);
   const [off, setOff] = useState(false);
   const { data } = useQuery({ queryKey: ['runs', page], queryFn: () => api<{ items: Run[]; total: number; pageSize: number }>(`/payroll-runs${qs({ page })}`) });
-  const prev = new Date(); prev.setDate(1); prev.setMonth(prev.getMonth() - 1);
-  const [period, setPeriod] = useState(prev.toLocaleDateString('en-CA').slice(0, 7));
+  const [period, setPeriod] = useState(() => { const prev = new Date(); prev.setDate(1); prev.setMonth(prev.getMonth() - 1); return prev.toLocaleDateString('en-CA').slice(0, 7); });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const ents = useQuery({ queryKey: ['legal-entities'], enabled: open, queryFn: () => call('/legal-entities', 'get') });
@@ -87,8 +86,7 @@ const blankAdj = { employeeId: '', kind: 'earning' as const, code: '', label: ''
 function Adjustments() {
   const can = useCan();
   const qc = useQueryClient();
-  const next = new Date(); next.setDate(1);
-  const [period, setPeriod] = useState(next.toLocaleDateString('en-CA').slice(0, 7));
+  const [period, setPeriod] = useState(() => { const next = new Date(); next.setDate(1); return next.toLocaleDateString('en-CA').slice(0, 7); });
   const [page, setPage] = useState(1);
   const { data, isLoading } = useQuery({ queryKey: ['adjustments', period, page], queryFn: () => api<Paged<Adj>>(`/payroll/adjustments${qs({ period, page })}`) });
   const [form, setForm] = useState<typeof blankAdj | null>(null);

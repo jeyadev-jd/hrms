@@ -16,7 +16,7 @@ def add(title, kicker, lead, body):
 
 add('Backend modules', 'Backend', 'One folder per area under <code>src/modules</code>. Routes call services; services do the work.', tbl(
     ['Folder', 'What it does', 'Key files'], [
-        ('auth', 'login, 2-step, refresh, password reset, sessions', 'auth.service.ts · sessions.ts · passwords.ts'),
+        ('auth', 'login, 2-step, SSO (Google / Microsoft), refresh, password reset, sessions', 'auth.service.ts · sso.ts · passwords.ts'),
         ('rbac', 'roles, permissions, scope checks', 'catalog.ts · rbac.service.ts'),
         ('org', 'legal entities, departments, locations, holidays', 'entities.ts · org.routes.ts'),
         ('employees', 'people, bank, addresses, profile changes', 'employees.service.ts · employees.dto.ts'),
@@ -24,12 +24,16 @@ add('Backend modules', 'Backend', 'One folder per area under <code>src/modules</
         ('leave', 'types, requests, ledger, year-end', 'leave.service.ts · ledger.ts'),
         ('approvals', 'one engine for every request type', 'approvals.service.ts'),
         ('anomaly', 'flags odd attendance for HR review', 'anomaly.service.ts'),
-        ('payroll', 'runs, payslips, files, claims, tax declarations', 'payroll.service.ts · engine.ts · settlement.ts'),
+        ('payroll', 'runs, payslips, files, claims, tax declarations, salary formulas', 'payroll.service.ts · payroll.routes.ts · settlement.ts'),
+        ('talent', 'recruitment, performance, training, assets', 'talent.routes.ts'),
+        ('checklists', 'joining and exit checklists', 'checklists.ts'),
         ('documents', 'uploads, letters from templates', 'documents.routes.ts'),
         ('comms', 'announcements, policies, acknowledgement', 'comms.routes.ts'),
         ('workforce', 'overtime, comp-off, probation', 'workforce.routes.ts'),
         ('reports · imports', 'Excel / PDF reports, bulk import with dry run', 'reports.routes.ts · imports.ts'),
-        ('privacy · platform · dashboard', 'consent, data export, settings, notifications, audit, home', '*.routes.ts'),
+        ('privacy · platform · dashboard', 'consent, data export, breach register, settings, module switches, notifications, audit, system health', '*.routes.ts'),
+        ('packs/ (not a module)', 'country rules: in · ae · ae-difc · ae-adgm; clients/ for client extensions', 'engine.ts · registry.ts · extensions.ts'),
+        ('lib/formula.ts', 'safe salary formulas: numbers, + - * / ( ), min, max, round', 'formula.ts'),
     ]))
 
 add('Middleware chain', 'Backend', 'Order in <code>src/app.ts</code>. Top runs first.', flow([

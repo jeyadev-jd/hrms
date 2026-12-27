@@ -9,10 +9,62 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "page",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "pageSize",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "order",
+    "type": "one of asc, desc",
+    "optional": true
+   },
+   {
+    "name": "status",
+    "type": "one of open, under_review, dismissed, confirmed",
+    "optional": true
+   },
+   {
+    "name": "ruleCode",
+    "type": "text",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "list: { items[], nextCursor? }",
-  "file": "src/modules/anomaly/anomaly.routes.ts"
+  "resp": "list: { items[], total }",
+  "file": "src/modules/anomaly/anomaly.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "ruleCode",
+    "score",
+    "details",
+    "status",
+    "outcome",
+    "notes",
+    "createdAt",
+    "employee",
+    "event"
+   ],
+   "extra": [
+    "page",
+    "pageSize",
+    "total"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "layout/Shell.tsx",
+   "lib/api-schema.ts",
+   "pages/Dashboard.tsx"
+  ]
  },
  {
   "module": "anomaly",
@@ -43,7 +95,12 @@
   "query": [],
   "status": "200",
   "resp": "object { id: a.publicId, status: a.status, outc",
-  "file": "src/modules/anomaly/anomaly.routes.ts"
+  "file": "src/modules/anomaly/anomaly.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Admin.tsx"
+  ]
  },
  {
   "module": "anomaly",
@@ -57,8 +114,20 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object { defaults: RULES, items: rows.map((r) =",
-  "file": "src/modules/anomaly/anomaly.routes.ts"
+  "resp": "list: { items[] }",
+  "file": "src/modules/anomaly/anomaly.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [],
+   "extra": [
+    "defaults"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/HrExtras.tsx"
+  ]
  },
  {
   "module": "anomaly",
@@ -79,7 +148,12 @@
   "query": [],
   "status": "204",
   "resp": "file / download",
-  "file": "src/modules/anomaly/anomaly.routes.ts"
+  "file": "src/modules/anomaly/anomaly.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/HrExtras.tsx"
+  ]
  },
  {
   "module": "approvals",
@@ -91,8 +165,25 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object {",
-  "file": "src/modules/approvals/approvals.routes.ts"
+  "resp": "list: { items[] }",
+  "file": "src/modules/approvals/approvals.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "type",
+    "level",
+    "title",
+    "link",
+    "createdAt"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Approvals.tsx"
+  ]
  },
  {
   "module": "approvals",
@@ -103,20 +194,30 @@
   "auth": true,
   "body": [
    {
-    "name": "id",
-    "type": "id",
-    "optional": false
-   },
-   {
-    "name": "decision",
-    "type": "one of approve, reject",
-    "optional": false
+    "name": "comment",
+    "type": "text",
+    "optional": true
    }
   ],
   "query": [],
   "status": "200",
-  "resp": "object await decide(req.auth!, meta(req), p.id,",
-  "file": "src/modules/approvals/approvals.routes.ts"
+  "resp": "object { id, status, currentLevel }",
+  "file": "src/modules/approvals/approvals.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "status",
+    "currentLevel"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Approvals.tsx",
+   "pages/Dashboard.tsx"
+  ]
  },
  {
   "module": "approvals",
@@ -130,8 +231,22 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object {",
-  "file": "src/modules/approvals/approvals.routes.ts"
+  "resp": "list: { items[] }",
+  "file": "src/modules/approvals/approvals.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "requestType",
+    "isActive",
+    "steps"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Flows.tsx"
+  ]
  },
  {
   "module": "approvals",
@@ -144,15 +259,25 @@
   "auth": true,
   "body": [
    {
-    "name": "type",
-    "type": "one of \u2026",
+    "name": "isActive",
+    "type": "yes/no",
+    "optional": true
+   },
+   {
+    "name": "steps",
+    "type": "list",
     "optional": false
    }
   ],
   "query": [],
   "status": "204",
-  "resp": "file / download",
-  "file": "src/modules/approvals/approvals.routes.ts"
+  "resp": "no content",
+  "file": "src/modules/approvals/approvals.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Flows.tsx"
+  ]
  },
  {
   "module": "approvals",
@@ -162,10 +287,35 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "page",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "pageSize",
+    "type": "number",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "list: { items[] }",
-  "file": "src/modules/approvals/approvals.routes.ts"
+  "resp": "list: { items[], total }",
+  "file": "src/modules/approvals/approvals.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [],
+   "extra": [
+    "page",
+    "pageSize",
+    "total",
+    "other"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "approvals",
@@ -178,7 +328,12 @@
   "query": [],
   "status": "200",
   "resp": "object {",
-  "file": "src/modules/approvals/approvals.routes.ts"
+  "file": "src/modules/approvals/approvals.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Approvals.tsx"
+  ]
  },
  {
   "module": "approvals",
@@ -191,7 +346,26 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/approvals/approvals.routes.ts"
+  "file": "src/modules/approvals/approvals.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "startsOn",
+    "endsOn",
+    "requestTypes",
+    "reason",
+    "revokedAt",
+    "createdAt",
+    "to"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Delegations.tsx"
+  ]
  },
  {
   "module": "approvals",
@@ -224,13 +398,32 @@
    {
     "name": "requestTypes",
     "type": "list",
-    "optional": false
+    "optional": true
    }
   ],
   "query": [],
   "status": "201",
-  "resp": "object (delegationOut)",
-  "file": "src/modules/approvals/approvals.routes.ts"
+  "resp": "object { id, startsOn, endsOn, requestTypes, reason, revokedAt, createdAt, to }",
+  "file": "src/modules/approvals/approvals.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "startsOn",
+    "endsOn",
+    "requestTypes",
+    "reason",
+    "revokedAt",
+    "createdAt",
+    "to"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Delegations.tsx"
+  ]
  },
  {
   "module": "approvals",
@@ -242,8 +435,13 @@
   "body": [],
   "query": [],
   "status": "204",
-  "resp": "file / download",
-  "file": "src/modules/approvals/approvals.routes.ts"
+  "resp": "no content",
+  "file": "src/modules/approvals/approvals.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Delegations.tsx"
+  ]
  },
  {
   "module": "attendance",
@@ -283,8 +481,22 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object { type: r.event.type, punchedAt: r.event",
-  "file": "src/modules/attendance/attendance.routes.ts"
+  "resp": "object { type, punchedAt, day }",
+  "file": "src/modules/attendance/attendance.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "type",
+    "punchedAt",
+    "day"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Attendance.tsx"
+  ]
  },
  {
   "module": "attendance",
@@ -296,10 +508,30 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "employeeId",
+    "type": "id",
+    "optional": true
+   },
+   {
+    "name": "from",
+    "type": "date",
+    "optional": false
+   },
+   {
+    "name": "to",
+    "type": "date",
+    "optional": false
+   }
+  ],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/attendance/attendance.routes.ts"
+  "file": "src/modules/attendance/attendance.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "attendance",
@@ -311,10 +543,25 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "date",
+    "type": "date",
+    "optional": false
+   },
+   {
+    "name": "status",
+    "type": "one of present, absent, half_day, on_leave, holiday, weekly_off, on",
+    "optional": true
+   }
+  ],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/attendance/attendance.routes.ts"
+  "file": "src/modules/attendance/attendance.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "attendance",
@@ -326,10 +573,38 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "employeeId",
+    "type": "id",
+    "optional": true
+   },
+   {
+    "name": "cursor",
+    "type": "text",
+    "optional": true
+   },
+   {
+    "name": "limit",
+    "type": "number",
+    "optional": true
+   }
+  ],
   "status": "200",
   "resp": "list: { items[], nextCursor? }",
-  "file": "src/modules/attendance/attendance.routes.ts"
+  "file": "src/modules/attendance/attendance.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [],
+   "extra": [
+    "nextCursor"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Attendance.tsx"
+  ]
  },
  {
   "module": "attendance",
@@ -342,20 +617,35 @@
   "auth": true,
   "body": [
    {
-    "name": "employeeId",
-    "type": "id",
-    "optional": false
+    "name": "status",
+    "type": "one of present, absent, half_day, on_leave, holiday, weekly_off, on",
+    "optional": true
    },
    {
-    "name": "date",
+    "name": "firstIn",
     "type": "date",
+    "optional": true
+   },
+   {
+    "name": "lastOut",
+    "type": "date",
+    "optional": true
+   },
+   {
+    "name": "reason",
+    "type": "text",
     "optional": false
    }
   ],
   "query": [],
   "status": "200",
   "resp": "object (dayDto)",
-  "file": "src/modules/attendance/attendance.routes.ts"
+  "file": "src/modules/attendance/attendance.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/HrExtras.tsx"
+  ]
  },
  {
   "module": "attendance",
@@ -380,8 +670,23 @@
   ],
   "query": [],
   "status": "200",
-  "resp": "object await svc.importPunches(req.auth!, meta(",
-  "file": "src/modules/attendance/attendance.routes.ts"
+  "resp": "object { received, stored, duplicates, rejected }",
+  "file": "src/modules/attendance/attendance.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "received",
+    "stored",
+    "duplicates",
+    "rejected"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/NotBuiltBatch1.tsx"
+  ]
  },
  {
   "module": "attendance",
@@ -407,7 +712,12 @@
   "query": [],
   "status": "200",
   "resp": "object { locked: await svc.lockPeriod(req.auth!",
-  "file": "src/modules/attendance/attendance.routes.ts"
+  "file": "src/modules/attendance/attendance.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/HrExtras.tsx"
+  ]
  },
  {
   "module": "attendance",
@@ -443,7 +753,12 @@
   "query": [],
   "status": "201",
   "resp": "object { id: r.publicId, date: b.date, status:",
-  "file": "src/modules/attendance/attendance.routes.ts"
+  "file": "src/modules/attendance/attendance.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Attendance.tsx"
+  ]
  },
  {
   "module": "attendance",
@@ -455,10 +770,40 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "page",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "pageSize",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "status",
+    "type": "one of pending, approved, rejected, cancelled",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "list: { items[], nextCursor? }",
-  "file": "src/modules/attendance/attendance.routes.ts"
+  "resp": "list: { items[], total }",
+  "file": "src/modules/attendance/attendance.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [],
+   "extra": [
+    "page",
+    "pageSize",
+    "total"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Attendance.tsx"
+  ]
  },
  {
   "module": "attendance",
@@ -473,7 +818,28 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/attendance/attendance.routes.ts"
+  "file": "src/modules/attendance/attendance.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "name",
+    "startTime",
+    "endTime",
+    "breakMinutes",
+    "graceMinutes",
+    "otThresholdMin",
+    "crossesMidnight",
+    "isActive"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/HrExtras.tsx",
+   "pages/admin/Shifts.tsx"
+  ]
  },
  {
   "module": "attendance",
@@ -523,8 +889,29 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object (shiftDto)",
-  "file": "src/modules/attendance/attendance.routes.ts"
+  "resp": "object { id, name, startTime, endTime, breakMinutes, graceMinutes, otThresholdMin, crossesMidnight \u2026 }",
+  "file": "src/modules/attendance/attendance.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "name",
+    "startTime",
+    "endTime",
+    "breakMinutes",
+    "graceMinutes",
+    "otThresholdMin",
+    "crossesMidnight",
+    "isActive"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/HrExtras.tsx",
+   "pages/admin/Shifts.tsx"
+  ]
  },
  {
   "module": "attendance",
@@ -560,7 +947,12 @@
   "query": [],
   "status": "201",
   "resp": "object { id: r.publicId, ...b }",
-  "file": "src/modules/attendance/attendance.routes.ts"
+  "file": "src/modules/attendance/attendance.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/HrExtras.tsx"
+  ]
  },
  {
   "module": "attendance",
@@ -575,7 +967,12 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/attendance/attendance.routes.ts"
+  "file": "src/modules/attendance/attendance.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/HrExtras.tsx"
+  ]
  },
  {
   "module": "auth",
@@ -586,6 +983,11 @@
   "auth": false,
   "body": [
    {
+    "name": "email",
+    "type": "text",
+    "optional": false
+   },
+   {
     "name": "password",
     "type": "text",
     "optional": false
@@ -593,8 +995,25 @@
   ],
   "query": [],
   "status": "200",
-  "resp": "object { mfaRequired: true, mfaSetupRequired: r",
-  "file": "src/modules/auth/auth.routes.ts"
+  "resp": "object { mfaRequired, mfaSetupRequired, ticket, accessToken, expiresIn, mustChangePassword }",
+  "file": "src/modules/auth/auth.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "mfaRequired",
+    "mfaSetupRequired",
+    "ticket",
+    "accessToken",
+    "expiresIn",
+    "mustChangePassword"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Login.tsx"
+  ]
  },
  {
   "module": "auth",
@@ -605,15 +1024,28 @@
   "auth": false,
   "body": [
    {
-    "name": "z",
-    "type": "schema",
+    "name": "ticket",
+    "type": "text",
     "optional": false
    }
   ],
   "query": [],
   "status": "200",
-  "resp": "object await svc.mfaSetup(b.ticket",
-  "file": "src/modules/auth/auth.routes.ts"
+  "resp": "object { secret, otpauthUri }",
+  "file": "src/modules/auth/auth.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "secret",
+    "otpauthUri"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Login.tsx"
+  ]
  },
  {
   "module": "auth",
@@ -636,8 +1068,22 @@
   ],
   "query": [],
   "status": "200",
-  "resp": "",
-  "file": "src/modules/auth/auth.routes.ts"
+  "resp": "object { accessToken, expiresIn, mustChangePassword }",
+  "file": "src/modules/auth/auth.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "accessToken",
+    "expiresIn",
+    "mustChangePassword"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Login.tsx"
+  ]
  },
  {
   "module": "auth",
@@ -649,8 +1095,21 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "",
-  "file": "src/modules/auth/auth.routes.ts"
+  "resp": "object { accessToken, expiresIn, mustChangePassword }",
+  "file": "src/modules/auth/auth.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "accessToken",
+    "expiresIn",
+    "mustChangePassword"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "auth",
@@ -663,7 +1122,11 @@
   "query": [],
   "status": "204",
   "resp": "file / download",
-  "file": "src/modules/auth/auth.routes.ts"
+  "file": "src/modules/auth/auth.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "auth",
@@ -687,7 +1150,12 @@
   "query": [],
   "status": "200",
   "resp": "",
-  "file": "src/modules/auth/auth.routes.ts"
+  "file": "src/modules/auth/auth.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/ChangePassword.tsx"
+  ]
  },
  {
   "module": "auth",
@@ -698,15 +1166,27 @@
   "auth": false,
   "body": [
    {
-    "name": "z",
-    "type": "schema",
+    "name": "email",
+    "type": "text",
     "optional": false
    }
   ],
   "query": [],
   "status": "202",
-  "resp": "object { message: 'If the account exists, a res",
-  "file": "src/modules/auth/auth.routes.ts"
+  "resp": "object { message }",
+  "file": "src/modules/auth/auth.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "message"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Login.tsx"
+  ]
  },
  {
   "module": "auth",
@@ -730,7 +1210,12 @@
   "query": [],
   "status": "204",
   "resp": "file / download",
-  "file": "src/modules/auth/auth.routes.ts"
+  "file": "src/modules/auth/auth.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/ChangePassword.tsx"
+  ]
  },
  {
   "module": "auth",
@@ -743,7 +1228,12 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/auth/auth.routes.ts"
+  "file": "src/modules/auth/auth.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/HrExtras.tsx"
+  ]
  },
  {
   "module": "auth",
@@ -756,7 +1246,12 @@
   "query": [],
   "status": "204",
   "resp": "file / download",
-  "file": "src/modules/auth/auth.routes.ts"
+  "file": "src/modules/auth/auth.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/HrExtras.tsx"
+  ]
  },
  {
   "module": "comms",
@@ -769,7 +1264,25 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/comms/comms.routes.ts"
+  "file": "src/modules/comms/comms.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "title",
+    "body",
+    "expiresAt",
+    "createdAt",
+    "targeted"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "layout/Shell.tsx",
+   "lib/api-schema.ts",
+   "pages/Announcements.tsx"
+  ]
  },
  {
   "module": "comms",
@@ -804,8 +1317,21 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object { id: a.publicId }",
-  "file": "src/modules/comms/comms.routes.ts"
+  "resp": "object { id }",
+  "file": "src/modules/comms/comms.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "layout/Shell.tsx",
+   "lib/api-schema.ts",
+   "pages/Announcements.tsx"
+  ]
  },
  {
   "module": "comms",
@@ -820,7 +1346,12 @@
   "query": [],
   "status": "204",
   "resp": "file / download",
-  "file": "src/modules/comms/comms.routes.ts"
+  "file": "src/modules/comms/comms.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Announcements.tsx"
+  ]
  },
  {
   "module": "comms",
@@ -833,7 +1364,26 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/comms/comms.routes.ts"
+  "file": "src/modules/comms/comms.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "code",
+    "version",
+    "title",
+    "body",
+    "createdAt",
+    "acknowledgedAt",
+    "ackCount"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Announcements.tsx"
+  ]
  },
  {
   "module": "comms",
@@ -863,8 +1413,21 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object { id: p.publicId, version: p.version }",
-  "file": "src/modules/comms/comms.routes.ts"
+  "resp": "object { id, version }",
+  "file": "src/modules/comms/comms.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "version"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Announcements.tsx"
+  ]
  },
  {
   "module": "comms",
@@ -876,8 +1439,13 @@
   "body": [],
   "query": [],
   "status": "204",
-  "resp": "file / download",
-  "file": "src/modules/comms/comms.routes.ts"
+  "resp": "no content",
+  "file": "src/modules/comms/comms.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Announcements.tsx"
+  ]
  },
  {
   "module": "comms",
@@ -891,8 +1459,27 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object { total: items.length, acknowledged: ite",
-  "file": "src/modules/comms/comms.routes.ts"
+  "resp": "list: { items[], total }",
+  "file": "src/modules/comms/comms.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "code",
+    "name",
+    "department",
+    "acknowledgedAt"
+   ],
+   "extra": [
+    "total",
+    "acknowledged"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Announcements.tsx"
+  ]
  },
  {
   "module": "dashboard",
@@ -904,8 +1491,26 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object out",
-  "file": "src/modules/dashboard/dashboard.routes.ts"
+  "resp": "object { date, me, celebrations, pendingApprovals, team, openAnomalies, recentActivity }",
+  "file": "src/modules/dashboard/dashboard.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "date",
+    "me",
+    "celebrations",
+    "pendingApprovals",
+    "team",
+    "openAnomalies",
+    "recentActivity"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Dashboard.tsx"
+  ]
  },
  {
   "module": "documents",
@@ -920,7 +1525,23 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/documents/documents.routes.ts"
+  "file": "src/modules/documents/documents.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "code",
+    "label",
+    "sensitive",
+    "expiryRequired",
+    "pack"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Documents.tsx"
+  ]
  },
  {
   "module": "documents",
@@ -932,10 +1553,45 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "type",
+    "type": "text",
+    "optional": false
+   },
+   {
+    "name": "fileName",
+    "type": "text",
+    "optional": false
+   },
+   {
+    "name": "expiryDate",
+    "type": "date",
+    "optional": true
+   }
+  ],
   "status": "201",
-  "resp": "object (docDto)",
-  "file": "src/modules/documents/documents.routes.ts"
+  "resp": "object { id, type, fileName, mime, size, expiryDate, isSensitive, createdAt }",
+  "file": "src/modules/documents/documents.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "type",
+    "fileName",
+    "mime",
+    "size",
+    "expiryDate",
+    "isSensitive",
+    "createdAt"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Documents.tsx"
+  ]
  },
  {
   "module": "documents",
@@ -950,7 +1606,26 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/documents/documents.routes.ts"
+  "file": "src/modules/documents/documents.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "type",
+    "fileName",
+    "mime",
+    "size",
+    "expiryDate",
+    "isSensitive",
+    "createdAt"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Documents.tsx"
+  ]
  },
  {
   "module": "documents",
@@ -964,8 +1639,21 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object { url: `/api/v1/files/${signDownload(d.s",
-  "file": "src/modules/documents/documents.routes.ts"
+  "resp": "object { url, expiresInSec }",
+  "file": "src/modules/documents/documents.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "url",
+    "expiresInSec"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Documents.tsx"
+  ]
  },
  {
   "module": "documents",
@@ -980,7 +1668,12 @@
   "query": [],
   "status": "204",
   "resp": "file / download",
-  "file": "src/modules/documents/documents.routes.ts"
+  "file": "src/modules/documents/documents.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Documents.tsx"
+  ]
  },
  {
   "module": "documents",
@@ -992,10 +1685,25 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "days",
+    "type": "number",
+    "optional": true
+   }
+  ],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/documents/documents.routes.ts"
+  "file": "src/modules/documents/documents.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "documents",
@@ -1006,9 +1714,13 @@
   "auth": true,
   "body": [],
   "query": [],
-  "status": "404",
+  "status": "200",
   "resp": "file / download",
-  "file": "src/modules/documents/documents.routes.ts"
+  "file": "src/modules/documents/documents.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "documents",
@@ -1022,8 +1734,28 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object { placeholders: [...BASE_PLACEHOLDERS, '",
-  "file": "src/modules/documents/documents.routes.ts"
+  "resp": "list: { items[] }",
+  "file": "src/modules/documents/documents.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "code",
+    "name",
+    "docType",
+    "body",
+    "isActive"
+   ],
+   "extra": [
+    "placeholders"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Documents.tsx",
+   "pages/HrExtras.tsx"
+  ]
  },
  {
   "module": "documents",
@@ -1036,15 +1768,35 @@
   "auth": true,
   "body": [
    {
-    "name": "code",
+    "name": "name",
     "type": "text",
     "optional": false
+   },
+   {
+    "name": "body",
+    "type": "text",
+    "optional": false
+   },
+   {
+    "name": "docType",
+    "type": "one of id_proof, address_proof, pan, aadhaar, offer_letter, appoint",
+    "optional": true
+   },
+   {
+    "name": "isActive",
+    "type": "yes/no",
+    "optional": true
    }
   ],
   "query": [],
   "status": "200",
   "resp": "object { id: t.publicId, code: t.code }",
-  "file": "src/modules/documents/documents.routes.ts"
+  "file": "src/modules/documents/documents.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/HrExtras.tsx"
+  ]
  },
  {
   "module": "documents",
@@ -1059,7 +1811,7 @@
    {
     "name": "templateCode",
     "type": "text",
-    "optional": true
+    "optional": false
    },
    {
     "name": "preview",
@@ -1068,8 +1820,8 @@
    },
    {
     "name": "extra",
-    "type": "text",
-    "optional": false
+    "type": "object",
+    "optional": true
    },
    {
     "name": "title",
@@ -1080,7 +1832,19 @@
   "query": [],
   "status": "200",
   "resp": "object { text }",
-  "file": "src/modules/documents/documents.routes.ts"
+  "file": "src/modules/documents/documents.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "text"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Documents.tsx"
+  ]
  },
  {
   "module": "employees",
@@ -1094,8 +1858,25 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object {",
-  "file": "src/modules/employees/employees.routes.ts"
+  "resp": "list: { items[] }",
+  "file": "src/modules/employees/employees.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "code",
+    "name",
+    "designation",
+    "department",
+    "managerId"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/NotBuiltBatch1.tsx"
+  ]
  },
  {
   "module": "employees",
@@ -1107,10 +1888,81 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "page",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "pageSize",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "order",
+    "type": "one of asc, desc",
+    "optional": true
+   },
+   {
+    "name": "q",
+    "type": "text",
+    "optional": true
+   },
+   {
+    "name": "sort",
+    "type": "one of name, code, joiningDate",
+    "optional": true
+   },
+   {
+    "name": "status",
+    "type": "one of active, on_notice, inactive, terminated",
+    "optional": true
+   },
+   {
+    "name": "departmentId",
+    "type": "id",
+    "optional": true
+   },
+   {
+    "name": "locationId",
+    "type": "id",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "list: { items[], nextCursor? }",
-  "file": "src/modules/employees/employees.routes.ts"
+  "resp": "list: { items[], total }",
+  "file": "src/modules/employees/employees.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "employeeCode",
+    "firstName",
+    "lastName",
+    "name",
+    "workEmail",
+    "status",
+    "employmentType",
+    "joiningDate",
+    "probationEndDate",
+    "lastWorkingDate",
+    "department",
+    "designation",
+    "location"
+   ],
+   "extra": [
+    "page",
+    "pageSize",
+    "total"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "layout/Shell.tsx",
+   "lib/api-schema.ts",
+   "pages/Employees.tsx"
+  ]
  },
  {
   "module": "employees",
@@ -1120,10 +1972,51 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "page",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "pageSize",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "order",
+    "type": "one of asc, desc",
+    "optional": true
+   },
+   {
+    "name": "q",
+    "type": "text",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "list: { items[], nextCursor? }",
-  "file": "src/modules/employees/employees.routes.ts"
+  "resp": "list: { items[], total }",
+  "file": "src/modules/employees/employees.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "name",
+    "workEmail",
+    "designation",
+    "department"
+   ],
+   "extra": [
+    "page",
+    "pageSize",
+    "total"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "layout/Shell.tsx",
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "employees",
@@ -1168,7 +2061,7 @@
    {
     "name": "joiningDate",
     "type": "date",
-    "optional": true
+    "optional": false
    },
    {
     "name": "probationEndDate",
@@ -1178,7 +2071,7 @@
    {
     "name": "employmentType",
     "type": "one of full_time, part_time, contract, intern",
-    "optional": false
+    "optional": true
    },
    {
     "name": "departmentId",
@@ -1202,8 +2095,8 @@
    },
    {
     "name": "statutoryIds",
-    "type": "text",
-    "optional": false
+    "type": "object",
+    "optional": true
    },
    {
     "name": "legalEntityId",
@@ -1213,7 +2106,7 @@
    {
     "name": "nationality",
     "type": "text",
-    "optional": false
+    "optional": true
    },
    {
     "name": "shiftId",
@@ -1243,13 +2136,39 @@
    {
     "name": "esiNumber",
     "type": "text",
-    "optional": false
+    "optional": true
    }
   ],
   "query": [],
   "status": "201",
-  "resp": "object (employeeDto)",
-  "file": "src/modules/employees/employees.routes.ts"
+  "resp": "object { id, employeeCode, firstName, lastName, name, workEmail, status, employmentType \u2026 }",
+  "file": "src/modules/employees/employees.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "employeeCode",
+    "firstName",
+    "lastName",
+    "name",
+    "workEmail",
+    "status",
+    "employmentType",
+    "joiningDate",
+    "probationEndDate",
+    "lastWorkingDate",
+    "department",
+    "designation",
+    "location"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "layout/Shell.tsx",
+   "lib/api-schema.ts",
+   "pages/Employees.tsx"
+  ]
  },
  {
   "module": "employees",
@@ -1279,8 +2198,21 @@
   ],
   "query": [],
   "status": "200",
-  "resp": "",
-  "file": "src/modules/employees/employees.routes.ts"
+  "resp": "object { field, value }",
+  "file": "src/modules/employees/employees.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "field",
+    "value"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Employees.tsx"
+  ]
  },
  {
   "module": "employees",
@@ -1294,8 +2226,35 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object {",
-  "file": "src/modules/employees/employees.routes.ts"
+  "resp": "object { id, employeeCode, firstName, lastName, name, workEmail, status, employmentType \u2026 }",
+  "file": "src/modules/employees/employees.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "employeeCode",
+    "firstName",
+    "lastName",
+    "name",
+    "workEmail",
+    "status",
+    "employmentType",
+    "joiningDate",
+    "probationEndDate",
+    "lastWorkingDate",
+    "department",
+    "designation",
+    "location"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Employees.tsx",
+   "pages/HrExtras.tsx",
+   "pages/NotBuiltBatch1.tsx"
+  ]
  },
  {
   "module": "employees",
@@ -1308,15 +2267,42 @@
   "auth": true,
   "body": [
    {
-    "name": "z",
-    "type": "schema",
+    "name": "version",
+    "type": "number",
     "optional": false
    }
   ],
   "query": [],
   "status": "200",
-  "resp": "object (employeeDto)",
-  "file": "src/modules/employees/employees.routes.ts"
+  "resp": "object { id, employeeCode, firstName, lastName, name, workEmail, status, employmentType \u2026 }",
+  "file": "src/modules/employees/employees.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "employeeCode",
+    "firstName",
+    "lastName",
+    "name",
+    "workEmail",
+    "status",
+    "employmentType",
+    "joiningDate",
+    "probationEndDate",
+    "lastWorkingDate",
+    "department",
+    "designation",
+    "location"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Employees.tsx",
+   "pages/HrExtras.tsx",
+   "pages/NotBuiltBatch1.tsx"
+  ]
  },
  {
   "module": "employees",
@@ -1346,8 +2332,13 @@
   ],
   "query": [],
   "status": "204",
-  "resp": "file / download",
-  "file": "src/modules/employees/employees.routes.ts"
+  "resp": "no content",
+  "file": "src/modules/employees/employees.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/HrExtras.tsx"
+  ]
  },
  {
   "module": "employees",
@@ -1362,7 +2353,12 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/employees/employees.routes.ts"
+  "file": "src/modules/employees/employees.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Employees.tsx"
+  ]
  },
  {
   "module": "employees",
@@ -1412,8 +2408,25 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object { id: a.publicId, ...b }",
-  "file": "src/modules/employees/employees.routes.ts"
+  "resp": "object { id, type, line1, city, state, postalCode, country }",
+  "file": "src/modules/employees/employees.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "type",
+    "line1",
+    "city",
+    "state",
+    "postalCode",
+    "country"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "employees",
@@ -1434,12 +2447,31 @@
     "name": "relation",
     "type": "text",
     "optional": false
+   },
+   {
+    "name": "phone",
+    "type": "text",
+    "optional": false
    }
   ],
   "query": [],
   "status": "201",
-  "resp": "object { id: c.publicId, ...b }",
-  "file": "src/modules/employees/employees.routes.ts"
+  "resp": "object { id, name, relation, phone }",
+  "file": "src/modules/employees/employees.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "name",
+    "relation",
+    "phone"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "employees",
@@ -1453,8 +2485,24 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object {",
-  "file": "src/modules/employees/employees.routes.ts"
+  "resp": "object { addresses, emergencyContacts, bankAccounts, canSeePersonal, canSeeBank }",
+  "file": "src/modules/employees/employees.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "addresses",
+    "emergencyContacts",
+    "bankAccounts",
+    "canSeePersonal",
+    "canSeeBank"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/HrExtras.tsx"
+  ]
  },
  {
   "module": "employees",
@@ -1484,8 +2532,22 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object { id: acc.publicId, accountNo: mask(b.ac",
-  "file": "src/modules/employees/employees.routes.ts"
+  "resp": "object { id, accountNo, ifsc, isPrimary }",
+  "file": "src/modules/employees/employees.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "accountNo",
+    "ifsc",
+    "isPrimary"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "employees",
@@ -1496,22 +2558,25 @@
   ],
   "idem": true,
   "auth": true,
-  "body": [
-   {
-    "name": "field",
-    "type": "text",
-    "optional": false
-   },
-   {
-    "name": "value",
-    "type": "object",
-    "optional": false
-   }
-  ],
+  "body": [],
   "query": [],
   "status": "201",
-  "resp": "object { id: r.publicId, field: r.field, status",
-  "file": "src/modules/employees/profile-change.routes.ts"
+  "resp": "object { id, field, status }",
+  "file": "src/modules/employees/profile-change.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "field",
+    "status"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/HrExtras.tsx"
+  ]
  },
  {
   "module": "employees",
@@ -1524,7 +2589,17 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/employees/profile-change.routes.ts"
+  "file": "src/modules/employees/profile-change.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/HrExtras.tsx"
+  ]
  },
  {
   "module": "employees",
@@ -1536,10 +2611,45 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "page",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "pageSize",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "status",
+    "type": "one of pending, approved, rejected, cancelled",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "list: { items[], nextCursor? }",
-  "file": "src/modules/employees/profile-change.routes.ts"
+  "resp": "list: { items[], total }",
+  "file": "src/modules/employees/profile-change.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "field",
+    "status",
+    "createdAt",
+    "employee"
+   ],
+   "extra": [
+    "page",
+    "pageSize",
+    "total"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "imports",
@@ -1554,7 +2664,12 @@
   "query": [],
   "status": "200",
   "resp": "file / download",
-  "file": "src/modules/imports/imports.routes.ts"
+  "file": "src/modules/imports/imports.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Imports.tsx"
+  ]
  },
  {
   "module": "imports",
@@ -1566,10 +2681,43 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "type",
+    "type": "one of employees, leave_balances, salary_structures",
+    "optional": false
+   },
+   {
+    "name": "fileName",
+    "type": "text",
+    "optional": false
+   }
+  ],
   "status": "202",
-  "resp": "object (dto)",
-  "file": "src/modules/imports/imports.routes.ts"
+  "resp": "object { id, type, status, dryRun, fileName, totalRows, okRows, errors \u2026 }",
+  "file": "src/modules/imports/imports.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "type",
+    "status",
+    "dryRun",
+    "fileName",
+    "totalRows",
+    "okRows",
+    "errors",
+    "createdAt",
+    "finishedAt"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "layout/Shell.tsx",
+   "lib/api-schema.ts",
+   "pages/Imports.tsx"
+  ]
  },
  {
   "module": "imports",
@@ -1581,10 +2729,48 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "page",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "pageSize",
+    "type": "number",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "list: { items[], nextCursor? }",
-  "file": "src/modules/imports/imports.routes.ts"
+  "resp": "list: { items[], total }",
+  "file": "src/modules/imports/imports.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "type",
+    "status",
+    "dryRun",
+    "fileName",
+    "totalRows",
+    "okRows",
+    "errors",
+    "createdAt",
+    "finishedAt",
+    "errorCount"
+   ],
+   "extra": [
+    "page",
+    "pageSize",
+    "total"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "layout/Shell.tsx",
+   "lib/api-schema.ts",
+   "pages/Imports.tsx"
+  ]
  },
  {
   "module": "imports",
@@ -1598,8 +2784,29 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object (dto)",
-  "file": "src/modules/imports/imports.routes.ts"
+  "resp": "object { id, type, status, dryRun, fileName, totalRows, okRows, errors \u2026 }",
+  "file": "src/modules/imports/imports.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "type",
+    "status",
+    "dryRun",
+    "fileName",
+    "totalRows",
+    "okRows",
+    "errors",
+    "createdAt",
+    "finishedAt"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Imports.tsx"
+  ]
  },
  {
   "module": "imports",
@@ -1613,8 +2820,29 @@
   "body": [],
   "query": [],
   "status": "202",
-  "resp": "object (dto)",
-  "file": "src/modules/imports/imports.routes.ts"
+  "resp": "object { id, type, status, dryRun, fileName, totalRows, okRows, errors \u2026 }",
+  "file": "src/modules/imports/imports.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "type",
+    "status",
+    "dryRun",
+    "fileName",
+    "totalRows",
+    "okRows",
+    "errors",
+    "createdAt",
+    "finishedAt"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Imports.tsx"
+  ]
  },
  {
   "module": "leave",
@@ -1630,7 +2858,30 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/leave/leave.routes.ts"
+  "file": "src/modules/leave/leave.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "code",
+    "name",
+    "isPaid",
+    "annualQuota",
+    "accrual",
+    "carryForwardLimit",
+    "encashable",
+    "eligibility",
+    "isActive"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/HrExtras.tsx",
+   "pages/LeaveEncash.tsx",
+   "pages/admin/LeaveTypes.tsx"
+  ]
  },
  {
   "module": "leave",
@@ -1650,7 +2901,7 @@
    {
     "name": "name",
     "type": "text",
-    "optional": true
+    "optional": false
    },
    {
     "name": "isPaid",
@@ -1685,8 +2936,31 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object (typeDto)",
-  "file": "src/modules/leave/leave.routes.ts"
+  "resp": "object { id, code, name, isPaid, annualQuota, accrual, carryForwardLimit, encashable \u2026 }",
+  "file": "src/modules/leave/leave.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "code",
+    "name",
+    "isPaid",
+    "annualQuota",
+    "accrual",
+    "carryForwardLimit",
+    "encashable",
+    "eligibility",
+    "isActive"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/HrExtras.tsx",
+   "pages/LeaveEncash.tsx",
+   "pages/admin/LeaveTypes.tsx"
+  ]
  },
  {
   "module": "leave",
@@ -1737,12 +3011,38 @@
     "name": "eligibility",
     "type": "object",
     "optional": true
+   },
+   {
+    "name": "isActive",
+    "type": "yes/no",
+    "optional": true
    }
   ],
   "query": [],
   "status": "200",
-  "resp": "object (typeDto)",
-  "file": "src/modules/leave/leave.routes.ts"
+  "resp": "object { id, code, name, isPaid, annualQuota, accrual, carryForwardLimit, encashable \u2026 }",
+  "file": "src/modules/leave/leave.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "code",
+    "name",
+    "isPaid",
+    "annualQuota",
+    "accrual",
+    "carryForwardLimit",
+    "encashable",
+    "eligibility",
+    "isActive"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/LeaveTypes.tsx"
+  ]
  },
  {
   "module": "leave",
@@ -1754,10 +3054,39 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "employeeId",
+    "type": "id",
+    "optional": true
+   },
+   {
+    "name": "year",
+    "type": "number",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "object {",
-  "file": "src/modules/leave/leave.routes.ts"
+  "resp": "list: { items[] }",
+  "file": "src/modules/leave/leave.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "leaveType",
+    "year",
+    "allocated",
+    "used",
+    "pending",
+    "available"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Leave.tsx",
+   "pages/LeaveEncash.tsx"
+  ]
  },
  {
   "module": "leave",
@@ -1769,10 +3098,38 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "employeeId",
+    "type": "id",
+    "optional": true
+   },
+   {
+    "name": "year",
+    "type": "number",
+    "optional": true
+   }
+  ],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/leave/leave.routes.ts"
+  "file": "src/modules/leave/leave.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "at",
+    "leaveType",
+    "entryType",
+    "days",
+    "leaveRequestId",
+    "note"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/HrExtras.tsx"
+  ]
  },
  {
   "module": "leave",
@@ -1813,7 +3170,12 @@
   "query": [],
   "status": "200",
   "resp": "object { allocated: r.allocated, used: r.used,",
-  "file": "src/modules/leave/leave.routes.ts"
+  "file": "src/modules/leave/leave.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/HrExtras.tsx"
+  ]
  },
  {
   "module": "leave",
@@ -1838,8 +3200,28 @@
   ],
   "query": [],
   "status": "200",
-  "resp": "object { dryRun: b.dryRun, rows: plan.length, s",
-  "file": "src/modules/leave/leave.routes.ts"
+  "resp": "list: { items[] }",
+  "file": "src/modules/leave/leave.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "code",
+    "available",
+    "carry",
+    "lapse",
+    "pending"
+   ],
+   "extra": [
+    "dryRun",
+    "rows",
+    "summary"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/HrExtras.tsx"
+  ]
  },
  {
   "module": "leave",
@@ -1859,12 +3241,12 @@
    {
     "name": "startDate",
     "type": "date",
-    "optional": true
+    "optional": false
    },
    {
     "name": "endDate",
     "type": "date",
-    "optional": true
+    "optional": false
    },
    {
     "name": "isHalfDay",
@@ -1879,8 +3261,25 @@
   ],
   "query": [],
   "status": "200",
-  "resp": "object await svc.preview(employeeId, b",
-  "file": "src/modules/leave/leave.routes.ts"
+  "resp": "object { totalDays, excludedDays, balance, overlaps, violations, ok }",
+  "file": "src/modules/leave/leave.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "totalDays",
+    "excludedDays",
+    "balance",
+    "overlaps",
+    "violations",
+    "ok"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Leave.tsx"
+  ]
  },
  {
   "module": "leave",
@@ -1900,12 +3299,12 @@
    {
     "name": "startDate",
     "type": "date",
-    "optional": true
+    "optional": false
    },
    {
     "name": "endDate",
     "type": "date",
-    "optional": true
+    "optional": false
    },
    {
     "name": "isHalfDay",
@@ -1915,7 +3314,7 @@
    {
     "name": "reason",
     "type": "text",
-    "optional": true
+    "optional": false
    },
    {
     "name": "employeeId",
@@ -1925,8 +3324,29 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object (reqDto)",
-  "file": "src/modules/leave/leave.routes.ts"
+  "resp": "object { id, employee, leaveType, startDate, endDate, isHalfDay, totalDays, reason \u2026 }",
+  "file": "src/modules/leave/leave.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "employee",
+    "leaveType",
+    "startDate",
+    "endDate",
+    "isHalfDay",
+    "totalDays",
+    "reason",
+    "status",
+    "createdAt"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Leave.tsx"
+  ]
  },
  {
   "module": "leave",
@@ -1938,10 +3358,65 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "page",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "pageSize",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "order",
+    "type": "one of asc, desc",
+    "optional": true
+   },
+   {
+    "name": "status",
+    "type": "one of pending, approved, rejected, cancel_requested, cancelled",
+    "optional": true
+   },
+   {
+    "name": "employeeId",
+    "type": "id",
+    "optional": true
+   },
+   {
+    "name": "from",
+    "type": "date",
+    "optional": true
+   },
+   {
+    "name": "to",
+    "type": "date",
+    "optional": true
+   },
+   {
+    "name": "mine",
+    "type": "one of true, false",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "list: { items[], nextCursor? }",
-  "file": "src/modules/leave/leave.routes.ts"
+  "resp": "list: { items[], total }",
+  "file": "src/modules/leave/leave.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [],
+   "extra": [
+    "page",
+    "pageSize",
+    "total"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Leave.tsx"
+  ]
  },
  {
   "module": "leave",
@@ -1956,7 +3431,12 @@
   "query": [],
   "status": "200",
   "resp": "object { ...reqDto(r), history: r.history.map((",
-  "file": "src/modules/leave/leave.routes.ts"
+  "file": "src/modules/leave/leave.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Leave.tsx"
+  ]
  },
  {
   "module": "leave",
@@ -1970,15 +3450,37 @@
   "auth": true,
   "body": [
    {
-    "name": "z",
-    "type": "schema",
-    "optional": false
+    "name": "reason",
+    "type": "text",
+    "optional": true
    }
   ],
   "query": [],
   "status": "200",
-  "resp": "object (reqDto)",
-  "file": "src/modules/leave/leave.routes.ts"
+  "resp": "object { id, employee, leaveType, startDate, endDate, isHalfDay, totalDays, reason \u2026 }",
+  "file": "src/modules/leave/leave.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "employee",
+    "leaveType",
+    "startDate",
+    "endDate",
+    "isHalfDay",
+    "totalDays",
+    "reason",
+    "status",
+    "createdAt"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-client.ts",
+   "lib/api-schema.ts",
+   "pages/Leave.tsx"
+  ]
  },
  {
   "module": "leave",
@@ -1990,10 +3492,25 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "from",
+    "type": "date",
+    "optional": false
+   },
+   {
+    "name": "to",
+    "type": "date",
+    "optional": false
+   }
+  ],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/leave/leave.routes.ts"
+  "file": "src/modules/leave/leave.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "leave",
@@ -2033,8 +3550,27 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object out",
-  "file": "src/modules/leave/leave.routes.ts"
+  "resp": "object { id, employeeId, leaveTypeId, days, period, dayRate, amount, currency }",
+  "file": "src/modules/leave/leave.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "employeeId",
+    "leaveTypeId",
+    "days",
+    "period",
+    "dayRate",
+    "amount",
+    "currency"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/LeaveEncash.tsx"
+  ]
  },
  {
   "module": "org",
@@ -2048,8 +3584,31 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object {",
-  "file": "src/modules/org/entities.routes.ts"
+  "resp": "list: { items[] }",
+  "file": "src/modules/org/entities.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "code",
+    "name",
+    "country",
+    "currency",
+    "version",
+    "defaultWeekend",
+    "settlementDue",
+    "claimTax",
+    "documentTypes",
+    "files",
+    "calculators",
+    "settings"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Entities.tsx"
+  ]
  },
  {
   "module": "org",
@@ -2064,7 +3623,34 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/org/entities.routes.ts"
+  "file": "src/modules/org/entities.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "code",
+    "name",
+    "country",
+    "pack",
+    "packFrom",
+    "packHistory",
+    "currency",
+    "locale",
+    "timeZone",
+    "weekendDays",
+    "registrations",
+    "calculatorChoices",
+    "isActive"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Admin.tsx",
+   "pages/Payroll.tsx",
+   "pages/admin/Entities.tsx"
+  ]
  },
  {
   "module": "org",
@@ -2093,7 +3679,7 @@
    },
    {
     "name": "packFrom",
-    "type": "text",
+    "type": "date",
     "optional": true
    },
    {
@@ -2118,19 +3704,46 @@
    },
    {
     "name": "registrations",
-    "type": "text",
+    "type": "object",
     "optional": true
    },
    {
     "name": "calculatorChoices",
-    "type": "text",
+    "type": "object",
     "optional": true
    }
   ],
   "query": [],
   "status": "201",
-  "resp": "object (dto)",
-  "file": "src/modules/org/entities.routes.ts"
+  "resp": "object { id, code, name, country, pack, packFrom, packHistory, currency \u2026 }",
+  "file": "src/modules/org/entities.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "code",
+    "name",
+    "country",
+    "pack",
+    "packFrom",
+    "packHistory",
+    "currency",
+    "locale",
+    "timeZone",
+    "weekendDays",
+    "registrations",
+    "calculatorChoices",
+    "isActive"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Admin.tsx",
+   "pages/Payroll.tsx",
+   "pages/admin/Entities.tsx"
+  ]
  },
  {
   "module": "org",
@@ -2143,11 +3756,6 @@
   "auth": true,
   "body": [
    {
-    "name": "code",
-    "type": "text",
-    "optional": true
-   },
-   {
     "name": "name",
     "type": "text",
     "optional": true
@@ -2159,7 +3767,7 @@
    },
    {
     "name": "packFrom",
-    "type": "text",
+    "type": "date",
     "optional": true
    },
    {
@@ -2184,19 +3792,49 @@
    },
    {
     "name": "registrations",
-    "type": "text",
+    "type": "object",
     "optional": true
    },
    {
     "name": "calculatorChoices",
-    "type": "text",
+    "type": "object",
+    "optional": true
+   },
+   {
+    "name": "isActive",
+    "type": "yes/no",
     "optional": true
    }
   ],
   "query": [],
   "status": "200",
-  "resp": "object (dto)",
-  "file": "src/modules/org/entities.routes.ts"
+  "resp": "object { id, code, name, country, pack, packFrom, packHistory, currency \u2026 }",
+  "file": "src/modules/org/entities.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "code",
+    "name",
+    "country",
+    "pack",
+    "packFrom",
+    "packHistory",
+    "currency",
+    "locale",
+    "timeZone",
+    "weekendDays",
+    "registrations",
+    "calculatorChoices",
+    "isActive"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Entities.tsx"
+  ]
  },
  {
   "module": "org",
@@ -2210,8 +3848,26 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object { entity: { id: e.publicId, code: e.code",
-  "file": "src/modules/org/entities.routes.ts"
+  "resp": "object { entity, pack, currency, locale, region, zone, claimTax }",
+  "file": "src/modules/org/entities.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "entity",
+    "pack",
+    "currency",
+    "locale",
+    "region",
+    "zone",
+    "claimTax"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Claims.tsx"
+  ]
  },
  {
   "module": "org",
@@ -2223,10 +3879,33 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "active",
+    "type": "one of true, false",
+    "optional": true
+   }
+  ],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/org/org.routes.ts"
+  "file": "src/modules/org/org.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "code",
+    "name",
+    "isActive",
+    "parentId",
+    "head"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "lib/org.ts"
+  ]
  },
  {
   "module": "org",
@@ -2262,7 +3941,12 @@
   "query": [],
   "status": "201",
   "resp": "object (deptDto)",
-  "file": "src/modules/org/org.routes.ts"
+  "file": "src/modules/org/org.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "lib/org.ts"
+  ]
  },
  {
   "module": "org",
@@ -2293,12 +3977,33 @@
     "name": "headEmployeeId",
     "type": "id",
     "optional": true
+   },
+   {
+    "name": "isActive",
+    "type": "yes/no",
+    "optional": true
    }
   ],
   "query": [],
   "status": "200",
-  "resp": "object (deptDto)",
-  "file": "src/modules/org/org.routes.ts"
+  "resp": "object { id, code, name, isActive, parentId, head }",
+  "file": "src/modules/org/org.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "code",
+    "name",
+    "isActive",
+    "parentId",
+    "head"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "org",
@@ -2313,7 +4018,23 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/org/org.routes.ts"
+  "file": "src/modules/org/org.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "code",
+    "name",
+    "grade",
+    "isActive"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "lib/org.ts"
+  ]
  },
  {
   "module": "org",
@@ -2344,7 +4065,12 @@
   "query": [],
   "status": "201",
   "resp": "object (desigDto)",
-  "file": "src/modules/org/org.routes.ts"
+  "file": "src/modules/org/org.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "lib/org.ts"
+  ]
  },
  {
   "module": "org",
@@ -2370,12 +4096,32 @@
     "name": "grade",
     "type": "text",
     "optional": true
+   },
+   {
+    "name": "isActive",
+    "type": "yes/no",
+    "optional": true
    }
   ],
   "query": [],
   "status": "200",
-  "resp": "object (desigDto)",
-  "file": "src/modules/org/org.routes.ts"
+  "resp": "object { id, code, name, grade, isActive }",
+  "file": "src/modules/org/org.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "code",
+    "name",
+    "grade",
+    "isActive"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "org",
@@ -2390,7 +4136,27 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/org/org.routes.ts"
+  "file": "src/modules/org/org.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "name",
+    "address",
+    "state",
+    "zone",
+    "legalEntity",
+    "timeZone",
+    "geoFence",
+    "isActive"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "lib/org.ts"
+  ]
  },
  {
   "module": "org",
@@ -2435,13 +4201,33 @@
    {
     "name": "geoFence",
     "type": "object",
-    "optional": false
+    "optional": true
    }
   ],
   "query": [],
   "status": "201",
-  "resp": "object (locDto)",
-  "file": "src/modules/org/org.routes.ts"
+  "resp": "object { id, name, address, state, zone, legalEntity, timeZone, geoFence \u2026 }",
+  "file": "src/modules/org/org.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "name",
+    "address",
+    "state",
+    "zone",
+    "legalEntity",
+    "timeZone",
+    "geoFence",
+    "isActive"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "lib/org.ts"
+  ]
  },
  {
   "module": "org",
@@ -2487,12 +4273,36 @@
     "name": "geoFence",
     "type": "object",
     "optional": true
+   },
+   {
+    "name": "isActive",
+    "type": "yes/no",
+    "optional": true
    }
   ],
   "query": [],
   "status": "200",
-  "resp": "object (locDto)",
-  "file": "src/modules/org/org.routes.ts"
+  "resp": "object { id, name, address, state, zone, legalEntity, timeZone, geoFence \u2026 }",
+  "file": "src/modules/org/org.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "name",
+    "address",
+    "state",
+    "zone",
+    "legalEntity",
+    "timeZone",
+    "geoFence",
+    "isActive"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "org",
@@ -2505,10 +4315,31 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "year",
+    "type": "number",
+    "optional": false
+   }
+  ],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/org/org.routes.ts"
+  "file": "src/modules/org/org.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "date",
+    "name",
+    "isOptional"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Shifts.tsx"
+  ]
  },
  {
   "module": "org",
@@ -2523,12 +4354,12 @@
    {
     "name": "date",
     "type": "date",
-    "optional": true
+    "optional": false
    },
    {
     "name": "name",
     "type": "text",
-    "optional": true
+    "optional": false
    },
    {
     "name": "isOptional",
@@ -2538,8 +4369,23 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object { id: h.publicId, date: b.date, name: h.",
-  "file": "src/modules/org/org.routes.ts"
+  "resp": "object { id, date, name, isOptional }",
+  "file": "src/modules/org/org.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "date",
+    "name",
+    "isOptional"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Shifts.tsx"
+  ]
  },
  {
   "module": "org",
@@ -2553,8 +4399,13 @@
   "body": [],
   "query": [],
   "status": "204",
-  "resp": "file / download",
-  "file": "src/modules/org/org.routes.ts"
+  "resp": "no content",
+  "file": "src/modules/org/org.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Shifts.tsx"
+  ]
  },
  {
   "module": "org",
@@ -2570,7 +4421,23 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/org/org.routes.ts"
+  "file": "src/modules/org/org.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "locationId",
+    "shiftId",
+    "weekday",
+    "weekOfMonth"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Shifts.tsx"
+  ]
  },
  {
   "module": "org",
@@ -2605,8 +4472,23 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object { id: r.publicId, ...b }",
-  "file": "src/modules/org/org.routes.ts"
+  "resp": "object { id, locationId, weekday, weekOfMonth }",
+  "file": "src/modules/org/org.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "locationId",
+    "weekday",
+    "weekOfMonth"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Shifts.tsx"
+  ]
  },
  {
   "module": "org",
@@ -2621,7 +4503,12 @@
   "query": [],
   "status": "204",
   "resp": "file / download",
-  "file": "src/modules/org/org.routes.ts"
+  "file": "src/modules/org/org.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Shifts.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -2635,8 +4522,27 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object { declaration: d ? dto(d) : null, sectio",
-  "file": "src/modules/payroll/declaration.routes.ts"
+  "resp": "object { declaration, sections, limits, yearLabel, annualCertificate, quarterlyReturn, act, currentTaxYear }",
+  "file": "src/modules/payroll/declaration.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "declaration",
+    "sections",
+    "limits",
+    "yearLabel",
+    "annualCertificate",
+    "quarterlyReturn",
+    "act",
+    "currentTaxYear"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/TaxDeclaration.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -2675,7 +4581,7 @@
    },
    {
     "name": "sections",
-    "type": "text",
+    "type": "object",
     "optional": true
    },
    {
@@ -2686,8 +4592,33 @@
   ],
   "query": [],
   "status": "200",
-  "resp": "object (dto)",
-  "file": "src/modules/payroll/declaration.routes.ts"
+  "resp": "object { id, taxYear, label, regime, prevEmployerIncome, prevEmployerTds, rentPaidAnnual, metroCity \u2026 }",
+  "file": "src/modules/payroll/declaration.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "taxYear",
+    "label",
+    "regime",
+    "prevEmployerIncome",
+    "prevEmployerTds",
+    "rentPaidAnnual",
+    "metroCity",
+    "sections",
+    "status",
+    "reviewNote",
+    "reviewedAt",
+    "version",
+    "updatedAt"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/TaxDeclaration.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -2699,10 +4630,59 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "page",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "pageSize",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "status",
+    "type": "one of draft, submitted, approved, rejected",
+    "optional": true
+   },
+   {
+    "name": "year",
+    "type": "number",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "list: { items[], nextCursor? }",
-  "file": "src/modules/payroll/declaration.routes.ts"
+  "resp": "list: { items[], total }",
+  "file": "src/modules/payroll/declaration.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "taxYear",
+    "label",
+    "regime",
+    "prevEmployerIncome",
+    "prevEmployerTds",
+    "rentPaidAnnual",
+    "metroCity",
+    "sections",
+    "status",
+    "reviewNote",
+    "reviewedAt",
+    "version",
+    "updatedAt"
+   ],
+   "extra": [
+    "page",
+    "pageSize",
+    "total"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "payroll",
@@ -2715,15 +4695,40 @@
   "auth": true,
   "body": [
    {
-    "name": "decision",
-    "type": "one of approve, reject",
-    "optional": false
+    "name": "note",
+    "type": "text",
+    "optional": true
    }
   ],
   "query": [],
   "status": "200",
-  "resp": "object (dto)",
-  "file": "src/modules/payroll/declaration.routes.ts"
+  "resp": "object { id, taxYear, label, regime, prevEmployerIncome, prevEmployerTds, rentPaidAnnual, metroCity \u2026 }",
+  "file": "src/modules/payroll/declaration.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "taxYear",
+    "label",
+    "regime",
+    "prevEmployerIncome",
+    "prevEmployerTds",
+    "rentPaidAnnual",
+    "metroCity",
+    "sections",
+    "status",
+    "reviewNote",
+    "reviewedAt",
+    "version",
+    "updatedAt"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/TaxDeclaration.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -2735,10 +4740,45 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "section",
+    "type": "text",
+    "optional": false
+   },
+   {
+    "name": "amount",
+    "type": "number",
+    "optional": false
+   },
+   {
+    "name": "fileName",
+    "type": "text",
+    "optional": false
+   }
+  ],
   "status": "201",
-  "resp": "object (proofDto)",
-  "file": "src/modules/payroll/declaration.routes.ts"
+  "resp": "object { id, fileName, mime, size, createdAt, section, amount, url }",
+  "file": "src/modules/payroll/declaration.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "fileName",
+    "mime",
+    "size",
+    "createdAt",
+    "section",
+    "amount",
+    "url"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/TaxDeclaration.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -2753,7 +4793,26 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/payroll/declaration.routes.ts"
+  "file": "src/modules/payroll/declaration.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "fileName",
+    "mime",
+    "size",
+    "createdAt",
+    "section",
+    "amount",
+    "url"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/TaxDeclaration.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -2768,7 +4827,25 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/payroll/declaration.routes.ts"
+  "file": "src/modules/payroll/declaration.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "fileName",
+    "mime",
+    "size",
+    "createdAt",
+    "section",
+    "amount",
+    "url"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "payroll",
@@ -2782,8 +4859,13 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "",
-  "file": "src/modules/payroll/payroll-files.routes.ts"
+  "resp": "file / download",
+  "file": "src/modules/payroll/payroll-files.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Payroll.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -2798,7 +4880,12 @@
   "query": [],
   "status": "200",
   "resp": "file / download",
-  "file": "src/modules/payroll/payroll-files.routes.ts"
+  "file": "src/modules/payroll/payroll-files.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Payslips.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -2813,7 +4900,12 @@
   "query": [],
   "status": "200",
   "resp": "file / download",
-  "file": "src/modules/payroll/payroll-files.routes.ts"
+  "file": "src/modules/payroll/payroll-files.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Payslips.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -2827,8 +4919,13 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "",
-  "file": "src/modules/payroll/payroll-files.routes.ts"
+  "resp": "file / download",
+  "file": "src/modules/payroll/payroll-files.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Payroll.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -2844,7 +4941,31 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/payroll/payroll.routes.ts"
+  "file": "src/modules/payroll/payroll.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "code",
+    "name",
+    "kind",
+    "calc",
+    "formula",
+    "percent",
+    "isTaxable",
+    "isPfWage",
+    "isEsiWage",
+    "sortOrder",
+    "isActive"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Components.tsx",
+   "pages/admin/SalaryEditor.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -2858,15 +4979,29 @@
   "auth": true,
   "body": [
    {
-    "name": "z",
-    "type": "schema",
+    "name": "ctcAnnual",
+    "type": "number",
     "optional": false
    }
   ],
   "query": [],
   "status": "200",
-  "resp": "object { lines, monthlyTotal: Math.round(lines.",
-  "file": "src/modules/payroll/payroll.routes.ts"
+  "resp": "object { lines, monthlyTotal }",
+  "file": "src/modules/payroll/payroll.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "lines",
+    "monthlyTotal"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Components.tsx",
+   "pages/admin/SalaryEditor.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -2885,7 +5020,7 @@
    },
    {
     "name": "calc",
-    "type": "text",
+    "type": "one of fixed, percent_of_basic, balance, formula",
     "optional": true
    },
    {
@@ -2911,8 +5046,32 @@
   ],
   "query": [],
   "status": "200",
-  "resp": "object (compDto)",
-  "file": "src/modules/payroll/payroll.routes.ts"
+  "resp": "object { id, code, name, kind, calc, formula, percent, isTaxable \u2026 }",
+  "file": "src/modules/payroll/payroll.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "code",
+    "name",
+    "kind",
+    "calc",
+    "formula",
+    "percent",
+    "isTaxable",
+    "isPfWage",
+    "isEsiWage",
+    "sortOrder",
+    "isActive"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Components.tsx",
+   "pages/admin/SalaryEditor.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -2978,7 +5137,13 @@
   "query": [],
   "status": "201",
   "resp": "object (compDto)",
-  "file": "src/modules/payroll/payroll.routes.ts"
+  "file": "src/modules/payroll/payroll.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Components.tsx",
+   "pages/admin/SalaryEditor.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -2990,10 +5155,31 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "period",
+    "type": "text",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "object {",
-  "file": "src/modules/payroll/payroll.routes.ts"
+  "resp": "object { rates, defaults, ptSlabs, taxSlabs }",
+  "file": "src/modules/payroll/payroll.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "rates",
+    "defaults",
+    "ptSlabs",
+    "taxSlabs"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Statutory.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -3023,8 +5209,13 @@
   ],
   "query": [],
   "status": "204",
-  "resp": "file / download",
-  "file": "src/modules/payroll/payroll.routes.ts"
+  "resp": "no content",
+  "file": "src/modules/payroll/payroll.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Statutory.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -3035,17 +5226,16 @@
   ],
   "idem": false,
   "auth": true,
-  "body": [
-   {
-    "name": "state",
-    "type": "text",
-    "optional": false
-   }
-  ],
+  "body": [],
   "query": [],
   "status": "204",
-  "resp": "file / download",
-  "file": "src/modules/payroll/payroll.routes.ts"
+  "resp": "no content",
+  "file": "src/modules/payroll/payroll.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Statutory.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -3058,20 +5248,40 @@
   "auth": true,
   "body": [
    {
-    "name": "fy",
+    "name": "standardDeduction",
     "type": "number",
     "optional": false
    },
    {
-    "name": "regime",
-    "type": "one of old, new",
+    "name": "rebateLimit",
+    "type": "number",
+    "optional": false
+   },
+   {
+    "name": "rebateMax",
+    "type": "number",
+    "optional": false
+   },
+   {
+    "name": "cessRate",
+    "type": "number",
+    "optional": false
+   },
+   {
+    "name": "slabs",
+    "type": "list",
     "optional": false
    }
   ],
   "query": [],
   "status": "204",
-  "resp": "file / download",
-  "file": "src/modules/payroll/payroll.routes.ts"
+  "resp": "no content",
+  "file": "src/modules/payroll/payroll.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Statutory.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -3086,7 +5296,30 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/payroll/payroll.routes.ts"
+  "file": "src/modules/payroll/payroll.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "effectiveFrom",
+    "effectiveTo",
+    "ctcAnnual",
+    "taxRegime",
+    "pfApplicable",
+    "esiApplicable",
+    "ptApplicable",
+    "declaredDeductions",
+    "lines",
+    "monthlyGross"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Employees.tsx",
+   "pages/admin/SalaryEditor.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -3106,7 +5339,7 @@
    {
     "name": "ctcAnnual",
     "type": "number",
-    "optional": true
+    "optional": false
    },
    {
     "name": "taxRegime",
@@ -3136,12 +5369,12 @@
    {
     "name": "lines",
     "type": "list",
-    "optional": false
+    "optional": true
    },
    {
     "name": "split",
     "type": "object",
-    "optional": false
+    "optional": true
    },
    {
     "name": "useFormulas",
@@ -3151,8 +5384,32 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object { ...ssDto(s), arrears: s.arrears }",
-  "file": "src/modules/payroll/payroll.routes.ts"
+  "resp": "object { id, effectiveFrom, effectiveTo, ctcAnnual, taxRegime, pfApplicable, esiApplicable, ptApplicable \u2026 }",
+  "file": "src/modules/payroll/payroll.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "effectiveFrom",
+    "effectiveTo",
+    "ctcAnnual",
+    "taxRegime",
+    "pfApplicable",
+    "esiApplicable",
+    "ptApplicable",
+    "declaredDeductions",
+    "lines",
+    "monthlyGross",
+    "arrears"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Employees.tsx",
+   "pages/admin/SalaryEditor.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -3167,7 +5424,12 @@
   "query": [],
   "status": "200",
   "resp": "object { gross: r.gross, deductions: r.deductio",
-  "file": "src/modules/payroll/payroll.routes.ts"
+  "file": "src/modules/payroll/payroll.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/HrExtras.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -3222,8 +5484,28 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object { id: a.publicId, ...b }",
-  "file": "src/modules/payroll/payroll.routes.ts"
+  "resp": "object { id, employeeId, period, kind, code, label, amount, isTaxable \u2026 }",
+  "file": "src/modules/payroll/payroll.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "employeeId",
+    "period",
+    "kind",
+    "code",
+    "label",
+    "amount",
+    "isTaxable",
+    "reason"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Payroll.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -3235,10 +5517,58 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "page",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "pageSize",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "period",
+    "type": "text",
+    "optional": true
+   },
+   {
+    "name": "employeeId",
+    "type": "id",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "list: { items[], nextCursor? }",
-  "file": "src/modules/payroll/payroll.routes.ts"
+  "resp": "list: { items[], total }",
+  "file": "src/modules/payroll/payroll.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "period",
+    "kind",
+    "code",
+    "label",
+    "amount",
+    "isTaxable",
+    "reason",
+    "source",
+    "run",
+    "employee",
+    "createdAt"
+   ],
+   "extra": [
+    "page",
+    "pageSize",
+    "total"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Payroll.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -3252,8 +5582,13 @@
   "body": [],
   "query": [],
   "status": "204",
-  "resp": "file / download",
-  "file": "src/modules/payroll/payroll.routes.ts"
+  "resp": "no content",
+  "file": "src/modules/payroll/payroll.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Payroll.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -3265,10 +5600,41 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "page",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "pageSize",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "order",
+    "type": "one of asc, desc",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "list: { items[], nextCursor? }",
-  "file": "src/modules/payroll/payroll.routes.ts"
+  "resp": "list: { items[], total }",
+  "file": "src/modules/payroll/payroll.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [],
+   "extra": [
+    "page",
+    "pageSize",
+    "total"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-client.ts",
+   "lib/api-schema.ts",
+   "pages/Payroll.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -3283,7 +5649,7 @@
    {
     "name": "period",
     "type": "text",
-    "optional": true
+    "optional": false
    },
    {
     "name": "legalEntityId",
@@ -3293,8 +5659,34 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object (runDto)",
-  "file": "src/modules/payroll/payroll.routes.ts"
+  "resp": "object { id, currency, entity, period, kind, reason, dueDate, employeeCount \u2026 }",
+  "file": "src/modules/payroll/payroll.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "currency",
+    "entity",
+    "period",
+    "kind",
+    "reason",
+    "dueDate",
+    "employeeCount",
+    "status",
+    "totals",
+    "processedAt",
+    "finalisedAt",
+    "paidAt",
+    "paymentRef"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-client.ts",
+   "lib/api-schema.ts",
+   "pages/Payroll.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -3319,8 +5711,33 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object (runDto)",
-  "file": "src/modules/payroll/payroll.routes.ts"
+  "resp": "object { id, currency, entity, period, kind, reason, dueDate, employeeCount \u2026 }",
+  "file": "src/modules/payroll/payroll.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "currency",
+    "entity",
+    "period",
+    "kind",
+    "reason",
+    "dueDate",
+    "employeeCount",
+    "status",
+    "totals",
+    "processedAt",
+    "finalisedAt",
+    "paidAt",
+    "paymentRef"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Payroll.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -3334,8 +5751,33 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object { ...runDto(r), files: r.legalEntity ? g",
-  "file": "src/modules/payroll/payroll.routes.ts"
+  "resp": "object { id, currency, entity, period, kind, reason, dueDate, employeeCount \u2026 }",
+  "file": "src/modules/payroll/payroll.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "currency",
+    "entity",
+    "period",
+    "kind",
+    "reason",
+    "dueDate",
+    "employeeCount",
+    "status",
+    "totals",
+    "processedAt",
+    "finalisedAt",
+    "paidAt",
+    "paymentRef"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Payroll.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -3365,8 +5807,13 @@
   ],
   "query": [],
   "status": "204",
-  "resp": "file / download",
-  "file": "src/modules/payroll/payroll.routes.ts"
+  "resp": "no content",
+  "file": "src/modules/payroll/payroll.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/HrExtras.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -3380,8 +5827,32 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object await svc.processRun(req.auth!, meta(req",
-  "file": "src/modules/payroll/payroll.routes.ts"
+  "resp": "object { employees, gross, deductions, net, employerCost, epf, eps, esi \u2026 }",
+  "file": "src/modules/payroll/payroll.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "employees",
+    "gross",
+    "deductions",
+    "net",
+    "employerCost",
+    "epf",
+    "eps",
+    "esi",
+    "pt",
+    "tds",
+    "currency",
+    "pack",
+    "skipped",
+    "pension"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "payroll",
@@ -3394,15 +5865,19 @@
   "auth": true,
   "body": [
    {
-    "name": "z",
-    "type": "schema",
-    "optional": false
+    "name": "selfReason",
+    "type": "text",
+    "optional": true
    }
   ],
   "query": [],
   "status": "204",
-  "resp": "file / download",
-  "file": "src/modules/payroll/payroll.routes.ts"
+  "resp": "no content",
+  "file": "src/modules/payroll/payroll.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "payroll",
@@ -3417,7 +5892,7 @@
    {
     "name": "paymentRef",
     "type": "text",
-    "optional": true
+    "optional": false
    },
    {
     "name": "paidOn",
@@ -3427,8 +5902,12 @@
   ],
   "query": [],
   "status": "204",
-  "resp": "file / download",
-  "file": "src/modules/payroll/payroll.routes.ts"
+  "resp": "no content",
+  "file": "src/modules/payroll/payroll.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "payroll",
@@ -3440,10 +5919,64 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "page",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "pageSize",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "order",
+    "type": "one of asc, desc",
+    "optional": true
+   },
+   {
+    "name": "runId",
+    "type": "id",
+    "optional": true
+   },
+   {
+    "name": "employeeId",
+    "type": "id",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "list: { items[], nextCursor? }",
-  "file": "src/modules/payroll/payroll.routes.ts"
+  "resp": "list: { items[], total }",
+  "file": "src/modules/payroll/payroll.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "period",
+    "runStatus",
+    "employeeId",
+    "employee",
+    "days",
+    "gross",
+    "deductions",
+    "net",
+    "employerCost",
+    "currency"
+   ],
+   "extra": [
+    "page",
+    "pageSize",
+    "total"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "layout/Shell.tsx",
+   "lib/api-schema.ts",
+   "pages/Payroll.tsx",
+   "pages/Payslips.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -3457,8 +5990,32 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object (payslipDto)",
-  "file": "src/modules/payroll/payroll.routes.ts"
+  "resp": "object { id, period, runStatus, employeeId, employee, days, gross, deductions \u2026 }",
+  "file": "src/modules/payroll/payroll.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "period",
+    "runStatus",
+    "employeeId",
+    "employee",
+    "days",
+    "gross",
+    "deductions",
+    "net",
+    "employerCost",
+    "currency",
+    "lines"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Payroll.tsx",
+   "pages/Payslips.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -3471,7 +6028,20 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/payroll/reimbursement.routes.ts"
+  "file": "src/modules/payroll/reimbursement.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "code",
+    "name"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/HrExtras.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -3484,7 +6054,12 @@
   "query": [],
   "status": "200",
   "resp": "object { ...r, state: r.stateCode ? GST_STATE_C",
-  "file": "src/modules/payroll/reimbursement.routes.ts"
+  "file": "src/modules/payroll/reimbursement.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Claims.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -3498,7 +6073,7 @@
   "body": [
    {
     "name": "category",
-    "type": "one of \u2026",
+    "type": "one of travel, local_conveyance, food, lodging, internet, mobile, m",
     "optional": false
    },
    {
@@ -3539,12 +6114,12 @@
    {
     "name": "gstRate",
     "type": "number",
-    "optional": false
+    "optional": true
    },
    {
     "name": "supplyKind",
     "type": "one of goods, service, hotel, restaurant",
-    "optional": false
+    "optional": true
    },
    {
     "name": "buyerGstin",
@@ -3554,7 +6129,7 @@
    {
     "name": "printedTax",
     "type": "object",
-    "optional": false
+    "optional": true
    },
    {
     "name": "billedToCompanyGstin",
@@ -3584,8 +6159,34 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object (dto)",
-  "file": "src/modules/payroll/reimbursement.routes.ts"
+  "resp": "object { id, employee, category, billNumber, billDate, vendorName, vendorGstin, placeOfSupply \u2026 }",
+  "file": "src/modules/payroll/reimbursement.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "employee",
+    "category",
+    "billNumber",
+    "billDate",
+    "vendorName",
+    "vendorGstin",
+    "placeOfSupply",
+    "hsnSac",
+    "taxableValue",
+    "gstRate",
+    "taxType",
+    "supplyKind",
+    "buyerGstin"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "layout/Shell.tsx",
+   "lib/api-schema.ts",
+   "pages/Claims.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -3597,10 +6198,66 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "page",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "pageSize",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "order",
+    "type": "one of asc, desc",
+    "optional": true
+   },
+   {
+    "name": "status",
+    "type": "one of pending, approved, rejected, cancelled, paid",
+    "optional": true
+   },
+   {
+    "name": "employeeId",
+    "type": "id",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "list: { items[], nextCursor? }",
-  "file": "src/modules/payroll/reimbursement.routes.ts"
+  "resp": "list: { items[], total }",
+  "file": "src/modules/payroll/reimbursement.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "employee",
+    "category",
+    "billNumber",
+    "billDate",
+    "vendorName",
+    "vendorGstin",
+    "placeOfSupply",
+    "hsnSac",
+    "taxableValue",
+    "gstRate",
+    "taxType",
+    "supplyKind",
+    "buyerGstin"
+   ],
+   "extra": [
+    "page",
+    "pageSize",
+    "total"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "layout/Shell.tsx",
+   "lib/api-schema.ts",
+   "pages/Claims.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -3612,10 +6269,26 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "from",
+    "type": "date",
+    "optional": false
+   },
+   {
+    "name": "to",
+    "type": "date",
+    "optional": false
+   }
+  ],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/payroll/reimbursement.routes.ts"
+  "file": "src/modules/payroll/reimbursement.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/HrExtras.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -3640,8 +6313,33 @@
   ],
   "query": [],
   "status": "200",
-  "resp": "object (dto)",
-  "file": "src/modules/payroll/reimbursement.routes.ts"
+  "resp": "object { id, employee, category, billNumber, billDate, vendorName, vendorGstin, placeOfSupply \u2026 }",
+  "file": "src/modules/payroll/reimbursement.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "employee",
+    "category",
+    "billNumber",
+    "billDate",
+    "vendorName",
+    "vendorGstin",
+    "placeOfSupply",
+    "hsnSac",
+    "taxableValue",
+    "gstRate",
+    "taxType",
+    "supplyKind",
+    "buyerGstin"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Claims.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -3656,7 +6354,12 @@
   "query": [],
   "status": "204",
   "resp": "file / download",
-  "file": "src/modules/payroll/reimbursement.routes.ts"
+  "file": "src/modules/payroll/reimbursement.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Claims.tsx"
+  ]
  },
  {
   "module": "payroll",
@@ -3668,10 +6371,38 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "employeeId",
+    "type": "id",
+    "optional": true
+   },
+   {
+    "name": "format",
+    "type": "one of json, pdf, xlsx",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "file / download",
-  "file": "src/modules/payroll/statement.routes.ts"
+  "resp": "object { year, employee, currency, hasIncomeTax, rows, total }",
+  "file": "src/modules/payroll/statement.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "year",
+    "employee",
+    "currency",
+    "hasIncomeTax",
+    "rows",
+    "total"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Partials.tsx"
+  ]
  },
  {
   "module": "platform",
@@ -3683,8 +6414,29 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object {",
-  "file": "src/modules/platform/platform.routes.ts"
+  "resp": "object { id, email, mfaEnabled, mustChangePassword, lastLoginAt, employee, roles, permissions }",
+  "file": "src/modules/platform/platform.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "email",
+    "mfaEnabled",
+    "mustChangePassword",
+    "lastLoginAt",
+    "employee",
+    "roles",
+    "permissions"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "App.tsx",
+   "lib/api-schema.ts",
+   "pages/Login.tsx",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "platform",
@@ -3694,10 +6446,46 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "cursor",
+    "type": "text",
+    "optional": true
+   },
+   {
+    "name": "limit",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "unread",
+    "type": "one of true, false",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "object { unread, items: items.map((n) => ({ id:",
-  "file": "src/modules/platform/platform.routes.ts"
+  "resp": "list: { items[], nextCursor? }",
+  "file": "src/modules/platform/platform.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "type",
+    "title",
+    "link",
+    "readAt",
+    "createdAt"
+   ],
+   "extra": [
+    "unread",
+    "nextCursor"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "layout/Shell.tsx",
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "platform",
@@ -3710,7 +6498,12 @@
   "query": [],
   "status": "204",
   "resp": "file / download",
-  "file": "src/modules/platform/platform.routes.ts"
+  "file": "src/modules/platform/platform.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "layout/Shell.tsx",
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "platform",
@@ -3723,7 +6516,12 @@
   "query": [],
   "status": "204",
   "resp": "file / download",
-  "file": "src/modules/platform/platform.routes.ts"
+  "file": "src/modules/platform/platform.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "layout/Shell.tsx",
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "platform",
@@ -3735,10 +6533,75 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "cursor",
+    "type": "text",
+    "optional": true
+   },
+   {
+    "name": "limit",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "module",
+    "type": "text",
+    "optional": true
+   },
+   {
+    "name": "action",
+    "type": "text",
+    "optional": true
+   },
+   {
+    "name": "entityId",
+    "type": "text",
+    "optional": true
+   },
+   {
+    "name": "actorId",
+    "type": "id",
+    "optional": true
+   },
+   {
+    "name": "from",
+    "type": "date",
+    "optional": true
+   },
+   {
+    "name": "to",
+    "type": "date",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "object {",
-  "file": "src/modules/platform/platform.routes.ts"
+  "resp": "list: { items[], nextCursor? }",
+  "file": "src/modules/platform/platform.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "at",
+    "actorId",
+    "role",
+    "action",
+    "module",
+    "entityId",
+    "oldValue",
+    "newValue",
+    "ip",
+    "requestId",
+    "result"
+   ],
+   "extra": [
+    "nextCursor"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "platform",
@@ -3753,7 +6616,31 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/platform/platform.routes.ts"
+  "file": "src/modules/platform/platform.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "key",
+    "label",
+    "owner",
+    "pack",
+    "help",
+    "fields",
+    "value",
+    "saved",
+    "isDefault",
+    "validFrom",
+    "updatedAt"
+   ],
+   "extra": [
+    "keys"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Settings.tsx"
+  ]
  },
  {
   "module": "platform",
@@ -3766,15 +6653,25 @@
   "auth": true,
   "body": [
    {
-    "name": "key",
-    "type": "one of \u2026",
+    "name": "value",
+    "type": "object",
     "optional": false
+   },
+   {
+    "name": "validFrom",
+    "type": "date",
+    "optional": true
    }
   ],
   "query": [],
   "status": "204",
-  "resp": "file / download",
-  "file": "src/modules/platform/platform.routes.ts"
+  "resp": "no content",
+  "file": "src/modules/platform/platform.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Settings.tsx"
+  ]
  },
  {
   "module": "platform",
@@ -3789,7 +6686,24 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/platform/platform.routes.ts"
+  "file": "src/modules/platform/platform.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "code",
+    "channel",
+    "subject",
+    "body"
+   ],
+   "extra": [
+    "knownTypes"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Templates.tsx"
+  ]
  },
  {
   "module": "platform",
@@ -3814,8 +6728,23 @@
   ],
   "query": [],
   "status": "200",
-  "resp": "object { code: out.code, channel: out.channel,",
-  "file": "src/modules/platform/platform.routes.ts"
+  "resp": "object { code, channel, subject, body }",
+  "file": "src/modules/platform/platform.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "code",
+    "channel",
+    "subject",
+    "body"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Templates.tsx"
+  ]
  },
  {
   "module": "platform",
@@ -3829,8 +6758,13 @@
   "body": [],
   "query": [],
   "status": "204",
-  "resp": "file / download",
-  "file": "src/modules/platform/platform.routes.ts"
+  "resp": "no content",
+  "file": "src/modules/platform/platform.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Templates.tsx"
+  ]
  },
  {
   "module": "platform",
@@ -3842,8 +6776,29 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object await enabledModules()); }",
-  "file": "src/modules/platform/platform.routes.ts"
+  "resp": "object { claims, overtime, documents, announcements, imports, reports, assets, training \u2026 }",
+  "file": "src/modules/platform/platform.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "claims",
+    "overtime",
+    "documents",
+    "announcements",
+    "imports",
+    "reports",
+    "assets",
+    "training",
+    "performance",
+    "recruitment"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "layout/Shell.tsx",
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "platform",
@@ -3856,7 +6811,21 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/platform/platform.routes.ts"
+  "file": "src/modules/platform/platform.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "type",
+    "label",
+    "email"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/NotBuiltBatch1.tsx"
+  ]
  },
  {
   "module": "platform",
@@ -3868,14 +6837,19 @@
   "body": [
    {
     "name": "email",
-    "type": "text",
+    "type": "object",
     "optional": false
    }
   ],
   "query": [],
   "status": "204",
-  "resp": "file / download",
-  "file": "src/modules/platform/platform.routes.ts"
+  "resp": "no content",
+  "file": "src/modules/platform/platform.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/NotBuiltBatch1.tsx"
+  ]
  },
  {
   "module": "platform",
@@ -3889,8 +6863,26 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object {",
-  "file": "src/modules/platform/system.routes.ts"
+  "resp": "object { status, checkedAt, checks, backup, jobs, recentFailedJobs, config }",
+  "file": "src/modules/platform/system.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "status",
+    "checkedAt",
+    "checks",
+    "backup",
+    "jobs",
+    "recentFailedJobs",
+    "config"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Partials.tsx"
+  ]
  },
  {
   "module": "privacy",
@@ -3902,8 +6894,26 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object { noticeVersion: NOTICE_VERSION, items:",
-  "file": "src/modules/privacy/privacy.routes.ts"
+  "resp": "list: { items[] }",
+  "file": "src/modules/privacy/privacy.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "purpose",
+    "granted",
+    "noticeVersion",
+    "at"
+   ],
+   "extra": [
+    "noticeVersion",
+    "history"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Privacy.tsx"
+  ]
  },
  {
   "module": "privacy",
@@ -3915,7 +6925,7 @@
   "body": [
    {
     "name": "purpose",
-    "type": "one of \u2026",
+    "type": "one of geo_location, birthday_display, photo, marketing",
     "optional": false
    },
    {
@@ -3926,8 +6936,13 @@
   ],
   "query": [],
   "status": "204",
-  "resp": "file / download",
-  "file": "src/modules/privacy/privacy.routes.ts"
+  "resp": "no content",
+  "file": "src/modules/privacy/privacy.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Privacy.tsx"
+  ]
  },
  {
   "module": "privacy",
@@ -3939,8 +6954,31 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "file / download",
-  "file": "src/modules/privacy/privacy.routes.ts"
+  "resp": "object { generatedAt, noticeVersion, profile, addresses, emergencyContacts, bankAccounts, employmentHistory, consents \u2026 }",
+  "file": "src/modules/privacy/privacy.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "generatedAt",
+    "noticeVersion",
+    "profile",
+    "addresses",
+    "emergencyContacts",
+    "bankAccounts",
+    "employmentHistory",
+    "consents",
+    "documents",
+    "leaveRequests",
+    "attendanceLast2Years",
+    "payslips"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Privacy.tsx"
+  ]
  },
  {
   "module": "privacy",
@@ -3963,8 +7001,21 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object { id: r.publicId, status: r.status }",
-  "file": "src/modules/privacy/privacy.routes.ts"
+  "resp": "object { id, status }",
+  "file": "src/modules/privacy/privacy.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "status"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Privacy.tsx"
+  ]
  },
  {
   "module": "privacy",
@@ -3977,7 +7028,17 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/privacy/privacy.routes.ts"
+  "file": "src/modules/privacy/privacy.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Privacy.tsx"
+  ]
  },
  {
   "module": "privacy",
@@ -3989,10 +7050,52 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "page",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "pageSize",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "status",
+    "type": "one of pending, approved, rejected",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "object {",
-  "file": "src/modules/privacy/privacy.routes.ts"
+  "resp": "list: { items[], total }",
+  "file": "src/modules/privacy/privacy.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "retentionYears",
+    "pack",
+    "id",
+    "type",
+    "status",
+    "reason",
+    "decisionNote",
+    "createdAt",
+    "employee",
+    "eligibleFrom"
+   ],
+   "extra": [
+    "retention",
+    "page",
+    "pageSize",
+    "total"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Privacy.tsx"
+  ]
  },
  {
   "module": "privacy",
@@ -4018,7 +7121,12 @@
   "query": [],
   "status": "204",
   "resp": "file / download",
-  "file": "src/modules/privacy/privacy.routes.ts"
+  "file": "src/modules/privacy/privacy.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Privacy.tsx"
+  ]
  },
  {
   "module": "privacy",
@@ -4032,8 +7140,21 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object {",
-  "file": "src/modules/privacy/privacy.routes.ts"
+  "resp": "object { company, packs }",
+  "file": "src/modules/privacy/privacy.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "company",
+    "packs"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Privacy.tsx"
+  ]
  },
  {
   "module": "privacy",
@@ -4045,10 +7166,55 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "page",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "pageSize",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "status",
+    "type": "one of open, notified, closed",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "list: { items[], nextCursor? }",
-  "file": "src/modules/privacy/privacy.routes.ts"
+  "resp": "list: { items[], total }",
+  "file": "src/modules/privacy/privacy.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "title",
+    "description",
+    "severity",
+    "affectedCount",
+    "entity",
+    "detectedAt",
+    "regulatorDueAt",
+    "regulatorNotifiedAt",
+    "subjectsNotifiedAt",
+    "status",
+    "closingNote",
+    "createdAt",
+    "overdue"
+   ],
+   "extra": [
+    "page",
+    "pageSize",
+    "total"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/NotBuiltBatch1.tsx"
+  ]
  },
  {
   "module": "privacy",
@@ -4093,8 +7259,33 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object out",
-  "file": "src/modules/privacy/privacy.routes.ts"
+  "resp": "object { id, title, description, severity, affectedCount, entity, detectedAt, regulatorDueAt \u2026 }",
+  "file": "src/modules/privacy/privacy.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "title",
+    "description",
+    "severity",
+    "affectedCount",
+    "entity",
+    "detectedAt",
+    "regulatorDueAt",
+    "regulatorNotifiedAt",
+    "subjectsNotifiedAt",
+    "status",
+    "closingNote",
+    "createdAt",
+    "overdue"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/NotBuiltBatch1.tsx"
+  ]
  },
  {
   "module": "privacy",
@@ -4124,8 +7315,33 @@
   ],
   "query": [],
   "status": "200",
-  "resp": "object out",
-  "file": "src/modules/privacy/privacy.routes.ts"
+  "resp": "object { id, title, description, severity, affectedCount, entity, detectedAt, regulatorDueAt \u2026 }",
+  "file": "src/modules/privacy/privacy.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "title",
+    "description",
+    "severity",
+    "affectedCount",
+    "entity",
+    "detectedAt",
+    "regulatorDueAt",
+    "regulatorNotifiedAt",
+    "subjectsNotifiedAt",
+    "status",
+    "closingNote",
+    "createdAt",
+    "overdue"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/NotBuiltBatch1.tsx"
+  ]
  },
  {
   "module": "rbac",
@@ -4139,8 +7355,22 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object { resources: RESOURCES, actions: ACTIONS",
-  "file": "src/modules/rbac/rbac.routes.ts"
+  "resp": "object { resources, actions, scopes }",
+  "file": "src/modules/rbac/rbac.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "resources",
+    "actions",
+    "scopes"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Roles.tsx"
+  ]
  },
  {
   "module": "rbac",
@@ -4155,7 +7385,25 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/rbac/rbac.routes.ts"
+  "file": "src/modules/rbac/rbac.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "name",
+    "description",
+    "isSystem",
+    "requiresMfa",
+    "permissions"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Flows.tsx",
+   "pages/admin/Roles.tsx"
+  ]
  },
  {
   "module": "rbac",
@@ -4185,8 +7433,25 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object (roleDto)",
-  "file": "src/modules/rbac/rbac.routes.ts"
+  "resp": "object { id, name, description, isSystem, requiresMfa }",
+  "file": "src/modules/rbac/rbac.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "name",
+    "description",
+    "isSystem",
+    "requiresMfa"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Flows.tsx",
+   "pages/admin/Roles.tsx"
+  ]
  },
  {
   "module": "rbac",
@@ -4200,8 +7465,13 @@
   "body": [],
   "query": [],
   "status": "204",
-  "resp": "file / download",
-  "file": "src/modules/rbac/rbac.routes.ts"
+  "resp": "no content",
+  "file": "src/modules/rbac/rbac.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Roles.tsx"
+  ]
  },
  {
   "module": "rbac",
@@ -4213,10 +7483,53 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "page",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "pageSize",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "order",
+    "type": "one of asc, desc",
+    "optional": true
+   },
+   {
+    "name": "q",
+    "type": "text",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "list: { items[], nextCursor? }",
-  "file": "src/modules/rbac/rbac.routes.ts"
+  "resp": "list: { items[], total }",
+  "file": "src/modules/rbac/rbac.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "email",
+    "isActive",
+    "mfaEnabled",
+    "lastLoginAt",
+    "roles",
+    "employeeId"
+   ],
+   "extra": [
+    "page",
+    "pageSize",
+    "total"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Roles.tsx"
+  ]
  },
  {
   "module": "rbac",
@@ -4247,7 +7560,12 @@
   "query": [],
   "status": "201",
   "resp": "object (userDto)",
-  "file": "src/modules/rbac/rbac.routes.ts"
+  "file": "src/modules/rbac/rbac.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Roles.tsx"
+  ]
  },
  {
   "module": "rbac",
@@ -4258,17 +7576,16 @@
   ],
   "idem": false,
   "auth": true,
-  "body": [
-   {
-    "name": "z",
-    "type": "schema",
-    "optional": false
-   }
-  ],
+  "body": [],
   "query": [],
   "status": "204",
-  "resp": "file / download",
-  "file": "src/modules/rbac/rbac.routes.ts"
+  "resp": "no content",
+  "file": "src/modules/rbac/rbac.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Roles.tsx"
+  ]
  },
  {
   "module": "rbac",
@@ -4289,7 +7606,12 @@
   "query": [],
   "status": "204",
   "resp": "file / download",
-  "file": "src/modules/rbac/rbac.routes.ts"
+  "file": "src/modules/rbac/rbac.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Roles.tsx"
+  ]
  },
  {
   "module": "rbac",
@@ -4304,7 +7626,23 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/rbac/rbac.routes.ts"
+  "file": "src/modules/rbac/rbac.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "resource",
+    "action",
+    "effect",
+    "scope",
+    "expiresAt"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Roles.tsx"
+  ]
  },
  {
   "module": "rbac",
@@ -4317,15 +7655,20 @@
   "auth": true,
   "body": [
    {
-    "name": "z",
-    "type": "schema",
+    "name": "overrides",
+    "type": "list",
     "optional": false
    }
   ],
   "query": [],
   "status": "204",
-  "resp": "file / download",
-  "file": "src/modules/rbac/rbac.routes.ts"
+  "resp": "no content",
+  "file": "src/modules/rbac/rbac.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Roles.tsx"
+  ]
  },
  {
   "module": "rbac",
@@ -4340,7 +7683,17 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/rbac/rbac.routes.ts"
+  "file": "src/modules/rbac/rbac.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Roles.tsx"
+  ]
  },
  {
   "module": "rbac",
@@ -4355,7 +7708,12 @@
   "query": [],
   "status": "204",
   "resp": "file / download",
-  "file": "src/modules/rbac/rbac.routes.ts"
+  "file": "src/modules/rbac/rbac.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/admin/Roles.tsx"
+  ]
  },
  {
   "module": "reports",
@@ -4380,7 +7738,7 @@
    },
    {
     "name": "format",
-    "type": "text",
+    "type": "one of json, xlsx, pdf",
     "optional": true
    },
    {
@@ -4390,8 +7748,26 @@
    }
   ],
   "status": "200",
-  "resp": "",
-  "file": "src/modules/reports/reports.routes.ts"
+  "resp": "list: { items[] }",
+  "file": "src/modules/reports/reports.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "department",
+    "opening",
+    "joiners",
+    "leavers",
+    "closing",
+    "female"
+   ],
+   "extra": [
+    "columns"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "reports",
@@ -4416,7 +7792,7 @@
    },
    {
     "name": "format",
-    "type": "text",
+    "type": "one of json, xlsx, pdf",
     "optional": true
    },
    {
@@ -4426,8 +7802,30 @@
    }
   ],
   "status": "200",
-  "resp": "",
-  "file": "src/modules/reports/reports.routes.ts"
+  "resp": "list: { items[] }",
+  "file": "src/modules/reports/reports.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "code",
+    "name",
+    "department",
+    "present",
+    "halfDay",
+    "absent",
+    "onLeave",
+    "late",
+    "workedHours",
+    "overtimeHours"
+   ],
+   "extra": [
+    "columns"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "reports",
@@ -4439,10 +7837,46 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "year",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "format",
+    "type": "one of json, xlsx, pdf",
+    "optional": true
+   },
+   {
+    "name": "departmentId",
+    "type": "id",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "",
-  "file": "src/modules/reports/reports.routes.ts"
+  "resp": "list: { items[] }",
+  "file": "src/modules/reports/reports.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "code",
+    "name",
+    "department",
+    "leaveType",
+    "allocated",
+    "used",
+    "pending",
+    "available"
+   ],
+   "extra": [
+    "columns"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "reports",
@@ -4454,10 +7888,44 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "period",
+    "type": "text",
+    "optional": false
+   },
+   {
+    "name": "format",
+    "type": "one of json, xlsx, pdf",
+    "optional": true
+   },
+   {
+    "name": "legalEntityId",
+    "type": "id",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "",
-  "file": "src/modules/reports/reports.routes.ts"
+  "resp": "list: { items[] }",
+  "file": "src/modules/reports/reports.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "department",
+    "employees",
+    "gross",
+    "deductions",
+    "net",
+    "employerCost"
+   ],
+   "extra": [
+    "columns"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "reports",
@@ -4469,10 +7937,33 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "months",
+    "type": "number",
+    "optional": true
+   }
+  ],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/reports/reports.routes.ts"
+  "file": "src/modules/reports/reports.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "month",
+    "headcount",
+    "joiners",
+    "leavers",
+    "turnoverPct",
+    "absenteeismPct"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Reports.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -4484,10 +7975,46 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "page",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "pageSize",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "status",
+    "type": "one of in_stock, assigned, repair, retired",
+    "optional": true
+   },
+   {
+    "name": "q",
+    "type": "text",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "list: { items[], nextCursor? }",
-  "file": "src/modules/talent/talent.routes.ts"
+  "resp": "list: { items[], total }",
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [],
+   "extra": [
+    "page",
+    "pageSize",
+    "total"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "layout/Shell.tsx",
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -4527,8 +8054,29 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object out",
-  "file": "src/modules/talent/talent.routes.ts"
+  "resp": "object { id, code, name, category, serialNo, status, notes, version \u2026 }",
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "code",
+    "name",
+    "category",
+    "serialNo",
+    "status",
+    "notes",
+    "version",
+    "holder"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "layout/Shell.tsx",
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -4539,11 +8087,47 @@
   ],
   "idem": false,
   "auth": true,
-  "body": [],
+  "body": [
+   {
+    "name": "name",
+    "type": "text",
+    "optional": true
+   },
+   {
+    "name": "category",
+    "type": "text",
+    "optional": true
+   },
+   {
+    "name": "serialNo",
+    "type": "text",
+    "optional": true
+   },
+   {
+    "name": "notes",
+    "type": "text",
+    "optional": true
+   },
+   {
+    "name": "status",
+    "type": "one of in_stock, repair, retired",
+    "optional": true
+   },
+   {
+    "name": "version",
+    "type": "number",
+    "optional": false
+   }
+  ],
   "query": [],
   "status": "200",
   "resp": "object out",
-  "file": "src/modules/talent/talent.routes.ts"
+  "file": "src/modules/talent/talent.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -4556,15 +8140,35 @@
   "auth": true,
   "body": [
    {
-    "name": "z",
-    "type": "schema",
+    "name": "employeeId",
+    "type": "id",
     "optional": false
    }
   ],
   "query": [],
   "status": "200",
-  "resp": "object out",
-  "file": "src/modules/talent/talent.routes.ts"
+  "resp": "object { id, code, name, category, serialNo, status, notes, version \u2026 }",
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "code",
+    "name",
+    "category",
+    "serialNo",
+    "status",
+    "notes",
+    "version",
+    "holder"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -4579,7 +8183,7 @@
    {
     "name": "condition",
     "type": "text",
-    "optional": true
+    "optional": false
    },
    {
     "name": "toRepair",
@@ -4589,8 +8193,28 @@
   ],
   "query": [],
   "status": "200",
-  "resp": "object out",
-  "file": "src/modules/talent/talent.routes.ts"
+  "resp": "object { id, code, name, category, serialNo, status, notes, version \u2026 }",
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "code",
+    "name",
+    "category",
+    "serialNo",
+    "status",
+    "notes",
+    "version",
+    "holder"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -4604,8 +8228,24 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object await assetsOf(self(req))); }",
-  "file": "src/modules/talent/talent.routes.ts"
+  "resp": "list: { items[] }",
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "asset",
+    "assignedAt",
+    "returnedAt",
+    "condition"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -4620,7 +8260,11 @@
   "query": [],
   "status": "200",
   "resp": "object await assetsOf(e.id",
-  "file": "src/modules/talent/talent.routes.ts"
+  "file": "src/modules/talent/talent.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "talent",
@@ -4632,10 +8276,35 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "page",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "pageSize",
+    "type": "number",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "list: { items[], nextCursor? }",
-  "file": "src/modules/talent/talent.routes.ts"
+  "resp": "list: { items[], total }",
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [],
+   "extra": [
+    "page",
+    "pageSize",
+    "total"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -4660,12 +8329,12 @@
    {
     "name": "startsOn",
     "type": "date",
-    "optional": true
+    "optional": false
    },
    {
     "name": "endsOn",
     "type": "date",
-    "optional": true
+    "optional": false
    },
    {
     "name": "mandatory",
@@ -4680,8 +8349,27 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object out",
-  "file": "src/modules/talent/talent.routes.ts"
+  "resp": "object { id, title, provider, startsOn, endsOn, mandatory, certificateValidMonths, enrolled }",
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "title",
+    "provider",
+    "startsOn",
+    "endsOn",
+    "mandatory",
+    "certificateValidMonths",
+    "enrolled"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -4694,15 +8382,28 @@
   "auth": true,
   "body": [
    {
-    "name": "z",
-    "type": "schema",
+    "name": "employeeIds",
+    "type": "list",
     "optional": false
    }
   ],
   "query": [],
   "status": "200",
-  "resp": "object out",
-  "file": "src/modules/talent/talent.routes.ts"
+  "resp": "object { added, already }",
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "added",
+    "already"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -4717,7 +8418,23 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/talent/talent.routes.ts"
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "employee",
+    "status",
+    "completedOn",
+    "certificateExpires"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -4730,15 +8447,30 @@
   "auth": true,
   "body": [
    {
-    "name": "z",
-    "type": "schema",
-    "optional": false
+    "name": "completedOn",
+    "type": "date",
+    "optional": true
    }
   ],
   "query": [],
   "status": "200",
-  "resp": "object out",
-  "file": "src/modules/talent/talent.routes.ts"
+  "resp": "object { id, status, completedOn, certificateExpires }",
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "status",
+    "completedOn",
+    "certificateExpires"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -4753,7 +8485,24 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/talent/talent.routes.ts"
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "program",
+    "status",
+    "completedOn",
+    "certificateExpires",
+    "certificate"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -4768,7 +8517,17 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/talent/talent.routes.ts"
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -4798,8 +8557,24 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object out",
-  "file": "src/modules/talent/talent.routes.ts"
+  "resp": "object { id, name, startsOn, endsOn, status }",
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "name",
+    "startsOn",
+    "endsOn",
+    "status"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -4813,8 +8588,25 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object out",
-  "file": "src/modules/talent/talent.routes.ts"
+  "resp": "object { id, name, startsOn, endsOn, status, created }",
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "name",
+    "startsOn",
+    "endsOn",
+    "status",
+    "created"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -4826,10 +8618,57 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "page",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "pageSize",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "cycleId",
+    "type": "id",
+    "optional": true
+   },
+   {
+    "name": "status",
+    "type": "one of self, manager, hr, closed",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "list: { items[], nextCursor? }",
-  "file": "src/modules/talent/talent.routes.ts"
+  "resp": "list: { items[], total }",
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "cycle",
+    "status",
+    "version",
+    "employee",
+    "selfComment",
+    "selfRating",
+    "managerComment",
+    "managerRating",
+    "finalRating",
+    "outcome",
+    "goals"
+   ],
+   "extra": [
+    "page",
+    "pageSize",
+    "total"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "talent",
@@ -4844,7 +8683,11 @@
   "query": [],
   "status": "200",
   "resp": "object (reviewOut)",
-  "file": "src/modules/talent/talent.routes.ts"
+  "file": "src/modules/talent/talent.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "talent",
@@ -4863,14 +8706,37 @@
    },
    {
     "name": "version",
-    "type": "text",
+    "type": "number",
     "optional": false
    }
   ],
   "query": [],
   "status": "200",
-  "resp": "object out",
-  "file": "src/modules/talent/talent.routes.ts"
+  "resp": "object { id, cycle, status, version, employee, selfComment, selfRating, managerComment \u2026 }",
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "cycle",
+    "status",
+    "version",
+    "employee",
+    "selfComment",
+    "selfRating",
+    "managerComment",
+    "managerRating",
+    "finalRating",
+    "outcome",
+    "goals"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -4894,19 +8760,41 @@
    },
    {
     "name": "scores",
-    "type": "id",
-    "optional": false
+    "type": "object",
+    "optional": true
    },
    {
     "name": "version",
-    "type": "text",
+    "type": "number",
     "optional": false
    }
   ],
   "query": [],
   "status": "200",
-  "resp": "object out",
-  "file": "src/modules/talent/talent.routes.ts"
+  "resp": "object { id, cycle, status, version, employee, selfComment, selfRating, managerComment \u2026 }",
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "cycle",
+    "status",
+    "version",
+    "employee",
+    "selfComment",
+    "selfRating",
+    "managerComment",
+    "managerRating",
+    "finalRating",
+    "outcome",
+    "goals"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "talent",
@@ -4930,19 +8818,41 @@
    },
    {
     "name": "scores",
-    "type": "id",
-    "optional": false
+    "type": "object",
+    "optional": true
    },
    {
     "name": "version",
-    "type": "text",
+    "type": "number",
     "optional": false
    }
   ],
   "query": [],
   "status": "200",
-  "resp": "object out",
-  "file": "src/modules/talent/talent.routes.ts"
+  "resp": "object { id, cycle, status, version, employee, selfComment, selfRating, managerComment \u2026 }",
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "cycle",
+    "status",
+    "version",
+    "employee",
+    "selfComment",
+    "selfRating",
+    "managerComment",
+    "managerRating",
+    "finalRating",
+    "outcome",
+    "goals"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  },
  {
   "module": "talent",
@@ -4961,19 +8871,42 @@
    },
    {
     "name": "outcome",
-    "type": "one of \u2026",
+    "type": "one of none, increment, promotion, improvement_plan",
     "optional": false
    },
    {
     "name": "version",
-    "type": "text",
+    "type": "number",
     "optional": false
    }
   ],
   "query": [],
   "status": "200",
-  "resp": "object out",
-  "file": "src/modules/talent/talent.routes.ts"
+  "resp": "object { id, cycle, status, version, employee, selfComment, selfRating, managerComment \u2026 }",
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "cycle",
+    "status",
+    "version",
+    "employee",
+    "selfComment",
+    "selfRating",
+    "managerComment",
+    "managerRating",
+    "finalRating",
+    "outcome",
+    "goals"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -4985,10 +8918,50 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "page",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "pageSize",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "status",
+    "type": "one of open, on_hold, closed",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "list: { items[], nextCursor? }",
-  "file": "src/modules/talent/talent.routes.ts"
+  "resp": "list: { items[], total }",
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "title",
+    "openings",
+    "description",
+    "status",
+    "createdAt",
+    "department",
+    "location",
+    "applications"
+   ],
+   "extra": [
+    "page",
+    "pageSize",
+    "total"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -5028,8 +9001,28 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object out",
-  "file": "src/modules/talent/talent.routes.ts"
+  "resp": "object { id, title, openings, description, status, createdAt, department, location \u2026 }",
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "title",
+    "openings",
+    "description",
+    "status",
+    "createdAt",
+    "department",
+    "location",
+    "applications"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -5065,7 +9058,12 @@
   "query": [],
   "status": "200",
   "resp": "object out",
-  "file": "src/modules/talent/talent.routes.ts"
+  "file": "src/modules/talent/talent.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -5080,7 +9078,26 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/talent/talent.routes.ts"
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "stage",
+    "version",
+    "createdAt",
+    "opening",
+    "candidate",
+    "interviews",
+    "offer"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -5115,8 +9132,27 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object out",
-  "file": "src/modules/talent/talent.routes.ts"
+  "resp": "object { id, stage, version, createdAt, opening, candidate, interviews, offer }",
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "stage",
+    "version",
+    "createdAt",
+    "opening",
+    "candidate",
+    "interviews",
+    "offer"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -5135,14 +9171,33 @@
    },
    {
     "name": "version",
-    "type": "text",
+    "type": "number",
     "optional": false
    }
   ],
   "query": [],
   "status": "200",
-  "resp": "object out",
-  "file": "src/modules/talent/talent.routes.ts"
+  "resp": "object { id, stage, version, createdAt, opening, candidate, interviews, offer }",
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "stage",
+    "version",
+    "createdAt",
+    "opening",
+    "candidate",
+    "interviews",
+    "offer"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -5167,8 +9222,27 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object out",
-  "file": "src/modules/talent/talent.routes.ts"
+  "resp": "object { id, stage, version, createdAt, opening, candidate, interviews, offer }",
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "stage",
+    "version",
+    "createdAt",
+    "opening",
+    "candidate",
+    "interviews",
+    "offer"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -5181,7 +9255,24 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/talent/talent.routes.ts"
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "scheduledAt",
+    "candidate",
+    "opening",
+    "result",
+    "feedback"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -5204,8 +9295,22 @@
   ],
   "query": [],
   "status": "200",
-  "resp": "object out",
-  "file": "src/modules/talent/talent.routes.ts"
+  "resp": "object { id, result, feedback }",
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "result",
+    "feedback"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -5234,14 +9339,33 @@
    },
    {
     "name": "version",
-    "type": "text",
+    "type": "number",
     "optional": false
    }
   ],
   "query": [],
   "status": "201",
-  "resp": "object out",
-  "file": "src/modules/talent/talent.routes.ts"
+  "resp": "object { id, stage, version, createdAt, opening, candidate, interviews, offer }",
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "stage",
+    "version",
+    "createdAt",
+    "opening",
+    "candidate",
+    "interviews",
+    "offer"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "talent",
@@ -5261,8 +9385,27 @@
   ],
   "query": [],
   "status": "200",
-  "resp": "object out",
-  "file": "src/modules/talent/talent.routes.ts"
+  "resp": "object { id, stage, version, createdAt, opening, candidate, interviews, offer }",
+  "file": "src/modules/talent/talent.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "stage",
+    "version",
+    "createdAt",
+    "opening",
+    "candidate",
+    "interviews",
+    "offer"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Talent.tsx"
+  ]
  },
  {
   "module": "workforce",
@@ -5292,8 +9435,23 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object { id: r.publicId, date: b.date, minutes:",
-  "file": "src/modules/workforce/workforce.routes.ts"
+  "resp": "object { id, date, minutes, status }",
+  "file": "src/modules/workforce/workforce.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "date",
+    "minutes",
+    "status"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Overtime.tsx"
+  ]
  },
  {
   "module": "workforce",
@@ -5307,9 +9465,24 @@
   "body": [],
   "query": [
    {
+    "name": "page",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "pageSize",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "order",
+    "type": "one of asc, desc",
+    "optional": true
+   },
+   {
     "name": "status",
     "type": "one of pending, approved, rejected, cancelled",
-    "optional": false
+    "optional": true
    },
    {
     "name": "mine",
@@ -5318,8 +9491,22 @@
    }
   ],
   "status": "200",
-  "resp": "list: { items[], nextCursor? }",
-  "file": "src/modules/workforce/workforce.routes.ts"
+  "resp": "list: { items[], total }",
+  "file": "src/modules/workforce/workforce.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [],
+   "extra": [
+    "page",
+    "pageSize",
+    "total"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Overtime.tsx"
+  ]
  },
  {
   "module": "workforce",
@@ -5334,7 +9521,12 @@
   "query": [],
   "status": "204",
   "resp": "file / download",
-  "file": "src/modules/workforce/workforce.routes.ts"
+  "file": "src/modules/workforce/workforce.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Overtime.tsx"
+  ]
  },
  {
   "module": "workforce",
@@ -5364,8 +9556,23 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object { id: r.publicId, workDate: b.workDate,",
-  "file": "src/modules/workforce/workforce.routes.ts"
+  "resp": "object { id, workDate, days, status }",
+  "file": "src/modules/workforce/workforce.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "workDate",
+    "days",
+    "status"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Overtime.tsx"
+  ]
  },
  {
   "module": "workforce",
@@ -5379,9 +9586,24 @@
   "body": [],
   "query": [
    {
+    "name": "page",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "pageSize",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "order",
+    "type": "one of asc, desc",
+    "optional": true
+   },
+   {
     "name": "status",
     "type": "one of pending, approved, rejected, cancelled",
-    "optional": false
+    "optional": true
    },
    {
     "name": "mine",
@@ -5390,8 +9612,22 @@
    }
   ],
   "status": "200",
-  "resp": "list: { items[], nextCursor? }",
-  "file": "src/modules/workforce/workforce.routes.ts"
+  "resp": "list: { items[], total }",
+  "file": "src/modules/workforce/workforce.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [],
+   "extra": [
+    "page",
+    "pageSize",
+    "total"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Overtime.tsx"
+  ]
  },
  {
   "module": "workforce",
@@ -5421,8 +9657,22 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object { id: r.publicId, outcome: r.outcome, st",
-  "file": "src/modules/workforce/workforce.routes.ts"
+  "resp": "object { id, outcome, status }",
+  "file": "src/modules/workforce/workforce.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "outcome",
+    "status"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Documents.tsx"
+  ]
  },
  {
   "module": "workforce",
@@ -5437,7 +9687,12 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/workforce/workforce.routes.ts"
+  "file": "src/modules/workforce/workforce.routes.ts",
+  "contract": "static",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Documents.tsx"
+  ]
  },
  {
   "module": "workforce",
@@ -5460,8 +9715,24 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object (sepOut)",
-  "file": "src/modules/workforce/workforce.routes.ts"
+  "resp": "object { id, lastWorkingDate, reason, status, createdAt }",
+  "file": "src/modules/workforce/workforce.routes.ts",
+  "respShape": {
+   "list": false,
+   "fields": [
+    "id",
+    "lastWorkingDate",
+    "reason",
+    "status",
+    "createdAt"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Delegations.tsx"
+  ]
  },
  {
   "module": "workforce",
@@ -5474,7 +9745,23 @@
   "query": [],
   "status": "200",
   "resp": "list: { items[] }",
-  "file": "src/modules/workforce/workforce.routes.ts"
+  "file": "src/modules/workforce/workforce.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "lastWorkingDate",
+    "reason",
+    "status",
+    "createdAt"
+   ],
+   "extra": []
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Delegations.tsx"
+  ]
  },
  {
   "module": "workforce",
@@ -5486,8 +9773,13 @@
   "body": [],
   "query": [],
   "status": "204",
-  "resp": "file / download",
-  "file": "src/modules/workforce/workforce.routes.ts"
+  "resp": "no content",
+  "file": "src/modules/workforce/workforce.routes.ts",
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts",
+   "pages/Delegations.tsx"
+  ]
  },
  {
   "module": "workforce",
@@ -5499,9 +9791,45 @@
   "idem": false,
   "auth": true,
   "body": [],
-  "query": [],
+  "query": [
+   {
+    "name": "page",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "pageSize",
+    "type": "number",
+    "optional": true
+   },
+   {
+    "name": "status",
+    "type": "one of pending, approved, rejected, cancelled",
+    "optional": true
+   }
+  ],
   "status": "200",
-  "resp": "list: { items[], nextCursor? }",
-  "file": "src/modules/workforce/workforce.routes.ts"
+  "resp": "list: { items[], total }",
+  "file": "src/modules/workforce/workforce.routes.ts",
+  "respShape": {
+   "list": true,
+   "fields": [
+    "id",
+    "lastWorkingDate",
+    "reason",
+    "status",
+    "createdAt",
+    "employee"
+   ],
+   "extra": [
+    "page",
+    "pageSize",
+    "total"
+   ]
+  },
+  "contract": "captured",
+  "frontend": [
+   "lib/api-schema.ts"
+  ]
  }
 ]

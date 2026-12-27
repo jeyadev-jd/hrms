@@ -71,7 +71,6 @@ function s3Driver(): Driver {
 let driver: Driver | null = null;
 const d = () => (driver ??= env.STORAGE_DRIVER === 's3' ? s3Driver() : localDriver);
 /** Tests only: swap the driver. */
-export const setStorageDriver = (x: Driver | null) => { driver = x; };
 export const storageDriverName = () => env.STORAGE_DRIVER;
 
 export async function putObject(prefix: string, data: Buffer) {

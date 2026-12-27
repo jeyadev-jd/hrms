@@ -19,7 +19,7 @@ export default function Shifts() {
   const shifts = useQuery({ queryKey: ['shifts'], queryFn: () => call('/shifts', 'get') });
   const offs = useQuery({ queryKey: ['weekly-offs'], queryFn: () => call('/weekly-offs', 'get') });
   const [loc, setLoc] = useState('');
-  const [year, setYear] = useState(new Date().getFullYear());
+  const [year, setYear] = useState(() => new Date().getFullYear());
   const location = loc || org.locations[0]?.id || '';
   const hol = useQuery({ queryKey: ['holidays', location, year], enabled: !!location, queryFn: () => call('/locations/{id}/holidays', 'get', { path: { id: location }, query: { year } }) });
   const [newShift, setNewShift] = useState(false);

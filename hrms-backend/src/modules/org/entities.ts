@@ -6,7 +6,6 @@ import { prisma, type Tx } from '../../lib/prisma';
 import { getPack } from '../../packs/registry';
 import type { JurisdictionPack } from '../../packs/types';
 
-export type EntityRow = Awaited<ReturnType<typeof prisma.legalEntity.findFirst>> & {};
 
 export async function defaultEntity(db: Tx | typeof prisma = prisma) {
   const e = await db.legalEntity.findFirst({ where: { isActive: true }, orderBy: { id: 'asc' } });

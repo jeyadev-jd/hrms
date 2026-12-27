@@ -47,7 +47,6 @@ async function keyFor(kid: string | undefined) {
   return createPublicKey({ key: k, format: 'jwk' });
 }
 /** Test hook: forget cached provider metadata and keys. */
-export function resetSsoCache() { disc = null; jwks = null; }
 
 export interface IdClaims { iss: string; aud: string | string[]; exp: number; iat: number; nonce?: string; email?: string; email_verified?: boolean | string; sub: string }
 export async function verifyIdToken(idToken: string, nonce: string): Promise<IdClaims> {
