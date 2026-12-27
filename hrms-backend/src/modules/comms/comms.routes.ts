@@ -64,7 +64,7 @@ commsRouter.get('/policies', async (req, res) => {
 });
 
 /** Publishing the same code again creates a new version; everyone must re-acknowledge. */
-commsRouter.post('/policies', permit('announcements:create'), async (req, res) => {
+commsRouter.post('/policies', permit('policies:create'), async (req, res) => {
   const b = parse(z.object({ code: z.string().regex(/^[a-z0-9_]{2,40}$/), title: reqStr(200), body: reqStr(50000) }).strict(), req.body);
   const p = await withTx(async (tx) => {
     const last = await tx.policy.findFirst({ where: { code: b.code }, orderBy: { version: 'desc' }, select: { version: true } });
@@ -92,7 +92,7 @@ commsRouter.post('/policies/:id/acknowledge', async (req, res) => {
 });
 
 /** FR-ANN-003: who has / has not acknowledged a version. */
-commsRouter.get('/policies/:id/acknowledgements', permit('announcements:read'), async (req, res) => {
+commsRouter.get('/policies/:id/acknowledgements', permit('policies:read'), async (req, res) => {
   const { id } = parse(idParam, req.params);
   const p = await prisma.policy.findUnique({ where: { publicId: id } });
   if (!p) throw notFound('Policy');

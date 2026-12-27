@@ -1,15 +1,18 @@
 import type { Scope } from '@prisma/client';
 
-export const ACTIONS = ['create', 'read', 'update', 'delete', 'approve', 'export'] as const;
+// C-09: finalise and mark_paid are separate so finance can mark a run paid without the right to finalise it.
+export const ACTIONS = ['create', 'read', 'update', 'delete', 'approve', 'export', 'finalise', 'mark_paid'] as const;
 export const RESOURCES = [
   'users', 'roles', 'settings', 'employees', 'employee_sensitive', 'org', 'attendance', 'shifts',
   'leave_requests', 'leave_policies', 'anomalies', 'documents', 'reports', 'audit', 'approval_flows',
   'payroll_config', 'salary_structures', 'payroll_runs', 'payslips', 'reimbursements',
   'letters', 'announcements', 'imports', 'overtime', 'probation', 'privacy',
+  // C-09: dedicated resources that used to borrow another resource's permission.
+  'tax_declarations', 'policies', 'holidays', 'weekly_offs',
 ] as const;
 
 type Grant = [resource: string, actions: readonly string[], scope: Scope];
-const F = ACTIONS;
+const F = ['create', 'read', 'update', 'delete', 'approve', 'export'] as const;
 const R = ['read'] as const;
 
 /** Section 7 starting matrix. Super Admins change it at runtime; this is only the seed. */
@@ -20,7 +23,7 @@ export const DEFAULT_ROLES: Record<string, { requiresMfa: boolean; description: 
       ['users', F, 'all'], ['roles', F, 'all'], ['settings', F, 'all'], ['employees', R, 'all'], ['employee_sensitive', R, 'all'],
       ['org', F, 'all'], ['attendance', R, 'all'], ['shifts', R, 'all'], ['leave_requests', R, 'all'], ['leave_policies', R, 'all'],
       ['anomalies', R, 'all'], ['documents', R, 'all'], ['reports', F, 'all'], ['audit', R, 'all'], ['approval_flows', F, 'all'],
-      ['privacy', R, 'all'], ['imports', R, 'all'],
+      ['privacy', R, 'all'], ['imports', R, 'all'], ['policies', R, 'all'], ['holidays', R, 'all'], ['weekly_offs', R, 'all'],
     ],
   },
   'HR Admin': {
@@ -32,6 +35,7 @@ export const DEFAULT_ROLES: Record<string, { requiresMfa: boolean; description: 
       ['payroll_config', R, 'all'], ['salary_structures', R, 'all'], ['payroll_runs', R, 'all'], ['payslips', R, 'all'],
       ['reimbursements', ['read', 'approve', 'export'], 'all'],
       ['letters', F, 'all'], ['announcements', F, 'all'], ['imports', F, 'all'], ['overtime', F, 'all'], ['probation', F, 'all'], ['privacy', F, 'all'],
+      ['tax_declarations', R, 'all'], ['policies', F, 'all'], ['holidays', F, 'all'], ['weekly_offs', F, 'all'],
     ],
   },
   'Payroll Officer': {
@@ -39,8 +43,9 @@ export const DEFAULT_ROLES: Record<string, { requiresMfa: boolean; description: 
     grants: [
       ['employees', R, 'all'], ['employee_sensitive', R, 'all'], ['org', R, 'all'], ['attendance', R, 'all'], ['shifts', R, 'all'],
       ['leave_requests', R, 'all'], ['leave_policies', R, 'all'], ['documents', R, 'all'], ['reports', ['read', 'export'], 'all'],
-      ['payroll_config', F, 'all'], ['salary_structures', F, 'all'], ['payroll_runs', F, 'all'], ['payslips', F, 'all'], ['reimbursements', F, 'all'],
-      ['imports', F, 'all'], ['overtime', R, 'all'],
+      ['payroll_config', F, 'all'], ['salary_structures', F, 'all'], ['payroll_runs', [...F, 'finalise', 'mark_paid'], 'all'], ['payslips', F, 'all'], ['reimbursements', F, 'all'],
+      ['imports', F, 'all'], ['overtime', R, 'all'], ['tax_declarations', ['read', 'approve'], 'all'], ['policies', R, 'all'],
+      ['holidays', R, 'all'], ['weekly_offs', R, 'all'],
     ],
   },
   Manager: {
@@ -50,6 +55,7 @@ export const DEFAULT_ROLES: Record<string, { requiresMfa: boolean; description: 
       ['leave_requests', ['read', 'approve'], 'team'], ['documents', R, 'team'], ['reports', R, 'team'],
       ['reimbursements', ['read', 'approve'], 'team'],
       ['overtime', ['read', 'approve'], 'team'], ['probation', ['read', 'create'], 'team'],
+      ['policies', R, 'all'], ['holidays', R, 'all'], ['weekly_offs', R, 'all'],
     ],
   },
   Employee: {
@@ -59,6 +65,7 @@ export const DEFAULT_ROLES: Record<string, { requiresMfa: boolean; description: 
       ['shifts', R, 'own'], ['leave_requests', ['read', 'create'], 'own'], ['leave_policies', R, 'all'], ['documents', ['read', 'create'], 'own'],
       ['salary_structures', R, 'own'], ['payslips', R, 'own'], ['reimbursements', ['read', 'create'], 'own'],
       ['overtime', ['read', 'create'], 'own'], ['announcements', R, 'all'],
+      ['tax_declarations', ['read', 'create'], 'own'], ['policies', R, 'all'], ['holidays', R, 'all'], ['weekly_offs', R, 'own'],
     ],
   },
   Auditor: {
@@ -70,6 +77,7 @@ export const DEFAULT_ROLES: Record<string, { requiresMfa: boolean; description: 
       ['shifts', R, 'all'], ['leave_requests', R, 'all'], ['leave_policies', R, 'all'], ['anomalies', R, 'all'],
       ['reports', R, 'all'], ['audit', R, 'all'], ['approval_flows', R, 'all'],
       ['letters', R, 'all'], ['announcements', R, 'all'], ['imports', R, 'all'], ['overtime', R, 'all'], ['probation', R, 'all'], ['privacy', R, 'all'],
+      ['policies', R, 'all'], ['holidays', R, 'all'], ['weekly_offs', R, 'all'],
     ],
   },
 };
@@ -80,7 +88,7 @@ export const DEFAULT_ROLES: Record<string, { requiresMfa: boolean; description: 
  */
 export const SENSITIVE_RESOURCES = new Set([
   'users', 'roles', 'settings', 'audit', 'employee_sensitive', 'documents', 'privacy',
-  'payroll_config', 'salary_structures', 'payroll_runs', 'payslips', 'reimbursements',
+  'payroll_config', 'salary_structures', 'payroll_runs', 'payslips', 'reimbursements', 'tax_declarations',
 ]);
 export const BROAD_SCOPES = new Set<Scope>(['dept', 'all']);
 

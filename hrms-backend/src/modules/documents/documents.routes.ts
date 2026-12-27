@@ -1,4 +1,5 @@
 import { employeeEntityId } from '../org/entities';
+import { assertClean } from '../../lib/scan';
 import { getPack } from '../../packs/registry';
 import express, { Router } from 'express';
 import { z } from 'zod';
@@ -63,6 +64,7 @@ documentsRouter.post('/employees/:id/documents', permit('documents:create'), exp
   const data = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
   const fileName = safeName(q.fileName);
   const mime = sniff(data, fileName, DOC_TYPES);
+  await assertClean(data, fileName); // virus scan before anything is stored
   const key = await putObject('documents', data);
   try {
     const d = await withTx(async (tx) => {
@@ -125,11 +127,13 @@ documentsRouter.get('/documents/expiring', permit('documents:read'), async (req,
 fileRouter.get('/files/:token', async (req, res) => {
   const v = verifyDownload(String(req.params.token));
   if (!v) throw forbidden('Link expired or invalid');
+  let body;
+  try { body = await streamObject(v.k); } catch { return res.status(404).end(); }
   res.setHeader('Content-Type', v.m);
   res.setHeader('Content-Disposition', `attachment; filename="${v.n.replace(/"/g, '')}"`);
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  streamObject(v.k).on('error', () => res.status(404).end()).pipe(res);
+  body.on('error', () => res.destroy()).pipe(res);
 });
 
 // ---------------- letter templates (FR-LET-001/002, FR-DOC-006) ----------------

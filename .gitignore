@@ -13,3 +13,4 @@ storage-test/
 **/graphify-out/cost.json
 docs/srs/.srs.html
 .DS_Store
+docs/source/node/node_modules/

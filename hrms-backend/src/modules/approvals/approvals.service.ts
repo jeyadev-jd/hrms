@@ -16,8 +16,13 @@ export interface ApprovalHandler {
 const handlers = new Map<RequestType, ApprovalHandler>();
 export const registerApprovalHandler = (t: RequestType, h: ApprovalHandler) => handlers.set(t, h);
 
-type Target = Pick<Prisma.ApprovalRequestUncheckedCreateInput, 'leaveRequestId' | 'regularisationId' | 'profileChangeId' | 'payrollRunId' | 'reimbursementId' | 'overtimeId' | 'compOffId' | 'probationActionId'>;
-type VirtualStep = Pick<ApprovalStep, 'level' | 'approverRule' | 'roleId' | 'userId'> & { id: bigint | null };
+type Target = Pick<Prisma.ApprovalRequestUncheckedCreateInput, 'leaveRequestId' | 'regularisationId' | 'profileChangeId' | 'payrollRunId' | 'reimbursementId' | 'overtimeId' | 'compOffId' | 'probationActionId' | 'separationRequestId'>;
+type VirtualStep = Pick<ApprovalStep, 'level' | 'approverRule' | 'roleId' | 'userId'> & { id: bigint | null; requestType?: RequestType };
+
+/** S-04: steps are pinned on the request when it starts, so editing a flow never changes an in-flight request. */
+type PinnedStep = { id: string | null; level: number; approverRule: ApprovalStep['approverRule']; roleId: string | null; userId: string | null };
+const pin = (st: VirtualStep[]): PinnedStep[] => st.map((x) => ({ id: x.id?.toString() ?? null, level: x.level, approverRule: x.approverRule, roleId: x.roleId?.toString() ?? null, userId: x.userId?.toString() ?? null }));
+const unpin = (st: PinnedStep[]): VirtualStep[] => st.map((x) => ({ id: x.id ? BigInt(x.id) : null, level: x.level, approverRule: x.approverRule, roleId: x.roleId ? BigInt(x.roleId) : null, userId: x.userId ? BigInt(x.userId) : null }));
 
 /** Steps that apply to this request; a step with minDays only applies to longer requests (e.g. HR for leave > 5 days). */
 async function stepsFor(db: Tx, type: RequestType, days?: number): Promise<{ flowId: bigint | null; steps: VirtualStep[] }> {
@@ -46,17 +51,29 @@ export async function approversFor(db: Tx | typeof prisma, step: VirtualStep, re
     out = (await db.userRole.findMany({ where: { role: { name: 'HR Admin' }, user: { isActive: true } }, select: { userId: true } }))
       .map((u) => u.userId).filter((x) => x !== emp.userId);
   }
-  return [...new Set(out)];
+  return [...new Set([...out, ...(await delegatesFor(db, out, step.requestType, emp.userId))])];
+}
+
+/** FR-APR-005: users who stand in for these approvers today (active, not revoked, type matches). */
+async function delegatesFor(db: Tx | typeof prisma, approvers: bigint[], type: RequestType | undefined, requesterUserId: bigint | null) {
+  if (!approvers.length) return [];
+  const today = new Date(new Date().toISOString().slice(0, 10));
+  const rows = await db.approvalDelegation.findMany({
+    where: { fromUserId: { in: approvers }, revokedAt: null, startsOn: { lte: today }, endsOn: { gte: today }, toUser: { isActive: true } },
+    select: { toUserId: true, requestTypes: true },
+  });
+  return rows.filter((r) => !type || r.requestTypes.length === 0 || r.requestTypes.includes(type))
+    .map((r) => r.toUserId).filter((u) => u !== requesterUserId);
 }
 
 export async function startApproval(tx: Tx, type: RequestType, requesterEmployeeId: bigint, target: Target, days?: number) {
   const { flowId, steps } = await stepsFor(tx, type, days);
   const req = await tx.approvalRequest.create({
-    data: { flowId, requestType: type, requesterId: requesterEmployeeId, currentLevel: steps[0].level, ...target },
+    data: { flowId, requestType: type, requesterId: requesterEmployeeId, currentLevel: steps[0].level, stepsSnapshot: pin(steps), ...target },
   });
   const h = handlers.get(type);
   const d = h ? await h.describe(req) : { title: `New ${type} request`, link: '/approvals' };
-  for (const uid of await approversFor(tx, steps[0], requesterEmployeeId))
+  for (const uid of await approversFor(tx, { ...steps[0], requestType: type }, requesterEmployeeId))
     await notify(tx, uid, { type: 'approval_pending', title: d.title, link: '/approvals' });
   return req;
 }
@@ -66,7 +83,9 @@ export async function cancelApproval(tx: Tx, target: Target) {
 }
 
 async function currentStep(tx: Tx | typeof prisma, req: ApprovalRequest, days?: number) {
-  const { steps } = await stepsFor(tx as Tx, req.requestType, days);
+  // Requests started before pinning existed fall back to the live flow.
+  const pinned = Array.isArray(req.stepsSnapshot) && req.stepsSnapshot.length ? unpin(req.stepsSnapshot as unknown as PinnedStep[]) : null;
+  const steps = (pinned ?? (await stepsFor(tx as Tx, req.requestType, days)).steps).map((x) => ({ ...x, requestType: req.requestType }));
   const idx = steps.findIndex((s) => s.level === req.currentLevel);
   return { step: steps[Math.max(idx, 0)], next: idx >= 0 ? steps[idx + 1] : undefined };
 }
@@ -75,6 +94,12 @@ async function requestDays(tx: Tx | typeof prisma, req: ApprovalRequest) {
   if (!req.leaveRequestId) return undefined;
   const l = await tx.leaveRequest.findUnique({ where: { id: req.leaveRequestId }, select: { totalDays: true } });
   return l ? Number(l.totalDays) : undefined;
+}
+
+/** Approvers for the request's current level (pinned steps, delegates included). */
+export async function approversNow(db: Tx | typeof prisma, req: ApprovalRequest) {
+  const { step } = await currentStep(db, req, await requestDays(db, req));
+  return approversFor(db, step, req.requesterId);
 }
 
 /** May this user act on the request at its current level? */

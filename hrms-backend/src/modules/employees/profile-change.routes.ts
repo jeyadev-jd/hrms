@@ -1,15 +1,17 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { listPageQuery, pageArgs, pageResult } from '../../lib/pagination';
 import { prisma, withTx } from '../../lib/prisma';
 import { parse, reqStr } from '../../lib/validate';
 import { meta } from '../../lib/context';
 import { audit } from '../../lib/audit';
 import { notify } from '../../lib/jobs';
 import { notFound } from '../../lib/errors';
-import { decrypt, encrypt } from '../../lib/crypto';
+import { decrypt, encrypt, blindIndex } from '../../lib/crypto';
 import { permit } from '../../middleware/core';
 import { idempotent } from '../../middleware/idempotency';
 import { registerApprovalHandler, startApproval } from '../approvals/approvals.service';
+import { employeeScopeWhere } from '../rbac/rbac.service';
 
 /** FR-EMP-006: sensitive self-service edits become profile change requests that go through approval. */
 export const profileChangeRouter = Router();
@@ -39,6 +41,21 @@ profileChangeRouter.get('/me/profile-change-requests', async (req, res) => {
   res.json({ items: rows.map((r) => ({ id: r.publicId, field: r.field, status: r.status, createdAt: r.createdAt })) });
 });
 
+/** N-01: HR list of profile change requests in scope. Values stay encrypted; only the field name is shown. */
+profileChangeRouter.get('/profile-change-requests', permit('employee_sensitive:update'), async (req, res) => {
+  const q = parse(z.object({ ...listPageQuery, status: z.enum(['pending', 'approved', 'rejected', 'cancelled']).optional() }).strict(), req.query);
+  const scope = await employeeScopeWhere(req.auth!, 'employee_sensitive:update');
+  const where = { status: q.status, employee: scope };
+  const [rows, total] = await Promise.all([prisma.profileChangeRequest.findMany({
+    where, orderBy: { id: 'desc' }, ...pageArgs(q),
+    include: { employee: { select: { publicId: true, employeeCode: true, firstName: true, lastName: true } } },
+  }), prisma.profileChangeRequest.count({ where })]);
+  res.json(pageResult(rows.map((r) => ({
+    id: r.publicId, field: r.field, status: r.status, createdAt: r.createdAt,
+    employee: { id: r.employee.publicId, code: r.employee.employeeCode, name: [r.employee.firstName, r.employee.lastName].filter(Boolean).join(' ') },
+  })), total, q));
+});
+
 registerApprovalHandler('profile_change', {
   permission: 'employee_sensitive:update',
   async describe(a) {
@@ -49,11 +66,11 @@ registerApprovalHandler('profile_change', {
     const r = await tx.profileChangeRequest.findUniqueOrThrow({ where: { id: a.profileChangeId! } });
     const v = JSON.parse(decrypt(r.newValue));
     if (r.field === 'legalName') await tx.employee.update({ where: { id: r.employeeId }, data: { firstName: v.firstName, lastName: v.lastName ?? null, version: { increment: 1 } } });
-    else if (r.field === 'panNumber') await tx.employee.update({ where: { id: r.employeeId }, data: { panNumber: encrypt(v), version: { increment: 1 } } });
-    else if (r.field === 'aadhaarNumber') await tx.employee.update({ where: { id: r.employeeId }, data: { aadhaarNumber: encrypt(v), version: { increment: 1 } } });
+    else if (r.field === 'panNumber') await tx.employee.update({ where: { id: r.employeeId }, data: { panNumber: encrypt(v), panBidx: blindIndex('tax_id', v), version: { increment: 1 } } });
+    else if (r.field === 'aadhaarNumber') await tx.employee.update({ where: { id: r.employeeId }, data: { aadhaarNumber: encrypt(v), aadhaarBidx: blindIndex('national_id', v), version: { increment: 1 } } });
     else if (r.field === 'bankAccount') {
       await tx.bankAccount.updateMany({ where: { employeeId: r.employeeId }, data: { isPrimary: false } });
-      await tx.bankAccount.create({ data: { employeeId: r.employeeId, accountNo: encrypt(v.accountNo), last4: v.accountNo.slice(-4), ifsc: v.ifsc, isPrimary: true } });
+      await tx.bankAccount.create({ data: { employeeId: r.employeeId, accountNo: encrypt(v.accountNo), accountBidx: blindIndex('bank_account', v.accountNo), last4: v.accountNo.slice(-4), ifsc: v.ifsc, isPrimary: true } });
     }
     await tx.profileChangeRequest.update({ where: { id: r.id }, data: { status: 'approved' } });
     await audit(tx, ctx, m, { action: 'apply', module: 'employees.profile_change', entityId: r.publicId, newValue: { field: r.field } });

@@ -1,5 +1,7 @@
 import express, { Router } from 'express';
+import { assertClean } from '../../lib/scan';
 import { z } from 'zod';
+import { listPageQuery, pageArgs, pageResult } from '../../lib/pagination';
 import { prisma, withTx } from '../../lib/prisma';
 import { parse, idParam, reqStr } from '../../lib/validate';
 import { meta } from '../../lib/context';
@@ -30,6 +32,7 @@ importsRouter.post('/imports', permit('imports:create'), express.raw({ type: '*/
   const data = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
   const fileName = safeName(q.fileName);
   sniff(data, fileName, [XLSX]);
+  await assertClean(data, fileName); // virus scan before anything is stored
   const key = await putObject('imports', data);
   const j = await withTx(async (tx) => {
     const row = await tx.importJob.create({ data: { type: q.type, fileName, storageKey: key, createdBy: req.auth!.userId } });
@@ -40,9 +43,10 @@ importsRouter.post('/imports', permit('imports:create'), express.raw({ type: '*/
   res.status(202).json(dto(j));
 });
 
-importsRouter.get('/imports', permit('imports:read'), async (_req, res) => {
-  const rows = await prisma.importJob.findMany({ orderBy: { id: 'desc' }, take: 50 });
-  res.json({ items: rows.map((j) => ({ ...dto(j), errors: undefined, errorCount: Array.isArray(j.errors) ? j.errors.length : 0 })) });
+importsRouter.get('/imports', permit('imports:read'), async (req, res) => {
+  const q = parse(z.object(listPageQuery).strict(), req.query);
+  const [rows, total] = await Promise.all([prisma.importJob.findMany({ orderBy: { id: 'desc' }, ...pageArgs(q) }), prisma.importJob.count()]);
+  res.json(pageResult(rows.map((j) => ({ ...dto(j), errors: undefined, errorCount: Array.isArray(j.errors) ? j.errors.length : 0 })), total, q));
 });
 
 importsRouter.get('/imports/:id', permit('imports:read'), async (req, res) => {

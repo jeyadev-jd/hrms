@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { packCodeFor, regularRunFor } from '../org/entities';
+import { createArrears } from './arrears';
 import { getPack } from '../../packs/registry';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
@@ -9,7 +10,7 @@ import { meta } from '../../lib/context';
 import { audit } from '../../lib/audit';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors';
 import { toDate, ymd } from '../../lib/dates';
-import { pageArgs, pageQuery, pageResult } from '../../lib/pagination';
+import { listPageQuery, pageArgs, pageQuery, pageResult } from '../../lib/pagination';
 import { permit } from '../../middleware/core';
 import { idempotent } from '../../middleware/idempotency';
 import { assertEmployeeInScope, can, employeeScopeWhere } from '../rbac/rbac.service';
@@ -166,10 +167,11 @@ payrollRouter.post('/employees/:id/salary-structures', permit('salary_structures
       include: { lines: { include: { component: true } } },
     });
     await tx.employmentHistory.create({ data: { employeeId: e.id, field: 'salary', oldValue: null, newValue: `CTC ${b.ctcAnnual}`, effectiveFrom: from, changedBy: req.auth!.userId } }); // FR-EMP-005
-    await audit(tx, req.auth!, meta(req), { action: 'create', module: 'payroll.structure', entityId: row.publicId, newValue: { employee: id, ...b, lines } });
-    return row;
+    const arrears = await createArrears(tx, e.id, from, lines, req.auth!.userId, row.publicId); // N-05
+    await audit(tx, req.auth!, meta(req), { action: 'create', module: 'payroll.structure', entityId: row.publicId, newValue: { employee: id, ...b, lines, arrears } });
+    return Object.assign(row, { arrears });
   });
-  res.status(201).json(ssDto(s));
+  res.status(201).json({ ...ssDto(s), arrears: s.arrears });
 });
 
 /** What-if preview of a full month for a structure (no LOP, no YTD). */
@@ -206,6 +208,38 @@ payrollRouter.post('/payroll/adjustments', permit('payroll_runs:create'), idempo
     return row;
   });
   res.status(201).json({ id: a.publicId, ...b });
+});
+
+/** N-05: list adjustments for a month (and optionally one employee), so payroll can review what feeds the run. */
+payrollRouter.get('/payroll/adjustments', permit('payroll_runs:read'), async (req, res) => {
+  const q = parse(z.object({ ...listPageQuery, period: periodStr.optional(), employeeId: z.string().uuid().optional() }).strict(), req.query);
+  const where = { period: q.period ? toDate(q.period) : undefined, employee: q.employeeId ? { publicId: q.employeeId } : undefined };
+  const [rows, total] = await Promise.all([prisma.payrollAdjustment.findMany({
+    where,
+    include: { employee: { select: { publicId: true, employeeCode: true, firstName: true, lastName: true } }, run: { select: { publicId: true, status: true } } },
+    orderBy: [{ period: 'desc' }, { createdAt: 'desc' }], ...pageArgs(q),
+  }), prisma.payrollAdjustment.count({ where })]);
+  res.json(pageResult(rows.map((a) => ({
+    id: a.publicId, period: ymd(a.period).slice(0, 7), kind: a.kind, code: a.code, label: a.label, amount: Number(a.amount), isTaxable: a.isTaxable, reason: a.reason,
+    source: a.reimbursementId ? 'claim' : 'manual', run: a.run ? { id: a.run.publicId, status: a.run.status } : null,
+    employee: { id: a.employee.publicId, code: a.employee.employeeCode, name: [a.employee.firstName, a.employee.lastName].filter(Boolean).join(' ') },
+    createdAt: a.createdAt,
+  })), total, q));
+});
+
+/** N-05: remove a manual adjustment that has not been paid yet. Claim payouts and finalised months cannot be removed. */
+payrollRouter.delete('/payroll/adjustments/:id', permit('payroll_runs:delete'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  await withTx(async (tx) => {
+    const a = await tx.payrollAdjustment.findUnique({ where: { publicId: id } });
+    if (!a) throw notFound('Adjustment');
+    if (a.reimbursementId) throw conflict('Claim payouts are removed by cancelling the claim, not here');
+    const run = await regularRunFor(tx, a.employeeId, a.period);
+    if (run && ['finalised', 'paid'].includes(run.status)) throw conflict('That month is finalised; add a reversing adjustment to the next month');
+    await tx.payrollAdjustment.delete({ where: { id: a.id } });
+    await audit(tx, req.auth!, meta(req), { action: 'delete', module: 'payroll.adjustment', entityId: id, oldValue: { code: a.code, kind: a.kind, amount: Number(a.amount), period: ymd(a.period), reason: a.reason } });
+  });
+  res.status(204).end();
 });
 
 // ---------- runs (FR-PAY-004..007) ----------
@@ -254,16 +288,18 @@ payrollRouter.post('/payroll-runs/:id/process', permit('payroll_runs:update'), a
   const { id } = parse(idParam, req.params);
   res.json(await svc.processRun(req.auth!, meta(req), id));
 });
-payrollRouter.post('/payroll-runs/:id/finalise', permit('payroll_runs:approve'), async (req, res) => {
+payrollRouter.post('/payroll-runs/:id/finalise', permit('payroll_runs:finalise'), async (req, res) => {
   const { id } = parse(idParam, req.params);
   const b = parse(z.object({ selfReason: optStr(500) }).strict(), req.body ?? {});
   await svc.finaliseRun(req.auth!, meta(req), id, b.selfReason ?? undefined);
   res.status(204).end();
 });
-payrollRouter.post('/payroll-runs/:id/mark-paid', permit('payroll_runs:approve'), async (req, res) => {
+payrollRouter.post('/payroll-runs/:id/mark-paid', permit('payroll_runs:mark_paid'), async (req, res) => {
   const { id } = parse(idParam, req.params);
-  const b = parse(z.object({ paymentRef: reqStr(100) }).strict(), req.body);
-  await svc.markPaid(req.auth!, meta(req), id, b.paymentRef);
+  // C-02: paidOn is the bank value date; defaults to today. It cannot be in the future.
+  const b = parse(z.object({ paymentRef: reqStr(100), paidOn: ymdStr.optional() }).strict()
+    .refine((x) => !x.paidOn || x.paidOn <= new Date().toISOString().slice(0, 10), { message: 'paidOn cannot be in the future', path: ['paidOn'] }), req.body);
+  await svc.markPaid(req.auth!, meta(req), id, b.paymentRef, b.paidOn);
   res.status(204).end();
 });
 

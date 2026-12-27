@@ -37,11 +37,14 @@ describe('reimbursement with GST bill', () => {
     expect(ok.status).toBe(201);
     expect(ok.body).toMatchObject({ taxType: 'IntraState', cgst: 240, sgst: 240, igst: 0, total: 4480, placeOfSupply: '27', supplyKind: 'hotel', itcEligible: false });
     expect(ok.body.itcReason).toMatch(/company GSTIN/);
-    expect((await api(emp).post(`/approvals/${(await prisma.approvalRequest.findFirstOrThrow({ where: { reimbursement: { publicId: ok.body.id } } })).publicId}/approve`)).status).toBe(403);
-    const pend = (await api(mgr).get('/approvals/pending')).body.items.find((i: { type: string }) => i.type === 'reimbursement');
-    expect((await api(mgr).post(`/approvals/${pend.id}/approve`)).body.status).toBe('pending'); // waits for finance
-    const fin = (await api(pay1).get('/approvals/pending')).body.items.find((i: { type: string }) => i.type === 'reimbursement');
-    expect((await api(pay1).post(`/approvals/${fin.id}/approve`)).body.status).toBe('approved');
+    // This claim's own approval request: other test files run in parallel on the same database and may have
+    // reimbursements pending too, so never pick "the first pending reimbursement" from an inbox.
+    const reqId = (await prisma.approvalRequest.findFirstOrThrow({ where: { reimbursement: { publicId: ok.body.id } } })).publicId;
+    expect((await api(emp).post(`/approvals/${reqId}/approve`)).status).toBe(403);
+    expect((await api(mgr).get('/approvals/pending')).body.items.some((i: { id: string }) => i.id === reqId)).toBe(true);
+    expect((await api(mgr).post(`/approvals/${reqId}/approve`)).body.status).toBe('pending'); // waits for finance
+    expect((await api(pay1).get('/approvals/pending')).body.items.some((i: { id: string }) => i.id === reqId)).toBe(true);
+    expect((await api(pay1).post(`/approvals/${reqId}/approve`)).body.status).toBe('approved');
     const adj = await prisma.payrollAdjustment.findFirst({ where: { reimbursement: { publicId: ok.body.id } } });
     expect(adj).toMatchObject({ code: 'REIMB', isTaxable: false });
   });

@@ -44,10 +44,20 @@ graphify install --platform claude # installs the /graphify skill for Claude Cod
 
 - The access token lives **only in memory** (`lib/auth.ts`). Never put it in `localStorage`, `sessionStorage`, cookies or URLs.
 - Refresh uses the httpOnly cookie plus the `X-CSRF-Token` header (`lib/api.ts`). Do not bypass `api()` with raw `fetch` to the API.
+- New code calls the API with `call()` from `lib/api-client.ts` so request and response types come from the contract; reuse response types with `ApiResponse<'/path'>`. Older screens still use `api<T>()` with hand-written types. Moving one over is fine; deleting its checks is not.
+- `src/lib/api-schema.ts` is generated. After a backend shape change run `npm run contract:update` in `hrms-backend`; CI runs `npm run check:api` and fails if the file is stale.
+- Lists that return `{ items, page, pageSize, total }` show `<Pager>` and reset to page 1 when a filter changes.
 - `can()` / `useCan()` only hide UI. The API enforces permissions. Never rely on hiding alone, and never show data the API did not return.
 - Files download through `download()` or `openSigned()` (signed, expiring links from the API). Never build file URLs by hand.
 - No personal data in query strings. Never log tokens or personal data to the console.
 - Money-moving POSTs send an `Idempotency-Key` (`api(..., { idempotent: true })`).
+
+### 1.3a Language and direction (FR-LOC-001)
+
+- Every visible string goes through `tt('English text')` from `lib/i18n.ts`. Add its Arabic text to `lib/i18n-ar.ts`; a missing key shows English, it never breaks.
+- Shared primitives already translate plain-string `title`, `sub`, `label`, table `head`, `Empty text`, `Status` values and `toast.ok`. Do not wrap twice.
+- Layout uses logical classes only: `ms-/me-/ps-/pe-/start-/end-/text-start/text-end/border-s/border-e`. Never `ml-/mr-/pl-/pr-/left-/right-/text-left/text-right`; they break right-to-left.
+- Dates use `DL` from `lib/format.ts`. Data from the API (names, leave type names) is shown as stored.
 
 ### 1.4 Design rules (agreed with the owner)
 
@@ -76,15 +86,21 @@ src/
   main.tsx, App.tsx      router, auth bootstrap, route guards
   index.css              Tailwind v4 theme tokens (@theme)
   lib/
-    api.ts               api(), download(), uploadFile(), openSigned(), qs(); token refresh + CSRF
+    api.ts               api(), download(), uploadFile(), openSigned(), qs(), Paged<T>; token refresh + CSRF
+    api-client.ts        call(path, method, { path, query, body }): typed calls over api()
+    api-schema.ts        GENERATED from ../docs/api/openapi.json (npm run gen:api). Never edit by hand
     auth.ts              session store (zustand, memory only), useCan()
-    format.ts            date, time, inr, titleCase
+    format.ts            date, time, inr, titleCase, DL (date locale)
+    i18n.ts, i18n-ar.ts  tt(), language switch, Arabic dictionary
     org.ts               cached org lookups (departments, designations, locations)
   components/            ui.tsx primitives, toast.tsx, GmLogo.tsx
   layout/Shell.tsx       sidebar, search, notifications, user menu
   pages/                 one file per area: Dashboard, Attendance (+ Overtime), Leave, Approvals,
                          Payslips (+ Form 16), Claims, Payroll, Employees (+ Documents, salary),
                          Announcements, Reports, Imports, Privacy, Admin (org, anomalies, audit), Login, ChangePassword
+                         HrExtras (team attendance, HR requests, contacts, change requests, sessions, shifts,
+                         leave ledger/year-end/calendar, salary preview, LOP override, GST summary, anomaly rules,
+                         letter templates), Delegations, LeaveEncash, Overtime
   pages/admin/           Configuration tabs: LeaveTypes, Shifts (+ weekly offs, holidays), Flows,
                          Statutory (PF/ESI, PT, tax slabs), Roles (+ users), Settings, SalaryEditor
 ```

@@ -5,6 +5,8 @@ import { useAuth } from '../lib/auth';
 import { Button, Field, ErrorText, PasswordInput } from '../components/ui';
 import { AuthFrame, finishLogin } from './Login';
 import { toast } from '../components/toast';
+import { call } from '../lib/api-client';
+import { tt } from '../lib/i18n';
 
 /** Used for the forced first-login change and for reset links (?token=). */
 export default function ChangePassword() {
@@ -24,7 +26,7 @@ export default function ChangePassword() {
     setBusy(true); setErr(null);
     try {
       if (token) {
-        await api('/auth/reset-password', { method: 'POST', body: { token, newPassword: next } });
+        await call('/auth/reset-password', 'post', { body: { token, newPassword: next } });
         toast.ok('Password set. Sign in.');
         nav('/login', { replace: true });
       } else {
@@ -40,14 +42,14 @@ export default function ChangePassword() {
     <AuthFrame>
       <form onSubmit={submit} className="space-y-4">
         <div>
-          <h1 className="page-title">{token ? 'Set password' : 'New password'}</h1>
-          <p className="text-muted">At least 10 characters. Avoid common words.</p>
+          <h1 className="page-title">{token ? tt("Set password") : tt("New password")}</h1>
+          <p className="text-muted">{tt("At least 10 characters. Avoid common words.")}</p>
         </div>
-        {!token && signedIn && <Field label="Current password"><PasswordInput autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} /></Field>}
-        <Field label="New password"><PasswordInput autoComplete="new-password" minLength={10} required value={next} onChange={(e) => setNext(e.target.value)} /></Field>
-        <Field label="Confirm"><PasswordInput autoComplete="new-password" minLength={10} required value={confirm} onChange={(e) => setConfirm(e.target.value)} /></Field>
+        {!token && signedIn && <Field label={tt("Current password")}><PasswordInput autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} /></Field>}
+        <Field label={tt("New password")}><PasswordInput autoComplete="new-password" minLength={10} required value={next} onChange={(e) => setNext(e.target.value)} /></Field>
+        <Field label={tt("Confirm")}><PasswordInput autoComplete="new-password" minLength={10} required value={confirm} onChange={(e) => setConfirm(e.target.value)} /></Field>
         <ErrorText error={err} />
-        <Button variant="primary" className="w-full" loading={busy}>Save</Button>
+        <Button variant="primary" className="w-full" loading={busy}>{tt("Save")}</Button>
       </form>
     </AuthFrame>
   );

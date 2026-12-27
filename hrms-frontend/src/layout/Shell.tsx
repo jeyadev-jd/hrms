@@ -2,10 +2,12 @@ import { useState, useRef, useEffect } from 'react';
 import { NavLink, Outlet, useNavigate, Link, useLocation, useNavigation } from 'react-router';
 import { useIsFetching, useIsMutating, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  LayoutGrid, Clock, CalendarDays, Inbox, Users, Wallet, Receipt, FileText, ShieldAlert, ScrollText, Building2, Bell, Search, Menu, X, LogOut, KeyRound, ChevronDown, Megaphone, BarChart3, FileUp, Lock, Settings2, Landmark } from 'lucide-react';
-import { api, qs } from '../lib/api';
+  LayoutGrid, Clock, CalendarDays, Inbox, Users, Wallet, Receipt, FileText, ShieldAlert, ScrollText, Building2, Bell, Search, Menu, X, LogOut, KeyRound, ChevronDown, Languages, Megaphone, BarChart3, FileUp, Lock, Settings2, Landmark, ClipboardList, ClipboardCheck } from 'lucide-react';
+import { api} from '../lib/api';
 import { useAuth, useCan } from '../lib/auth';
 import { cx } from '../components/ui';
+import { call } from '../lib/api-client';
+import { lang, setLang, tt } from '../lib/i18n';
 
 type Item = { to: string; label: string; icon: typeof LayoutGrid; show: boolean };
 
@@ -58,42 +60,44 @@ export default function Shell() {
 
   const groups: { label: string; items: Item[] }[] = [
     { label: '', items: [
-      { to: '/', label: 'Dashboard', icon: LayoutGrid, show: true },
-      { to: '/attendance', label: 'Attendance', icon: Clock, show: can('attendance:read') },
-      { to: '/leave', label: 'Leave', icon: CalendarDays, show: can('leave_requests:read') },
-      { to: '/approvals', label: 'Approvals', icon: Inbox, show: true },
-      { to: '/announcements', label: 'Announcements', icon: Megaphone, show: true },
+      { to: '/', label: tt("Dashboard"), icon: LayoutGrid, show: true },
+      { to: '/attendance', label: tt("Attendance"), icon: Clock, show: can('attendance:read') },
+      { to: '/leave', label: tt("Leave"), icon: CalendarDays, show: can('leave_requests:read') },
+      { to: '/team-attendance', label: tt("Team attendance"), icon: ClipboardList, show: can('attendance:read', 'team') },
+      { to: '/approvals', label: tt("Approvals"), icon: Inbox, show: true },
+      { to: '/announcements', label: tt("Announcements"), icon: Megaphone, show: true },
     ] },
-    { label: 'Pay', items: [
-      { to: '/payslips', label: 'Payslips', icon: FileText, show: can('payslips:read') },
-      { to: '/reimbursements', label: 'Claims', icon: Receipt, show: can('reimbursements:read') },
-      { to: '/tax-declaration', label: 'Tax declaration', icon: Landmark, show: can('payslips:read') },
-      { to: '/payroll', label: 'Payroll runs', icon: Wallet, show: can('payroll_runs:read', 'all') },
+    { label: tt("Pay"), items: [
+      { to: '/payslips', label: tt("Payslips"), icon: FileText, show: can('payslips:read') },
+      { to: '/reimbursements', label: tt("Claims"), icon: Receipt, show: can('reimbursements:read') },
+      { to: '/tax-declaration', label: tt("Tax declaration"), icon: Landmark, show: can('tax_declarations:read') },
+      { to: '/payroll', label: tt("Payroll runs"), icon: Wallet, show: can('payroll_runs:read', 'all') },
     ] },
-    { label: 'Organisation', items: [
-      { to: '/employees', label: 'Employees', icon: Users, show: can('employees:read', 'team') },
-      { to: '/reports', label: 'Reports', icon: BarChart3, show: can('reports:read', 'team') },
-      { to: '/imports', label: 'Data imports', icon: FileUp, show: can('imports:create', 'all') },
-      { to: '/org', label: 'Organisation setup', icon: Building2, show: can('org:update', 'all') },
-      { to: '/config', label: 'Configuration', icon: Settings2, show: ['leave_policies:update', 'shifts:update', 'approval_flows:update', 'payroll_config:read', 'roles:read', 'settings:read'].some((p) => can(p, 'all')) },
-      { to: '/anomalies', label: 'Anomalies', icon: ShieldAlert, show: can('anomalies:read', 'all') },
-      { to: '/audit', label: 'Audit log', icon: ScrollText, show: can('audit:read', 'all') },
+    { label: tt("Organisation"), items: [
+      { to: '/employees', label: tt("Employees"), icon: Users, show: can('employees:read', 'team') },
+      { to: '/hr-requests', label: tt("HR requests"), icon: ClipboardCheck, show: can('employee_sensitive:update', 'team') || can('employees:update', 'dept') || can('documents:read', 'team') },
+      { to: '/reports', label: tt("Reports"), icon: BarChart3, show: can('reports:read', 'team') },
+      { to: '/imports', label: tt("Data imports"), icon: FileUp, show: can('imports:create', 'all') },
+      { to: '/org', label: tt("Organisation setup"), icon: Building2, show: can('org:update', 'all') },
+      { to: '/config', label: tt("Configuration"), icon: Settings2, show: ['leave_policies:update', 'shifts:update', 'approval_flows:update', 'payroll_config:read', 'roles:read', 'settings:read'].some((p) => can(p, 'all')) },
+      { to: '/anomalies', label: tt("Anomalies"), icon: ShieldAlert, show: can('anomalies:read', 'all') },
+      { to: '/audit', label: tt("Audit log"), icon: ScrollText, show: can('audit:read', 'all') },
     ] },
   ];
 
   return (
-    <div className="min-h-dvh [--sidebar:min(18rem,88vw)] [--gutter:0.875rem] lg:[--sidebar:14rem] sm:[--gutter:1.5rem] lg:pl-(--sidebar) xl:[--sidebar:15.5rem] xl:[--gutter:1.875rem]">
+    <div className="min-h-dvh [--sidebar:min(18rem,88vw)] [--gutter:0.875rem] lg:[--sidebar:14rem] sm:[--gutter:1.5rem] lg:ps-(--sidebar) xl:[--sidebar:15.5rem] xl:[--gutter:1.875rem]">
       <TopProgress />
-      <aside id="sidebar" className={cx('fixed inset-y-0 left-0 z-40 flex w-(--sidebar) flex-col bg-ink text-white transition-transform duration-200 lg:visible lg:translate-x-0', open ? 'translate-x-0' : 'invisible -translate-x-full')}>
+      <aside id="sidebar" className={cx('fixed inset-y-0 start-0 z-40 flex w-(--sidebar) flex-col bg-ink text-white transition-transform duration-200 lg:visible lg:translate-x-0', open ? 'translate-x-0' : 'invisible -translate-x-full')}>
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/[.06] px-5">
           <Link to="/" className="flex items-center gap-3" onClick={() => setOpen(false)}>
             <img src="/brand/gm-mark.png" alt="" className="h-6" />
-            <span className="text-[0.9375rem] font-bold tracking-tight">HRMS</span>
+            <span className="text-[0.9375rem] font-bold tracking-tight">{tt("HRMS")}</span>
           </Link>
           <button ref={closeButton} className="grid size-11 place-items-center rounded-lg hover:bg-white/10 lg:hidden"
-            onClick={() => setOpen(false)} aria-label="Close menu"><X className="size-5" /></button>
+            onClick={() => setOpen(false)} aria-label={tt("Close menu")}><X className="size-5" /></button>
         </div>
-        <nav ref={sidebar} aria-label="Main navigation" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 [scrollbar-width:thin]">
+        <nav ref={sidebar} aria-label={tt("Main navigation")} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 [scrollbar-width:thin]">
           {groups.map((g) => {
             const items = g.items.filter((i) => i.show);
             if (!items.length) return null;
@@ -113,16 +117,16 @@ export default function Shell() {
           })}
         </nav>
         <div className="hidden items-center gap-3 border-t border-white/[.06] lg:flex px-5 py-4">
-          <span className="grid size-8 place-items-center rounded-lg bg-white/[.06] text-[0.6875rem] font-bold text-brand-100">GM</span>
-          <span className="min-w-0 leading-tight"><span className="block truncate text-label font-semibold text-white/80">GM IT Solutions</span><span className="block text-[0.6875rem] text-white/60">HRMS v0.4</span></span>
+          <span className="grid size-8 place-items-center rounded-lg bg-white/[.06] text-[0.6875rem] font-bold text-brand-100">{tt("GM")}</span>
+          <span className="min-w-0 leading-tight"><span className="block truncate text-label font-semibold text-white/80">{tt("GM IT Solutions")}</span><span className="block text-[0.6875rem] text-white/60">{tt("HRMS v0.4")}</span></span>
         </div>
       </aside>
       {open && <div className="fixed inset-0 z-30 bg-ink/40 lg:hidden" onClick={() => setOpen(false)} />}
 
       <header inert={open} className="sticky top-0 z-20 flex h-16 items-center gap-1 sm:gap-3 border-b border-line bg-white px-(--gutter)">
-        <button ref={menuButton} aria-expanded={open} aria-controls="sidebar" className="-ml-2 grid size-11 shrink-0 place-items-center rounded-lg hover:bg-ink/5 lg:hidden" onClick={() => setOpen(true)} aria-label="Menu"><Menu className="size-5" /></button>
+        <button ref={menuButton} aria-expanded={open} aria-controls="sidebar" className="-ms-2 grid size-11 shrink-0 place-items-center rounded-lg hover:bg-ink/5 lg:hidden" onClick={() => setOpen(true)} aria-label={tt("Menu")}><Menu className="size-5" /></button>
         <GlobalSearch />
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ms-auto flex items-center gap-1">
           <Notifications />
           <UserMenu name={me.employee?.name ?? me.email} sub={me.roles.join(' · ')} />
         </div>
@@ -138,14 +142,14 @@ function GlobalSearch() {
   const [focus, setFocus] = useState(false);
   const { data } = useQuery({
     queryKey: ['directory', q], enabled: q.trim().length >= 2,
-    queryFn: () => api<{ items: { id: string; name: string; designation: string | null; department: string | null; workEmail: string | null }[] }>(`/directory${qs({ q, pageSize: 6 })}`),
+    queryFn: () => call('/directory', 'get', { query: { q, pageSize: 6 } }),
   });
   return (
     <div className="relative min-w-0 flex-1 max-w-md">
-      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+      <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
       <input value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setFocus(true)} onBlur={() => setTimeout(() => setFocus(false), 150)}
-        placeholder="Search people" aria-label="Search people"
-        className="h-10 w-full rounded-lg border border-line bg-canvas pl-9 pr-3 text-sm transition-all placeholder:text-muted focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand/15" />
+        placeholder={tt("Search people")} aria-label={tt("Search people")}
+        className="h-10 w-full rounded-lg border border-line bg-canvas ps-9 pe-3 text-sm transition-all placeholder:text-muted focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand/15" />
       {focus && q.length >= 2 && (
         <div className="fixed inset-x-(--gutter) top-16 max-h-[60dvh] sm:absolute sm:inset-x-0 sm:top-12 animate-pop-in overflow-y-auto rounded-xl border border-line bg-white py-1 shadow-[var(--shadow-pop)]">
           {data?.items.length ? data.items.map((p) => (
@@ -153,7 +157,7 @@ function GlobalSearch() {
               <Avatar name={p.name} />
               <div className="min-w-0"><div className="truncate font-semibold">{p.name}</div><div className="truncate text-xs text-muted">{[p.designation, p.department].filter(Boolean).join(' · ')}</div></div>
             </div>
-          )) : <div className="px-3 py-3 text-muted">No employees found</div>}
+          )) : <div className="px-3 py-3 text-muted">{tt("No employees found")}</div>}
         </div>
       )}
     </div>
@@ -184,30 +188,30 @@ function Notifications() {
   const ref = useOutside(() => setOpen(false));
   const { data } = useQuery({ queryKey: ['notifications'], queryFn: () => api<{ unread: number; items: Notif[] }>('/notifications?limit=12'), refetchInterval: 60_000 });
   const read = async (n: Notif) => {
-    if (!n.readAt) await api(`/notifications/${n.id}/read`, { method: 'POST' });
+    if (!n.readAt) await call('/notifications/{id}/read', 'post', { path: { id: n.id } });
     qc.invalidateQueries({ queryKey: ['notifications'] });
     setOpen(false);
     if (n.link) nav(n.link.startsWith('/leave/requests') ? '/leave' : n.link.startsWith('/payslips') ? '/payslips' : n.link);
   };
   return (
     <div className="relative" ref={ref}>
-      <button onClick={() => setOpen((o) => !o)} className="relative grid size-10 place-items-center rounded-lg transition-colors hover:bg-ink/5" aria-label="Notifications">
+      <button onClick={() => setOpen((o) => !o)} className="relative grid size-10 place-items-center rounded-lg transition-colors hover:bg-ink/5" aria-label={tt("Notifications")}>
         <Bell className="size-4.5" strokeWidth={1.8} />
-        {!!data?.unread && <span className="num absolute right-1 top-1 min-w-4 rounded-full bg-brand px-1 text-center text-[0.625rem] font-bold leading-4 text-white">{data.unread > 9 ? '9+' : data.unread}</span>}
+        {!!data?.unread && <span className="num absolute end-1 top-1 min-w-4 rounded-full bg-brand px-1 text-center text-[0.625rem] font-bold leading-4 text-white">{data.unread > 9 ? '9+' : data.unread}</span>}
       </button>
       {open && (
-        <div className="fixed inset-x-4 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-[min(24rem,55vw)] animate-pop-in overflow-hidden rounded-xl border border-line bg-white shadow-[var(--shadow-pop)]">
+        <div className="fixed inset-x-4 top-16 sm:absolute sm:inset-x-auto sm:end-0 sm:top-12 sm:w-[min(24rem,55vw)] animate-pop-in overflow-hidden rounded-xl border border-line bg-white shadow-[var(--shadow-pop)]">
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
-            <span className="font-semibold">Notifications</span>
-            {!!data?.unread && <button className="text-xs font-semibold text-brand-700" onClick={async () => { await api('/notifications/read-all', { method: 'POST' }); qc.invalidateQueries({ queryKey: ['notifications'] }); }}>Mark all read</button>}
+            <span className="font-semibold">{tt("Notifications")}</span>
+            {!!data?.unread && <button className="text-xs font-semibold text-brand-700" onClick={async () => { await call('/notifications/read-all', 'post'); qc.invalidateQueries({ queryKey: ['notifications'] }); }}>{tt("Mark all read")}</button>}
           </div>
           <div className="max-h-[min(24rem,100dvh-8rem)] overflow-y-auto overscroll-contain">
             {data?.items.length ? data.items.map((n) => (
-              <button key={n.id} onClick={() => read(n)} className="flex w-full gap-3 border-b border-line-2 px-4 py-3 text-left transition-colors last:border-0 hover:bg-brand-50">
+              <button key={n.id} onClick={() => read(n)} className="flex w-full gap-3 border-b border-line-2 px-4 py-3 text-start transition-colors last:border-0 hover:bg-brand-50">
                 <span className={cx('mt-1.5 size-1.5 shrink-0 rounded-full', n.readAt ? 'bg-transparent' : 'bg-brand')} />
                 <span className="min-w-0"><span className="block">{n.title}</span><span className="text-xs text-muted">{new Date(n.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</span></span>
               </button>
-            )) : <div className="px-3 py-6 text-center text-muted">All caught up</div>}
+            )) : <div className="px-3 py-6 text-center text-muted">{tt("All caught up")}</div>}
           </div>
         </div>
       )}
@@ -227,17 +231,18 @@ function UserMenu({ name, sub }: { name: string; sub: string }) {
   };
   return (
     <div className="relative" ref={ref}>
-      <button aria-label="Account menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex items-center gap-2.5 rounded-lg p-1.5 sm:pr-2.5 transition-colors hover:bg-ink/5">
+      <button aria-label={tt("Account menu")} aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex items-center gap-2.5 rounded-lg p-1.5 sm:pe-2.5 transition-colors hover:bg-ink/5">
         <Avatar name={name} size={32} />
-        <span className="hidden text-left sm:block"><span className="block max-w-40 truncate text-label font-semibold leading-tight">{name}</span><span className="block max-w-40 truncate text-[0.6875rem] text-muted">{sub}</span></span>
+        <span className="hidden text-start sm:block"><span className="block max-w-40 truncate text-label font-semibold leading-tight">{name}</span><span className="block max-w-40 truncate text-[0.6875rem] text-muted">{sub}</span></span>
         <ChevronDown className="hidden size-3.5 text-muted sm:block" />
       </button>
       {open && (
-        <div className="absolute right-0 top-12 max-h-[calc(100dvh-5rem)] w-56 animate-pop-in overflow-y-auto rounded-xl border border-line bg-white p-1.5 shadow-[var(--shadow-pop)]">
-          <Link to="/profile" onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 transition-colors hover:bg-brand-50"><Users className="size-4 text-muted" />My profile</Link>
-          <Link to="/privacy" onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 transition-colors hover:bg-brand-50"><Lock className="size-4 text-muted" />Privacy</Link>
-          <Link to="/change-password" onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 transition-colors hover:bg-brand-50"><KeyRound className="size-4 text-muted" />Change password</Link>
-          <button onClick={logout} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-danger transition-colors hover:bg-red-50"><LogOut className="size-4" />Sign out</button>
+        <div className="absolute end-0 top-12 max-h-[calc(100dvh-5rem)] w-56 animate-pop-in overflow-y-auto rounded-xl border border-line bg-white p-1.5 shadow-[var(--shadow-pop)]">
+          <Link to="/profile" onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 transition-colors hover:bg-brand-50"><Users className="size-4 text-muted" />{tt("My profile")}</Link>
+          <Link to="/privacy" onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 transition-colors hover:bg-brand-50"><Lock className="size-4 text-muted" />{tt("Privacy")}</Link>
+          <Link to="/change-password" onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 transition-colors hover:bg-brand-50"><KeyRound className="size-4 text-muted" />{tt("Change password")}</Link>
+          <button onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start transition-colors hover:bg-brand-50"><Languages className="size-4 text-muted" />{lang === 'ar' ? 'English' : 'العربية'}</button>
+          <button onClick={logout} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-danger transition-colors hover:bg-red-50"><LogOut className="size-4" />{tt("Sign out")}</button>
         </div>
       )}
     </div>

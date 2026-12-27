@@ -1,9 +1,10 @@
 import { createApp } from './app';
+import { startWatchdog } from './lib/monitor';
 import { env } from './config/env';
 import { logger } from './lib/logger';
 import { prisma } from './lib/prisma';
 
-const server = createApp().listen(env.PORT, () => logger.info({ port: env.PORT }, 'HRMS API listening'));
+const server = createApp().listen(env.PORT, () => { logger.info({ port: env.PORT }, 'HRMS API listening'); startWatchdog(); });
 server.requestTimeout = 30_000;
 server.headersTimeout = 35_000;
 

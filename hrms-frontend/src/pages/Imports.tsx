@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Upload } from 'lucide-react';
-import { api, download, uploadFile } from '../lib/api';
+import { api, download, uploadFile} from '../lib/api';
 import { titleCase } from '../lib/format';
-import { Button, Select, Field, Card, Badge, Status, PageHeader, Table, Modal } from '../components/ui';
+import { Button, Select, Field, Card, Badge, Status, PageHeader, Table, Modal, Pager } from '../components/ui';
 import { toast } from '../components/toast';
+import { call } from '../lib/api-client';
+import { tt } from '../lib/i18n';
 
 type Job = { id: string; type: string; status: string; dryRun: boolean; fileName: string; totalRows: number; okRows: number; errorCount?: number; errors?: { row: number; field?: string; message: string }[]; createdAt: string };
 const TYPES = ['employees', 'leave_balances', 'salary_structures'];
@@ -17,7 +19,8 @@ export default function Imports() {
   const [type, setType] = useState('employees');
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState<string | null>(null);
-  const { data } = useQuery({ queryKey: ['imports'], queryFn: () => api<{ items: Job[] }>('/imports'), refetchInterval: (q) => (q.state.data?.items.some((j) => ['queued', 'running'].includes(j.status)) ? 2000 : false) });
+  const [page, setPage] = useState(1);
+  const { data } = useQuery({ queryKey: ['imports', page], queryFn: () => call('/imports', 'get', { query: { page } }), refetchInterval: (q) => (q.state.data?.items.some((j) => ['queued', 'running'].includes(j.status)) ? 2000 : false) });
   const detail = useQuery({ queryKey: ['import', view], enabled: !!view, queryFn: () => api<Job>(`/imports/${view}`) });
 
   const send = async () => {
@@ -27,20 +30,20 @@ export default function Imports() {
     try { await uploadFile(`/imports?${new URLSearchParams({ type, fileName: f.name })}`, f); toast.ok('Checking file…'); ref.current!.value = ''; qc.invalidateQueries({ queryKey: ['imports'] }); }
     catch (e) { toast.err(e); } finally { setBusy(false); }
   };
-  const commit = async (id: string) => { try { await api(`/imports/${id}/commit`, { method: 'POST' }); toast.ok('Importing…'); qc.invalidateQueries({ queryKey: ['imports'] }); } catch (e) { toast.err(e); } };
+  const commit = async (id: string) => { try { await call('/imports/{id}/commit', 'post', { path: { id } }); toast.ok('Importing…'); qc.invalidateQueries({ queryKey: ['imports'] }); } catch (e) { toast.err(e); } };
 
   return (
     <>
-      <PageHeader title="Data imports" sub="Check the spreadsheet for errors before importing records." />
+      <PageHeader title={tt("Data imports")} sub="Check the spreadsheet for errors before importing records." />
       <Card className="mb-4">
         <div className="flex flex-wrap items-end gap-3">
-          <Field label="Data"><Select value={type} onChange={(e) => setType(e.target.value)} className="w-48">{TYPES.map((t) => <option key={t} value={t}>{titleCase(t)}</option>)}</Select></Field>
-          <Button onClick={() => download(`/imports/templates/${type}`, `${type}-template.xlsx`).catch(toast.err)}><Download className="size-4" />Download template</Button>
-          <Field label="File (.xlsx)" className="flex-[1_1_15rem]"><input ref={ref} type="file" accept=".xlsx" className="block h-10 w-full truncate rounded-lg border border-control bg-white text-sm file:mr-3 file:h-full file:cursor-pointer file:border-r file:border-line file:bg-canvas file:px-3 file:font-semibold hover:file:bg-brand-50" /></Field>
-          <Button variant="primary" loading={busy} onClick={send}><Upload className="size-4" />Check file</Button>
+          <Field label={tt("Data")}><Select value={type} onChange={(e) => setType(e.target.value)} className="w-48">{TYPES.map((t) => <option key={t} value={t}>{titleCase(t)}</option>)}</Select></Field>
+          <Button onClick={() => download(`/imports/templates/${type}`, `${type}-template.xlsx`).catch(toast.err)}><Download className="size-4" />{tt("Download template")}</Button>
+          <Field label="File (.xlsx)" className="flex-[1_1_15rem]"><input ref={ref} type="file" accept=".xlsx" className="block h-10 w-full truncate rounded-lg border border-control bg-white text-sm file:me-3 file:h-full file:cursor-pointer file:border-e file:border-line file:bg-canvas file:px-3 file:font-semibold hover:file:bg-brand-50" /></Field>
+          <Button variant="primary" loading={busy} onClick={send}><Upload className="size-4" />{tt("Check file")}</Button>
         </div>
       </Card>
-      <Card pad={false} title="Recent imports">
+      <Card pad={false} title={tt("Recent imports")}>
         <Table head={['File', 'Data', 'Rows', 'Status', '']} emptyText="No spreadsheets imported yet." empty={data?.items.length === 0}>
           {data?.items.map((j) => (
             <tr key={j.id}>
@@ -48,15 +51,16 @@ export default function Imports() {
               <td>{titleCase(j.type)}</td>
               <td className="num">{j.okRows}/{j.totalRows}</td>
               <td><Status value={TONE[j.status] ?? j.status} /> <span className="text-xs text-muted">{j.status === 'validated' ? 'checked, not saved' : j.status}</span></td>
-              <td className="whitespace-nowrap text-right">
-                {!!j.errorCount && <Button size="sm" variant="ghost" onClick={() => setView(j.id)}><Badge tone="red">{j.errorCount}</Badge> errors</Button>}
-                {j.status === 'validated' && j.dryRun && <Button size="sm" variant="primary" onClick={() => commit(j.id)}>Commit</Button>}
+              <td className="whitespace-nowrap text-end">
+                {!!j.errorCount && <Button size="sm" variant="ghost" onClick={() => setView(j.id)}><Badge tone="red">{j.errorCount}</Badge> {tt("errors")}</Button>}
+                {j.status === 'validated' && j.dryRun && <Button size="sm" variant="primary" onClick={() => commit(j.id)}>{tt("Commit")}</Button>}
               </td>
             </tr>
           ))}
         </Table>
+        {data && <Pager page={data.page} pageSize={data.pageSize} total={data.total} onPage={setPage} />}
       </Card>
-      <Modal open={!!view} onClose={() => setView(null)} title="Problems to fix" width="max-w-xl">
+      <Modal open={!!view} onClose={() => setView(null)} title={tt("Problems to fix")} width="max-w-xl">
         <div className="max-h-[60vh] overflow-y-auto">
           <Table head={['Row', 'Column', 'Problem']}>
             {detail.data?.errors?.map((e, i) => <tr key={i}><td className="num">{e.row}</td><td className="font-mono text-xs">{e.field ?? '—'}</td><td>{e.message}</td></tr>)}

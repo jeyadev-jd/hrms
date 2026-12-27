@@ -91,7 +91,13 @@ export const INDIA: JurisdictionPack = {
     };
   },
   calculators: INDIA_CALCULATORS,
+  retention: {
+    employeeRecordYears: 8, payrollYears: 8, breachNotifyHours: 72,
+    sources: ['Income-tax Act 2025 (books and TDS records)', 'EPF Scheme 1952 / ESI Act 1948 registers', 'Code on Wages 2019 registers', 'DPDP Act 2023 + DPDP Rules 2025 (erase when purpose served, subject to law; breach report within 72 h)'],
+    verified: false,
+  },
   settlementDue: { days: 2, workingDays: true },
+  encashmentDayRate: async (lines, divisor) => r2((await monthlyWages(lines)) / divisor), // N-03, same base as settlement (D26)
   documentTypes: [
     { code: 'pan', label: 'PAN card', sensitive: true, numberPattern: '^[A-Z]{5}[0-9]{4}[A-Z]$' },
     { code: 'aadhaar', label: 'Aadhaar', sensitive: true, numberPattern: '^[0-9]{12}$' },

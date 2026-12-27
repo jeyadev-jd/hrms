@@ -1,0 +1,23 @@
+{
+  "_doc": "npm audit exceptions. Each entry needs a reason and an expiry; an expired entry fails CI again. Checked by hrms-backend/scripts/audit-check.mjs.",
+  "advisories": [
+    {
+      "id": "GHSA-ggr8-5vv4-36mx",
+      "package": "deepmerge-ts (via prisma CLI / @prisma/config)",
+      "reason": "Build-time tooling only: the Prisma CLI merges its own config file, never request data. Fix requires Prisma 8 (major). Runtime @prisma/client is not affected.",
+      "expires": "2027-03-31"
+    },
+    {
+      "id": "GHSA-7589-6fvf-x4pw",
+      "package": "effect (via prisma CLI / @prisma/config)",
+      "reason": "Same chain as above: ReDoS in Schema.TemplateLiteral used by the Prisma CLI config loader, not at runtime. Fix requires Prisma 8 (major).",
+      "expires": "2027-03-31"
+    },
+    {
+      "id": "GHSA-mrhx-c7xc-m3w5",
+      "package": "zod 3.x",
+      "reason": "Memory exhaustion on oversized constrained collections. Mitigated: JSON bodies are capped at 1 MB (app.ts) and arrays in request schemas carry .max(). Fix requires zod 4 (major API change across every route); planned migration.",
+      "expires": "2027-02-28"
+    }
+  ]
+}

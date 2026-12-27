@@ -2,6 +2,10 @@ import { clsx } from 'clsx';
 import { Eye, EyeOff, Inbox, Loader2, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { createElement, useEffect, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { tt } from '../lib/i18n';
+
+/** Translate when the value is a plain string; JSX passes through (FR-LOC-001). */
+const tx = (v: ReactNode) => (typeof v === 'string' ? tt(v) : v);
 
 export const cx = clsx;
 
@@ -40,10 +44,10 @@ const control = fieldBase + ' h-11 sm:h-10';
 export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cx(control, sized(className), className)} />;
 export function Select({ className, children, ...p }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select {...p} className={cx(control, sized(className), 'cursor-pointer appearance-none truncate pr-9', className)}>
+    <select {...p} className={cx(control, sized(className), 'cursor-pointer appearance-none truncate pe-9', className)}>
       {/* Allow long selected labels to ellipsize independently of the picker arrow. */}
       {'HTMLSelectedContentElement' in window && !p.multiple && (
-        <button type="button" className="block w-full truncate text-left">{createElement('selectedcontent')}</button>
+        <button type="button" className="block w-full truncate text-start">{createElement('selectedcontent')}</button>
       )}
       {children}
     </select>
@@ -54,7 +58,7 @@ export const Textarea = ({ className, ...p }: TextareaHTMLAttributes<HTMLTextAre
 export function Field({ label, error, hint, children, className }: { label: string; error?: string; hint?: string; children: ReactNode; className?: string }) {
   return (
     <label className={cx('block min-w-0 max-w-full', className)}>
-      <span className="mb-1.5 block text-label font-semibold text-ink-2">{label}</span>
+      <span className="mb-1.5 block text-label font-semibold text-ink-2">{tx(label)}</span>
       {children}
       {error ? <span role="alert" className="mt-1.5 block text-label font-medium text-danger">{error}</span> : hint ? <span className="mt-1.5 block text-xs text-muted">{hint}</span> : null}
     </label>
@@ -73,10 +77,10 @@ export function Card({ title, sub, action, children, className, pad = true }: { 
       {title && (
         <header className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
           <div className="min-w-0 flex-[1_1_10rem]">
-            <h2 className="wrap-anywhere text-base font-bold">{title}</h2>
-            {sub && <p className="mt-0.5 text-label text-muted">{sub}</p>}
+            <h2 className="wrap-anywhere text-base font-bold">{tx(title)}</h2>
+            {sub && <p className="mt-0.5 text-label text-muted">{tx(sub)}</p>}
           </div>
-          {action && <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">{action}</div>}
+          {action && <div className="ms-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">{action}</div>}
         </header>
       )}
       <div className={pad ? 'p-4 sm:p-5' : ''}>{children}</div>
@@ -106,7 +110,7 @@ const STATUS_TONE: Record<string, Tone> = {
 const DOT: Record<Tone, string> = { green: 'bg-emerald-600', gray: 'bg-muted/60', amber: 'bg-amber-500', red: 'bg-red-500', blue: 'bg-blue-500', dark: 'bg-brand-100' };
 export const Status = ({ value }: { value: string }) => {
   const t = STATUS_TONE[value] ?? 'gray';
-  return <Badge tone={t}><span className={cx('size-1.5 rounded-full', DOT[t])} />{value.replace(/_/g, ' ')}</Badge>;
+  return <Badge tone={t}><span className={cx('size-1.5 rounded-full', DOT[t])} />{tt(value.replace(/_/g, ' '))}</Badge>;
 };
 
 /* ---------- loading ---------- */
@@ -120,7 +124,7 @@ export function SkeletonRows({ cols, rows = 6 }: { cols: number; rows?: number }
       {Array.from({ length: rows }, (_, r) => (
         <tr key={r} aria-hidden>
           {Array.from({ length: cols }, (_, c) => (
-            <td key={c}><Skeleton className={cx(c === 0 ? 'w-36' : c === cols - 1 ? 'ml-auto w-12' : 'w-20', 'opacity-90')} /></td>
+            <td key={c}><Skeleton className={cx(c === 0 ? 'w-36' : c === cols - 1 ? 'ms-auto w-12' : 'w-20', 'opacity-90')} /></td>
           ))}
         </tr>
       ))}
@@ -131,7 +135,7 @@ export function SkeletonRows({ cols, rows = 6 }: { cols: number; rows?: number }
 /** Full-page placeholder: header, stat row and a card. */
 export function PageLoader() {
   return (
-    <div className="animate-fade-in" role="status" aria-label="Loading">
+    <div className="animate-fade-in" role="status" aria-label={tt("Loading")}>
       <Skeleton className="mb-2 h-6 w-56" />
       <Skeleton className="mb-7 h-3.5 w-36" />
       <div className="mb-5 grid grid-cols-2 gap-4 md:grid-cols-4">
@@ -146,7 +150,7 @@ export function Empty({ text, action, icon: Icon = Inbox }: { text: string; acti
   return (
     <div className="flex flex-col items-center gap-3 px-4 py-14 text-center">
       <span className="grid size-11 place-items-center rounded-full bg-canvas ring-1 ring-line"><Icon className="size-5 text-muted" strokeWidth={1.8} /></span>
-      <p className="text-sm text-muted">{text}</p>
+      <p className="text-sm text-muted">{tt(text)}</p>
       {action}
     </div>
   );
@@ -157,10 +161,10 @@ export function PageHeader({ title, sub, actions }: { title: string; sub?: strin
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3 sm:mb-6 sm:gap-4">
       <div className="min-w-0">
-        <h1 className="page-title">{title}</h1>
-        {sub && <p className="mt-1 text-sm text-muted">{sub}</p>}
+        <h1 className="page-title">{tt(title)}</h1>
+        {sub && <p className="mt-1 text-sm text-muted">{tt(sub)}</p>}
       </div>
-      {actions && <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">{actions}</div>}
+      {actions && <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-2">{actions}</div>}
     </div>
   );
 }
@@ -183,10 +187,10 @@ export function Table({ head, children, empty, loading, stackOnMobile, emptyText
   const busy = loading ?? children === undefined;
   return (
     <div tabIndex={0} className="w-full min-w-0 focus-visible:-outline-offset-2 overflow-x-auto overscroll-x-contain sm:max-h-[max(16rem,calc(100dvh-16rem))]">
-      <table className={cx('w-full text-left', stackOnMobile && !busy && 'record-table')}>
+      <table className={cx('w-full text-start', stackOnMobile && !busy && 'record-table')}>
         <thead>
           <tr className="sticky top-0 z-[1] border-b border-line bg-canvas text-label font-semibold text-ink-2">
-            {head.map((h, i) => <th key={i} scope="col" className="whitespace-nowrap px-3 py-3 sm:px-4 sm:py-3.5 xl:px-5">{h}</th>)}
+            {head.map((h, i) => <th key={i} scope="col" className="whitespace-nowrap px-3 py-3 sm:px-4 sm:py-3.5 xl:px-5">{tx(h)}</th>)}
           </tr>
         </thead>
         <tbody className="[&>tr]:border-b [&>tr]:border-line-2 [&>tr:last-child]:border-0 [&_td]:px-3 sm:[&_td]:px-4 xl:[&_td]:px-5 [&_td]:py-3.5 [&_td]:align-middle [&>tr]:transition-colors [&>tr:hover]:bg-brand-50/70">
@@ -205,9 +209,9 @@ export function Pager({ page, pageSize, total, onPage }: { page: number; pageSiz
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-3 py-3 sm:px-5 text-label text-muted">
       <span className="num">{(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} of {total}</span>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="num">Page {page} of {pages}</span>
-        <Button size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</Button>
-        <Button size="sm" disabled={page >= pages} onClick={() => onPage(page + 1)}>Next</Button>
+        <span className="num">{tt("Page")} {page} of {pages}</span>
+        <Button size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>{tt("Previous")}</Button>
+        <Button size="sm" disabled={page >= pages} onClick={() => onPage(page + 1)}>{tt("Next")}</Button>
       </div>
     </div>
   );
@@ -251,7 +255,7 @@ export function Modal({ open, onClose, title, children, width = 'max-w-md' }: { 
       <div role="dialog" aria-modal="true" aria-label={title} className={cx('flex max-h-[94dvh] w-full animate-pop-in flex-col overflow-hidden rounded-t-2xl sm:max-h-[88dvh] sm:rounded-2xl border border-line bg-white shadow-[var(--shadow-pop)]', width)}>
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-3 sm:px-6 sm:py-4">
           <h2 className="text-base font-bold">{title}</h2>
-          <button onClick={onClose} aria-label="Close" className="-mr-1.5 shrink-0 rounded-lg p-3 sm:p-1.5 text-muted transition-colors hover:bg-ink/5 hover:text-ink"><X className="size-4" /></button>
+          <button onClick={onClose} aria-label={tt("Close")} className="-me-1.5 shrink-0 rounded-lg p-3 sm:p-1.5 text-muted transition-colors hover:bg-ink/5 hover:text-ink"><X className="size-4" /></button>
         </div>
         <div className="overscroll-contain overflow-y-auto px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-5">{children}</div>
       </div>
@@ -268,9 +272,9 @@ export function PasswordInput({ className, ...p }: Omit<InputHTMLAttributes<HTML
   const [show, setShow] = useState(false);
   return (
     <div className="relative">
-      <input {...p} type={show ? 'text' : 'password'} className={cx(control, 'w-full pr-10', className)} />
-      <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'}
-        className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted transition-colors hover:bg-ink/5 hover:text-ink">
+      <input {...p} type={show ? 'text' : 'password'} className={cx(control, 'w-full pe-10', className)} />
+      <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? tt("Hide password") : tt("Show password")}
+        className="absolute end-1.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted transition-colors hover:bg-ink/5 hover:text-ink">
         {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
       </button>
     </div>

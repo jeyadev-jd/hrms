@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma, withTx } from '../../lib/prisma';
+import { listPageQuery, pageArgs, pageResult } from '../../lib/pagination';
+import { prisma, withTx, type Tx } from '../../lib/prisma';
 import { parse, idParam, optStr, reqStr } from '../../lib/validate';
 import { meta } from '../../lib/context';
 import { audit } from '../../lib/audit';
@@ -10,6 +11,8 @@ import { mask, decrypt } from '../../lib/crypto';
 import { ymd } from '../../lib/dates';
 import { removeObject } from '../../lib/storage';
 import { permit } from '../../middleware/core';
+import { employeeEntityId } from '../org/entities';
+import { getPack, PACKS } from '../../packs/registry';
 
 /** FR-PRV-001..006 (DPDP Act 2023): consent, access, erasure after retention, configurable retention. */
 export const privacyRouter = Router();
@@ -17,10 +20,23 @@ export const privacyRouter = Router();
 export const NOTICE_VERSION = '2026-01';
 const PURPOSES = ['geo_location', 'birthday_display', 'photo', 'marketing'] as const;
 export interface Retention { employeeRecordYears: number; geoDays: number; deletedDocumentDays: number; auditYears: number }
-export const DEFAULT_RETENTION: Retention = { employeeRecordYears: 8, geoDays: 365, deletedDocumentDays: 30, auditYears: 8 };
+export const DEFAULT_RETENTION: Retention = { employeeRecordYears: 0, geoDays: 365, deletedDocumentDays: 30, auditYears: 8 };
 export async function retention(): Promise<Retention> {
   return { ...DEFAULT_RETENTION, ...((await prisma.setting.findUnique({ where: { key: 'privacy.retention' } }))?.value as Partial<Retention> | undefined) };
 }
+
+/**
+ * S-08: years an employee's file must be kept after exit = the longest of the pack's employee-record and payroll
+ * minimums and the company setting (which can lengthen, never shorten).
+ */
+export async function retentionFor(db: Tx | typeof prisma, employeeId: bigint, r?: Retention) {
+  const company = r ?? (await retention());
+  const ent = await db.legalEntity.findUniqueOrThrow({ where: { id: await employeeEntityId(db, employeeId) }, select: { packCode: true } });
+  const pr = getPack(ent.packCode).retention;
+  return { pack: ent.packCode, years: Math.max(pr.employeeRecordYears, pr.payrollYears, company.employeeRecordYears), verified: pr.verified };
+}
+const keepUntil = (lwd: Date | null, years: number) => (lwd ? new Date(lwd.getTime() + years * 365.25 * 86_400_000) : null);
+
 const me = (req: { auth?: { employeeId: bigint | null } }) => {
   if (!req.auth?.employeeId) throw notFound('Employee record');
   return req.auth.employeeId;
@@ -101,15 +117,18 @@ privacyRouter.get('/me/data-requests', async (req, res) => {
   res.json({ items: rows.map((r) => ({ id: r.publicId, type: r.type, status: r.status, decisionNote: r.decisionNote, createdAt: r.createdAt, completedAt: r.completedAt })) });
 });
 
-privacyRouter.get('/data-requests', permit('privacy:read'), async (_req, res) => {
-  const rows = await prisma.dataRequest.findMany({ orderBy: { createdAt: 'desc' }, take: 200, include: { employee: { select: { publicId: true, employeeCode: true, firstName: true, lastName: true, lastWorkingDate: true, status: true } } } });
+privacyRouter.get('/data-requests', permit('privacy:read'), async (req, res) => {
+  const q = parse(z.object({ ...listPageQuery, status: z.enum(['pending', 'approved', 'rejected']).optional() }).strict(), req.query);
+  const where = { status: q.status };
+  const [rows, total] = await Promise.all([prisma.dataRequest.findMany({ where, orderBy: { createdAt: 'desc' }, ...pageArgs(q), include: { employee: { select: { publicId: true, employeeCode: true, firstName: true, lastName: true, lastWorkingDate: true, status: true } } } }), prisma.dataRequest.count({ where })]);
   const r = await retention();
+  const per = await Promise.all(rows.map((x) => retentionFor(prisma, x.employeeId, r)));
   res.json({
     retention: r,
-    items: rows.map((x) => {
-      const eligibleFrom = x.employee.lastWorkingDate ? new Date(x.employee.lastWorkingDate.getTime() + r.employeeRecordYears * 365.25 * 86_400_000) : null;
-      return { id: x.publicId, type: x.type, status: x.status, reason: x.reason, decisionNote: x.decisionNote, createdAt: x.createdAt, employee: { id: x.employee.publicId, code: x.employee.employeeCode, name: [x.employee.firstName, x.employee.lastName].filter(Boolean).join(' '), status: x.employee.status }, eligibleFrom: eligibleFrom ? ymd(eligibleFrom) : null };
-    }),
+    ...pageResult(rows.map((x, i) => {
+      const eligibleFrom = keepUntil(x.employee.lastWorkingDate, per[i].years);
+      return { retentionYears: per[i].years, pack: per[i].pack, id: x.publicId, type: x.type, status: x.status, reason: x.reason, decisionNote: x.decisionNote, createdAt: x.createdAt, employee: { id: x.employee.publicId, code: x.employee.employeeCode, name: [x.employee.firstName, x.employee.lastName].filter(Boolean).join(' '), status: x.employee.status }, eligibleFrom: eligibleFrom ? ymd(eligibleFrom) : null };
+    }), total, q),
   });
 });
 
@@ -130,7 +149,7 @@ privacyRouter.post('/data-requests/:id/decide', permit('privacy:update'), async 
       await tx.dataRequest.update({ where: { id: d.id }, data: { status: 'rejected', decidedBy: req.auth!.userId, decisionNote: b.note, completedAt: new Date() } });
     } else {
       const e = d.employee;
-      const until = e.lastWorkingDate ? new Date(e.lastWorkingDate.getTime() + r.employeeRecordYears * 365.25 * 86_400_000) : null;
+      const until = keepUntil(e.lastWorkingDate, (await retentionFor(tx, e.id, r)).years);
       if (!until || until > new Date()) throw unprocessable(`Records must be kept until ${until ? ymd(until) : 'separation + retention period'}`, 'RETENTION');
       const docs = await tx.document.findMany({ where: { employeeId: e.id }, select: { storageKey: true } });
       files.push(...docs.map((x) => x.storageKey));
@@ -150,6 +169,18 @@ privacyRouter.post('/data-requests/:id/decide', permit('privacy:update'), async 
   });
   for (const f of files) await removeObject(f);
   res.status(204).end();
+});
+
+/** S-08: retention minimums per country pack, plus the company setting on top. */
+privacyRouter.get('/privacy/retention', permit('privacy:read'), async (_req, res) => {
+  const r = await retention();
+  res.json({
+    company: r,
+    packs: Object.values(PACKS).map((p) => ({
+      pack: p.code, name: p.name, version: p.version, ...p.retention,
+      effectiveEmployeeRecordYears: Math.max(p.retention.employeeRecordYears, p.retention.payrollYears, r.employeeRecordYears),
+    })),
+  });
 });
 
 /** FR-PRV-006: nightly retention enforcement. */

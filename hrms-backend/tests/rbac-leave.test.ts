@@ -50,13 +50,15 @@ describe('leave workflow', () => {
 
   it('apply -> reserve -> overlap rejected -> manager approves -> used', async () => {
     const day = futureWeekday(10);
-    const before = (await api(emp).get('/leave/balances')).body.items.find((b: { leaveType: { code: string } }) => b.leaveType.code === 'CL');
+    // The leave can fall in next year (late December); read the balance of the year the leave belongs to.
+    const bal = `/leave/balances?year=${day.slice(0, 4)}`;
+    const before = (await api(emp).get(bal)).body.items.find((b: { leaveType: { code: string } }) => b.leaveType.code === 'CL');
 
     const r = await api(emp).post('/leave-requests', { leaveTypeId: cl, startDate: day, endDate: day, reason: 'family function' });
     expect(r.status).toBe(201);
     expect(r.body.status).toBe('pending');
 
-    const mid = (await api(emp).get('/leave/balances')).body.items.find((b: { leaveType: { code: string } }) => b.leaveType.code === 'CL');
+    const mid = (await api(emp).get(bal)).body.items.find((b: { leaveType: { code: string } }) => b.leaveType.code === 'CL');
     expect(mid.pending).toBe(before.pending + 1);
 
     const dup = await api(emp).post('/leave-requests', { leaveTypeId: cl, startDate: day, endDate: day, reason: 'again same day' });
@@ -71,7 +73,7 @@ describe('leave workflow', () => {
     expect(ok.status).toBe(200);
     expect(ok.body.status).toBe('approved');
 
-    const after = (await api(emp).get('/leave/balances')).body.items.find((b: { leaveType: { code: string } }) => b.leaveType.code === 'CL');
+    const after = (await api(emp).get(bal)).body.items.find((b: { leaveType: { code: string } }) => b.leaveType.code === 'CL');
     expect(after.used).toBe(before.used + 1);
     expect(after.pending).toBe(before.pending);
     expect(await ledgerMismatches(prisma as never)).toEqual([]);
@@ -79,7 +81,10 @@ describe('leave workflow', () => {
 
   it('rejects half-day over several days and insufficient balance', async () => {
     const a = futureWeekday(20);
-    const b = futureWeekday(22);
+    // End date strictly after a: futureWeekday(22) can equal a when +20 lands on a weekend (e.g. 27 Dec → 18 Jan).
+    let n = 21; while (futureWeekday(n) <= a) n++;
+    const b = futureWeekday(n);
+    expect(b > a).toBe(true);
     expect((await api(emp).post('/leave-requests', { leaveTypeId: cl, startDate: a, endDate: b, isHalfDay: true, reason: 'bad half' })).status).toBe(400);
     const big = await api(emp).post('/leave-requests', { leaveTypeId: cl, startDate: futureWeekday(30), endDate: futureWeekday(80), reason: 'long trip' });
     expect([400, 422]).toContain(big.status);

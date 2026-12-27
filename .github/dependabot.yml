@@ -1,0 +1,21 @@
+# Weekly dependency update PRs (security checklist: supply chain). Security fixes open immediately.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /hrms-backend
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch: { update-types: [minor, patch] }
+  - package-ecosystem: npm
+    directory: /hrms-frontend
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch: { update-types: [minor, patch] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+  - package-ecosystem: docker
+    directory: /hrms-backend
+    schedule: { interval: monthly }

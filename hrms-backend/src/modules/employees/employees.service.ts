@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma, withTx, type Tx } from '../../lib/prisma';
 import { audit } from '../../lib/audit';
-import { encrypt } from '../../lib/crypto';
+import { encrypt, blindIndex } from '../../lib/crypto';
 import { conflict, notFound } from '../../lib/errors';
 import { toDate, ymd } from '../../lib/dates';
 import type { AuthContext, RequestMeta } from '../../lib/context';
@@ -50,6 +50,7 @@ export async function createEmployee(ctx: AuthContext, m: RequestMeta, b: Employ
         locationId: await ref(tx, 'location', b.locationId), managerId: await ref(tx, 'employee', b.managerId),
         legalEntityId: await ref(tx, 'legalEntity', b.legalEntityId), nationality: b.nationality, statutoryIds: b.statutoryIds,
         panNumber: b.panNumber ? encrypt(b.panNumber) : undefined, aadhaarNumber: b.aadhaarNumber ? encrypt(b.aadhaarNumber) : undefined,
+        panBidx: b.panNumber ? blindIndex('tax_id', b.panNumber) : undefined, aadhaarBidx: b.aadhaarNumber ? blindIndex('national_id', b.aadhaarNumber) : undefined,
       },
     });
     if (b.shiftId) await tx.employeeShift.create({ data: { employeeId: e.id, shiftId: (await ref(tx, 'shift', b.shiftId))!, effectiveFrom: toDate(b.joiningDate) } });
@@ -73,6 +74,7 @@ export async function updateEmployee(
       locationId: await ref(tx, 'location', b.locationId), managerId: await ref(tx, 'employee', b.managerId),
       legalEntityId: await ref(tx, 'legalEntity', b.legalEntityId), nationality: b.nationality, statutoryIds: b.statutoryIds,
       panNumber: b.panNumber ? encrypt(b.panNumber) : undefined, aadhaarNumber: b.aadhaarNumber ? encrypt(b.aadhaarNumber) : undefined,
+        panBidx: b.panNumber ? blindIndex('tax_id', b.panNumber) : undefined, aadhaarBidx: b.aadhaarNumber ? blindIndex('national_id', b.aadhaarNumber) : undefined,
       version: { increment: 1 },
     };
     // FR-VAL-008: optimistic lock - stale version -> 409.

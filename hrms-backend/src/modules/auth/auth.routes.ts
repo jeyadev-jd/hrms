@@ -6,7 +6,7 @@ import { meta } from '../../lib/context';
 import { prisma } from '../../lib/prisma';
 import { notFound } from '../../lib/errors';
 import { audit } from '../../lib/audit';
-import { authenticate, csrf } from '../../middleware/core';
+import { authenticate, csrf, problem } from '../../middleware/core';
 import { assertPasswordPolicy, passwordSchema } from './passwords';
 import { REFRESH_COOKIE, clearAuthCookies, setAuthCookies } from './sessions';
 import * as svc from './auth.service';
@@ -15,7 +15,7 @@ export const authRouter = Router();
 
 const email = z.string().trim().toLowerCase().email().max(254);
 const loginLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: 'draft-7', legacyHeaders: false,
-  handler: (_req, res) => res.status(429).json({ code: 'RATE_LIMITED', retryAfter: 900 }) });
+  handler: (req, res) => res.status(429).type('application/problem+json').json(problem(req, 429, 'RATE_LIMITED', 'Too many attempts, try again later', undefined, 900)) });
 
 function sendSession(res: import('express').Response, r: { accessToken: string; refreshToken: string; expiresAt: Date; mustChangePassword?: boolean }) {
   setAuthCookies(res, r.refreshToken, r.expiresAt);

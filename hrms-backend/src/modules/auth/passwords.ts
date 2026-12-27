@@ -1,6 +1,8 @@
 import { getSetting } from '../../lib/settings';
 import { badRequest } from '../../lib/errors';
 import argon2 from 'argon2';
+import { createHash } from 'node:crypto';
+import { logger } from '../../lib/logger';
 import { z } from 'zod';
 
 // FR-AUTH-003: short deny-list of the most common passwords (extend from a full list in production).
@@ -36,8 +38,44 @@ export async function burnTime(plain: string) {
   await argon2.verify(dummy, plain).catch(() => false);
 }
 
+// ---- Breached-password check (FR-AUTH-003, security checklist) ----
+// k-anonymity: only the first 5 hex characters of SHA-1(password) are sent; the service returns every suffix with
+// that prefix and the match happens here. "Add-Padding" hides the real response size.
+type BreachLookup = (prefix: string) => Promise<string>;
+const hibpLookup: BreachLookup = async (prefix) => {
+  const r = await fetch(`https://api.pwnedpasswords.com/range/${prefix}`, {
+    headers: { 'Add-Padding': 'true', 'User-Agent': 'hrms-password-check' },
+    signal: AbortSignal.timeout(2500),
+  });
+  if (!r.ok) throw new Error(`breach lookup HTTP ${r.status}`);
+  return r.text();
+};
+// Tests never call the network: they install their own lookup with setBreachLookup().
+let lookup: BreachLookup = process.env.NODE_ENV === 'test' ? async () => '' : hibpLookup;
+export const setBreachLookup = (fn: BreachLookup | null) => { lookup = fn ?? (process.env.NODE_ENV === 'test' ? async () => '' : hibpLookup); };
+
+/** Times the password appears in known breaches; null when the lookup service cannot be reached (fail open). */
+export async function breachCount(p: string): Promise<number | null> {
+  const sha = createHash('sha1').update(p, 'utf8').digest('hex').toUpperCase();
+  try {
+    const body = await lookup(sha.slice(0, 5));
+    for (const line of body.split('\n')) {
+      const [suffix, count] = line.trim().split(':');
+      if (suffix === sha.slice(5)) return Number(count) || 0;
+    }
+    return 0;
+  } catch (e) {
+    // Availability over strictness: a lookup outage must not lock people out of resetting passwords.
+    logger.warn({ err: (e as Error).message }, 'breached-password lookup unavailable; check skipped');
+    return null;
+  }
+}
+
 /** D3 / table 4.2a: the minimum length is the security.password setting (never below 10, FR-AUTH-003). */
 export async function assertPasswordPolicy(p: string) {
-  const { minLength } = await getSetting<{ minLength: number }>('security.password');
+  const { minLength, breachCheck } = await getSetting<{ minLength: number; breachCheck?: 'hibp' | 'off' }>('security.password');
   if (p.length < Math.max(10, minLength)) throw badRequest(`Password must be at least ${Math.max(10, minLength)} characters`, [{ path: 'newPassword', message: `at least ${Math.max(10, minLength)} characters` }]);
+  if ((breachCheck ?? 'hibp') === 'hibp' && ((await breachCount(p)) ?? 0) > 0) {
+    throw badRequest('This password has appeared in a data breach. Choose a different one.', [{ path: 'newPassword', message: 'found in a known data breach' }]);
+  }
 }

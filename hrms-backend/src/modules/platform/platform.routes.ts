@@ -6,7 +6,7 @@ import { parse, idParam, optStr, ymdStr } from '../../lib/validate';
 import { meta } from '../../lib/context';
 import { audit } from '../../lib/audit';
 import { forbidden, notFound } from '../../lib/errors';
-import { cursorQuery } from '../../lib/pagination';
+import { cursorQuery, encodeCursor } from '../../lib/pagination';
 import { toDate } from '../../lib/dates';
 import { permit } from '../../middleware/core';
 import { can } from '../rbac/rbac.service';
@@ -39,7 +39,7 @@ platformRouter.get('/notifications', async (req, res) => {
   });
   const items = rows.slice(0, q.limit);
   const unread = await prisma.notification.count({ where: { userId: req.auth!.userId, readAt: null } });
-  res.json({ unread, items: items.map((n) => ({ id: n.publicId, type: n.type, title: n.title, link: n.link, readAt: n.readAt, createdAt: n.createdAt })), nextCursor: rows.length > q.limit ? items.at(-1)!.id.toString() : null });
+  res.json({ unread, items: items.map((n) => ({ id: n.publicId, type: n.type, title: n.title, link: n.link, readAt: n.readAt, createdAt: n.createdAt })), nextCursor: rows.length > q.limit ? encodeCursor(items.at(-1)!.id) : null });
 });
 platformRouter.post('/notifications/:id/read', async (req, res) => {
   const { id } = parse(idParam, req.params);
@@ -68,7 +68,7 @@ platformRouter.get('/audit-logs', permit('audit:read'), async (req, res) => {
   const items = rows.slice(0, q.limit);
   res.json({
     items: items.map((a) => ({ id: a.id.toString(), at: a.createdAt, actorId: a.actorId?.toString() ?? null, role: a.role, action: a.action, module: a.module, entityId: a.entityId, oldValue: a.oldValue, newValue: a.newValue, ip: a.ip, requestId: a.requestId, result: a.result })),
-    nextCursor: rows.length > q.limit ? items.at(-1)!.id.toString() : null,
+    nextCursor: rows.length > q.limit ? encodeCursor(items.at(-1)!.id) : null,
   });
 });
 
@@ -94,6 +94,41 @@ platformRouter.put('/settings/:key', permit('settings:update'), async (req, res)
     const data = { value: b.value as Prisma.InputJsonValue, validFrom: b.validFrom ? toDate(b.validFrom) : new Date(), updatedBy: req.auth!.userId };
     await tx.setting.upsert({ where: { key }, create: { key, ...data }, update: data });
     await audit(tx, req.auth!, meta(req), { action: 'update', module: 'settings', entityId: key, oldValue: before?.value ?? null, newValue: b });
+  });
+  res.status(204).end();
+});
+
+// ---------- N-10: email templates ----------
+// A template overrides the default email for one notification type. Placeholders: {{title}}, {{link}}.
+// Templates are plain text; the mailer escapes them into its HTML wrapper.
+const tplCode = z.object({ code: z.string().regex(/^[a-z0-9_.]{2,60}$/) }).strict();
+
+platformRouter.get('/notification-templates', permit('settings:read'), async (_req, res) => {
+  const rows = await prisma.notificationTemplate.findMany({ orderBy: { code: 'asc' } });
+  const types = await prisma.notification.groupBy({ by: ['type'] });
+  res.json({ items: rows.map((t) => ({ code: t.code, channel: t.channel, subject: t.subject, body: t.body })), knownTypes: types.map((t) => t.type).sort() });
+});
+
+platformRouter.put('/notification-templates/:code', permit('settings:update'), async (req, res) => {
+  const { code } = parse(tplCode, req.params);
+  const b = parse(z.object({ subject: z.string().trim().min(1).max(200).regex(/^[^\r\n]*$/, 'one line only'), body: z.string().trim().min(1).max(5000) }).strict(), req.body);
+  const out = await withTx(async (tx) => {
+    const before = await tx.notificationTemplate.findUnique({ where: { code } });
+    const t = await tx.notificationTemplate.upsert({ where: { code }, create: { code, channel: 'email', ...b }, update: b });
+    await audit(tx, req.auth!, meta(req), { action: before ? 'update' : 'create', module: 'notification_template', entityId: code, oldValue: before ? { subject: before.subject } : undefined, newValue: { subject: b.subject } });
+    return t;
+  });
+  res.json({ code: out.code, channel: out.channel, subject: out.subject, body: out.body });
+});
+
+/** Remove a template: that notification type goes back to the built-in email. */
+platformRouter.delete('/notification-templates/:code', permit('settings:update'), async (req, res) => {
+  const { code } = parse(tplCode, req.params);
+  await withTx(async (tx) => {
+    const t = await tx.notificationTemplate.findUnique({ where: { code } });
+    if (!t) throw notFound('Template');
+    await tx.notificationTemplate.delete({ where: { code } });
+    await audit(tx, req.auth!, meta(req), { action: 'delete', module: 'notification_template', entityId: code, oldValue: { subject: t.subject } });
   });
   res.status(204).end();
 });

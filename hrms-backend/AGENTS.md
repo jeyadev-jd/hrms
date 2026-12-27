@@ -82,7 +82,9 @@ Each of these is deliberate and covered by the SRS:
 | Field encryption (PAN, Aadhaar, bank account) and masking in output DTOs | `lib/crypto.ts`, `employees.dto.ts` |
 | RBAC on every route: `permit`, `employeeScopeWhere`, `assertEmployeeInScope` | `middleware/core.ts`, `modules/rbac` |
 | CSRF double-submit, refresh-token rotation with reuse detection, MFA for privileged roles, lockout | `modules/auth` |
-| Uploads checked by magic bytes; downloads only via signed, expiring links | `lib/storage.ts`, `modules/documents` |
+| Uploads checked by magic bytes and virus-scanned (fail closed); downloads only via signed, expiring links | `lib/storage.ts`, `lib/scan.ts`, `modules/documents` |
+| Breached-password check on new/reset passwords (HIBP range, k-anonymity) | `modules/auth/passwords.ts` |
+| Dependency gate: high/critical advisories fail CI unless allow-listed with a reason and expiry | `scripts/audit-check.mjs`, `../security/audit-allowlist.json` |
 | Idempotency keys on money-moving POSTs; optimistic locking (`version`, 409) | `middleware/idempotency.ts` |
 | Statutory values are data, never hard-coded in logic | `statutory_configs`, `pt_slabs`, `tax_slabs`, settings |
 | Every setting is declared in `lib/settings.ts` and read with `getSetting()`; never read `prisma.setting` with an inline default | `lib/settings.ts` |
@@ -107,7 +109,8 @@ The rules for these controls:
 `hrms-frontend` depends on the routes and response shapes under `/api/v1`.
 - You may add fields and routes.
 - Renaming or removing a field or route needs the frontend change in the same piece of work.
-- Error shape stays `{ code, message, fields?, requestId }`.
+- Lists follow one rule (D-07, `lib/pagination.ts`): worklists and admin lists page with `listPageQuery` → `{ items, page, pageSize, total }` (max 100); append-only logs use `cursorQuery` → `{ items, nextCursor }`. Never cap a list with a bare `take:` the user cannot page past.
+- Errors are RFC 9457 problem details (`application/problem+json`: `type, title, status, detail, instance`) and keep the legacy members `{ code, message, fields?, requestId }`. Build them with `problem()` from `middleware/core.ts`; never drop the legacy members.
 
 ---
 
@@ -154,8 +157,10 @@ Modules:
   5. the flow enum in `approvals.routes.ts`;
   6. a seeded flow;
   7. the type in the frontend `pages/admin/Flows.tsx`.
-- **Core + jurisdiction packs (review CR-01..04, CR-22).** The core knows no country. Country law lives in `src/packs/<code>/` (India `in`, UAE mainland `ae`, DIFC `ae-difc`), each implementing `JurisdictionPack` (`src/packs/types.ts`): calculators, declared settings, document types, claim tax, files, settlement deadline.
+  Steps are pinned on each request when it starts (`steps_snapshot`); delegates (`approval_delegations`) are added by `approversFor`. Never read live flow steps for an in-flight request.
+- **Core + jurisdiction packs (review CR-01..04, CR-22).** The core knows no country. Country law lives in `src/packs/<code>/` (India `in`, UAE mainland `ae`, DIFC `ae-difc`, ADGM `ae-adgm`), each implementing `JurisdictionPack` (`src/packs/types.ts`): calculators, declared settings, document types, claim tax, files, settlement deadline.
   - Each legal entity (`legal_entities`) runs one pack. Employee entity = own, else location's, else default (`modules/org/entities.ts`). One payroll run = one entity and one currency.
+  - Each pack also declares `retention` (S-08): statutory minimum years, breach-notice hours, legal sources, and `verified` (false until counsel signs off). `retentionFor()` in `modules/privacy` takes the longest of the pack minimums and the company setting.
   - Add a country: new folder under `src/packs/`, one line in `registry.ts`, its settings in `settings-index.ts`, tests. If the core must change, that is a core defect: fix the core generically.
   - `tests/core-neutral.test.ts` fails if core code names a statutory scheme beyond the shrinking legacy list. Never raise a number there; lower it when you move code into a pack.
   - `src/packs/in/reference-engine.ts` is the frozen v0.3 engine for `tests/pack-parity.test.ts`. Do not change or use it.
@@ -165,7 +170,8 @@ Modules:
   - PF, ESI, PT, LWF, TDS (with surcharge), GST on reimbursements.
   - The finance team must confirm all statutory figures.
 - **Leave.** Ledger entries (`post`) under a row lock (`lockBalance`). An EXCLUDE constraint blocks overlapping requests.
-- **Files.** `lib/storage.ts` writes to local disk under `STORAGE_DIR`. To move to S3/MinIO, keep the same function signatures.
+- **Files.** `lib/storage.ts` has two drivers behind one interface: local disk (`STORAGE_DIR`) or S3-compatible (`STORAGE_DRIVER=s3`, `S3_*`). Every upload goes through `sniff()` then `assertClean()` (`lib/scan.ts`, clamd) before it is stored. Never write files outside `storage.ts`.
+- **Operations.** `docs/OPERATIONS.md` is the runbook: backups (`npm run backup`, `npm run backup:verify`), S3, ClamAV, monitoring (`/health/details`, `/metrics` with `METRICS_TOKEN`, watchdog alerts to `ALERT_EMAIL` / `ALERT_WEBHOOK_URL`), dependency checks. The worker writes a heartbeat every 15 s; do not remove `beat()` calls.
 - **Email.** `lib/mailer.ts` sends over SMTP using the `SMTP_*` env vars.
   - Dev: Mailpit (`docker compose up -d mail`, inbox http://localhost:8025).
   - No `SMTP_HOST` set = log only.
@@ -210,6 +216,13 @@ npm run worker                   # outbox + maintenance jobs
 npm test                         # full suite, must stay green
 npx tsc -p . --noEmit            # must stay clean
 scripts/project-graph.sh         # refresh the graph
+npm run contract:check           # API contract drift check vs docs/api/openapi.json (also in CI)
+npm run contract:update          # accept an intended change: new baseline + regenerated frontend client
+npm run audit:check              # dependency advisories vs security/audit-allowlist.json (also in CI)
+npm run backup / backup:verify   # dump + files; restore drill into a throwaway database
+npm run demo:data                # dev only: paid + in-review payroll runs and claims, via the API
+npm run test:s3 / test:av        # storage tests against the S3 store; real ClamAV EICAR test
+docker compose up -d s3 clamav   # dev S3 store (SeaweedFS) and virus scanner
 ```
 
 ## 7. Done means
@@ -220,4 +233,5 @@ scripts/project-graph.sh         # refresh the graph
 - [ ] new routes have `permit` + scope checks, write audit rows, and validate input with strict zod schemas
 - [ ] requirement IDs cited; `.env.example` updated if config changed
 - [ ] frontend updated in the same change if an API shape changed
+- [ ] `npm run contract:check` passes; an intended change runs `npm run contract:update` (baseline + `hrms-frontend/src/lib/api-schema.ts`) together with the frontend change
 - [ ] graph updated with graphify (no `STALE` output) (`scripts/project-graph.sh`)

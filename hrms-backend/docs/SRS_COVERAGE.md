@@ -2,7 +2,7 @@
 
 A requirement counts as linked when its ID appears in a code comment. Unlinked does not always mean missing: some requirements are non-functional or covered without citing the ID.
 
-128 of 202 requirement IDs are cited in code.
+129 of 202 requirement IDs are cited in code.
 
 | Requirement | Code |
 |---|---|
@@ -19,7 +19,7 @@ A requirement counts as linked when its ID appears in a code comment. Unlinked d
 | FR-APR-002: Approvers may be the reporting manager, department head, a role or a named           M     | — |
 | FR-APR-003: Approvers shall not approve their own requests.                                      M     | `src/modules/approvals/approvals.service.ts` |
 | FR-APR-004: Pending approvals older than a configurable time shall send reminders and            S     | `src/worker.ts` |
-| FR-APR-005: Approvers shall delegate approvals for a date range.                                 C     | — |
+| FR-APR-005: Approvers shall delegate approvals for a date range.                                 C     | `src/modules/approvals/approvals.routes.ts`, `src/modules/approvals/approvals.service.ts`, `tests/remaining.test.ts` |
 | FR-APR-006: Each approval action shall store actor, decision, comment and time.                  M     | — |
 | FR-ATT-001: Employees shall check in and check out from the web; each punch shall be             M     | `src/modules/attendance/attendance.service.ts` |
 | FR-ATT-002: Multiple punches per day shall be supported; the daily record shall be               M     | `src/modules/attendance/attendance.service.ts` |
@@ -83,7 +83,7 @@ A requirement counts as linked when its ID appears in a code comment. Unlinked d
 | FR-DSH-008: Global search shall find employees by name, code or email within the user’s         S      | — |
 | FR-EMP-001: HR shall create, view, update and deactivate employee records; employees            M      | `src/modules/employees/employees.service.ts` |
 | FR-EMP-002: An employee record shall hold personal, contact, job, reporting manager,            M      | — |
-| FR-EMP-003: Addresses and emergency contacts shall be stored as separate records                 M     | `src/modules/employees/employees.routes.ts` |
+| FR-EMP-003: Addresses and emergency contacts shall be stored as separate records                 M     | `src/modules/employees/employees.routes.ts`, `tests/screens-p123.test.ts` |
 | FR-EMP-004: Employee codes shall be unique and generated from a configurable pattern.            M     | `src/modules/employees/employees.service.ts` |
 | FR-EMP-005: Changes to department, designation, manager, location or salary shall create         M     | `src/modules/employees/employees.service.ts`, `src/modules/payroll/payroll.routes.ts` |
 | FR-EMP-006: Employees shall update permitted personal fields; sensitive changes (bank,           M     | `src/modules/employees/employees.routes.ts`, `src/modules/employees/profile-change.routes.ts` |
@@ -139,10 +139,10 @@ A requirement counts as linked when its ID appears in a code comment. Unlinked d
 | FR-OTC-003: Compensatory off shall expire after a configurable number of days.                  S      | `src/modules/workforce/workforce.routes.ts`, `src/worker.ts` |
 | FR-PAY-001: Payroll Officers shall define salary components (earning or deduction, fixed or      M     | `src/modules/payroll/payroll.routes.ts`, `src/pages/admin/SalaryEditor.tsx` |
 | FR-PAY-002: Each employee shall have a dated salary structure; revisions shall create a          M     | `src/modules/payroll/payroll.routes.ts`, `src/pages/admin/Statutory.tsx` |
-| FR-PAY-003: Statutory settings (PF, ESI, PT by state, income-tax slabs by regime and year)       M     | `src/modules/payroll/payroll.routes.ts`, `src/packs/in/statutory.ts` |
+| FR-PAY-003: Statutory settings (PF, ESI, PT by state, income-tax slabs by regime and year)       M     | `src/modules/payroll/payroll.routes.ts` |
 | FR-PAY-004: A payroll run shall move through Draft, Processing, Review, Finalised, Paid.         M     | `src/modules/payroll/payroll.routes.ts` |
 | FR-PAY-005: Processing shall pull locked attendance, LOP days, overtime and adjustments          M     | `src/modules/payroll/payroll.routes.ts`, `src/modules/payroll/payroll.service.ts` |
-| FR-PAY-006: Payroll Officers shall add one-time adjustments (bonus, arrears, recovery)           M     | `src/modules/payroll/payroll.routes.ts` |
+| FR-PAY-006: Payroll Officers shall add one-time adjustments (bonus, arrears, recovery)           M     | `src/modules/payroll/payroll.routes.ts`, `src/pages/Payroll.tsx` |
 | FR-PAY-007: Finalisation shall require a second approver; finalised runs and payslips shall      M     | `src/modules/payroll/payroll.routes.ts`, `src/modules/payroll/payroll.service.ts` |
 | FR-PAY-008: All amounts shall use fixed-point decimals with defined rounding rules.              M     | — |
 | FR-PAY-009: Payslips shall be generated as PDF, stored privately, and downloadable by the        M     | `src/modules/payroll/payroll.routes.ts` |

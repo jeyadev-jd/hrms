@@ -5,7 +5,10 @@ import { prisma, withTx } from '../../lib/prisma';
 import { parse, idParam, reqStr, optStr, ymdStr } from '../../lib/validate';
 import { meta, type AuthContext } from '../../lib/context';
 import { audit, diff } from '../../lib/audit';
-import { notFound, forbidden } from '../../lib/errors';
+import { notFound, forbidden, conflict, unprocessable } from '../../lib/errors';
+import { getSetting } from '../../lib/settings';
+import { getPack } from '../../packs/registry';
+import { defaultEntity, entityIdOf, packCodeFor, regularRunFor } from '../org/entities';
 import { toDate, ymd } from '../../lib/dates';
 import { pageArgs, pageQuery, pageResult } from '../../lib/pagination';
 import { idempotent } from '../../middleware/idempotency';
@@ -122,7 +125,11 @@ leaveRouter.post('/leave/year-end', permit('leave_policies:update'), async (req,
       await audit(tx, req.auth!, meta(req), { action: 'year_end', module: 'leave', entityId: String(b.year), newValue: { rows: plan.length } });
     }, { serializable: true });
   }
-  res.json({ dryRun: b.dryRun, rows: plan.length, items: plan.slice(0, 500).map((p) => ({ ...p, employeeId: p.employeeId.toString(), leaveTypeId: undefined })) });
+  // D-03: no internal ids in responses. Per-type totals cover every row, not just the first 500 shown.
+  const summary = Object.values(plan.reduce<Record<string, { code: string; employees: number; carry: number; lapse: number }>>((m, p) => {
+    const x = (m[p.code] ??= { code: p.code, employees: 0, carry: 0, lapse: 0 }); x.employees++; x.carry += p.carry; x.lapse += p.lapse; return m;
+  }, {}));
+  res.json({ dryRun: b.dryRun, rows: plan.length, summary, items: plan.slice(0, 500).map(({ employeeId: _e, leaveTypeId: _l, ...p }) => p) });
 });
 
 // ---------- requests ----------
@@ -135,9 +142,9 @@ const reqDto = (r: LR) => ({
 });
 
 leaveRouter.post('/leave-requests/preview', permit('leave_requests:create'), async (req, res) => {
-  const b = parse(z.object({ startDate: ymdStr, endDate: ymdStr, isHalfDay: z.boolean().default(false), employeeId: z.string().uuid().optional() }).strict(), req.body);
+  const b = parse(z.object({ leaveTypeId: z.string().uuid().optional(), startDate: ymdStr, endDate: ymdStr, isHalfDay: z.boolean().default(false), employeeId: z.string().uuid().optional() }).strict(), req.body);
   const employeeId = await targetEmployee(req.auth!, 'leave_requests:create', b.employeeId);
-  res.json({ totalDays: await svc.countLeaveDays(employeeId, b.startDate, b.endDate, b.isHalfDay) });
+  res.json(await svc.preview(employeeId, b));
 });
 
 leaveRouter.post('/leave-requests', permit('leave_requests:create'), idempotent, async (req, res) => {
@@ -209,4 +216,57 @@ leaveRouter.get('/leave/calendar', permit('leave_requests:read'), async (req, re
     include: reqInclude, orderBy: { startDate: 'asc' }, take: 1000,
   });
   res.json({ items: rows.map(reqDto) });
+});
+
+/**
+ * N-03: encash unused leave while employed. Only encashable leave types. In one transaction: the days leave
+ * the ledger (debit under the balance lock) and an earning adjustment is queued for that month's payroll.
+ * The entity's pack prices a day (local wage base); the month must not be finalised yet.
+ */
+leaveRouter.post('/leave-encashments', permit('leave_policies:update'), idempotent, async (req, res) => {
+  const b = parse(z.object({
+    employeeId: z.string().uuid(), leaveTypeId: z.string().uuid(), days: z.number().positive().max(365).multipleOf(0.5),
+    period: z.string().regex(/^\d{4}-\d{2}$/).optional(), reason: reqStr(500, 3),
+  }).strict(), req.body);
+  const out = await withTx(async (tx) => {
+    const [e, t] = await Promise.all([
+      tx.employee.findUnique({ where: { publicId: b.employeeId }, select: { id: true, deletedAt: true, legalEntityId: true, location: { select: { legalEntityId: true } } } }),
+      tx.leaveType.findUnique({ where: { publicId: b.leaveTypeId } }),
+    ]);
+    if (!e || e.deletedAt) throw notFound('Employee');
+    if (!t) throw notFound('Leave type');
+    await assertEmployeeInScope(req.auth!, 'leave_policies:update', e.id);
+    if (!t.encashable) throw unprocessable(`${t.name} is not encashable`, 'NOT_ENCASHABLE');
+    const period = b.period ?? ymd(new Date()).slice(0, 7);
+    const periodDate = toDate(`${period}-01`);
+    const run = await regularRunFor(tx, e.id, periodDate);
+    if (run && ['finalised', 'paid'].includes(run.status)) throw conflict('That month is finalised; choose the next month');
+
+    const key = { employeeId: e.id, leaveTypeId: t.id, year: Number(period.slice(0, 4)) };
+    const bal = await lockBalance(tx, key);
+    if (bal.available < b.days) throw unprocessable(`Only ${bal.available} day(s) available`, 'INSUFFICIENT_BALANCE');
+
+    const structure = await tx.salaryStructure.findFirst({
+      where: { employeeId: e.id, effectiveFrom: { lte: periodDate }, OR: [{ effectiveTo: null }, { effectiveTo: { gte: periodDate } }] },
+      orderBy: { effectiveFrom: 'desc' }, include: { lines: { include: { component: true } } },
+    });
+    if (!structure) throw unprocessable('No salary structure for that month', 'NO_STRUCTURE');
+    const ent = await tx.legalEntity.findUnique({ where: { id: entityIdOf(e, (await defaultEntity(tx)).id) } });
+    const pack = getPack(packCodeFor(ent!, periodDate));
+    const lines = structure.lines.map((l) => ({ code: l.component.code, name: l.component.name, monthly: Number(l.monthlyAmount), isTaxable: l.component.isTaxable, sortOrder: l.component.sortOrder, classes: pack.componentClasses(l.component) }));
+    const { encashmentDivisor } = await getSetting<{ encashmentDivisor: number }>('payroll.policy');
+    const dayRate = pack.encashmentDayRate
+      ? await pack.encashmentDayRate(lines, encashmentDivisor)
+      : Math.round((lines.filter((l) => l.classes.includes('basic')).reduce((a, l) => a + l.monthly, 0) / encashmentDivisor) * 100) / 100;
+    const amount = Math.round(dayRate * b.days * 100) / 100;
+
+    await post(tx, key, 'debit', b.days, { note: `Encashed ${b.days} day(s), paid in ${period}`, createdBy: req.auth!.userId });
+    const adj = await tx.payrollAdjustment.create({ data: {
+      employeeId: e.id, period: periodDate, code: 'LEAVE_ENC', label: `Leave encashment (${b.days} days ${t.code})`, kind: 'earning',
+      amount, isTaxable: true, reason: b.reason, createdBy: req.auth!.userId,
+    } });
+    await audit(tx, req.auth!, meta(req), { action: 'encash', module: 'leave.encashment', entityId: adj.publicId, newValue: { employeeId: b.employeeId, leaveType: t.code, days: b.days, period, dayRate, amount } });
+    return { id: adj.publicId, employeeId: b.employeeId, leaveTypeId: b.leaveTypeId, days: b.days, period, dayRate, amount, currency: ent!.currency };
+  });
+  res.status(201).json(out);
 });

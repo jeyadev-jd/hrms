@@ -1,10 +1,14 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma, withTx } from '../../lib/prisma';
-import { parse, idParam, optStr } from '../../lib/validate';
+import { parse, idParam, optStr, reqStr, ymdStr } from '../../lib/validate';
+import { RequestType } from '@prisma/client';
+import { notify } from '../../lib/jobs';
+import { ymd, toDate } from '../../lib/dates';
+import { idempotent } from '../../middleware/idempotency';
 import { meta } from '../../lib/context';
 import { audit } from '../../lib/audit';
-import { notFound } from '../../lib/errors';
+import { notFound, unprocessable } from '../../lib/errors';
 import { permit } from '../../middleware/core';
 import { canAct, decide, pendingFor } from './approvals.service';
 
@@ -19,7 +23,9 @@ approvalsRouter.get('/approvals/pending', async (req, res) => {
 
 approvalsRouter.post('/approvals/:id/:decision', async (req, res) => {
   const p = parse(z.object({ id: z.string().uuid(), decision: z.enum(['approve', 'reject']) }).strict(), req.params);
-  const b = parse(z.object({ comment: optStr(1000) }).strict(), req.body ?? {});
+  // C-02: a rejection must say why (activity flow "Reject with reason").
+  const b = parse(z.object({ comment: optStr(1000) }).strict()
+    .refine((x) => p.decision !== 'reject' || !!x.comment?.trim(), { message: 'comment is required when rejecting', path: ['comment'] }), req.body ?? {});
   res.json(await decide(req.auth!, meta(req), p.id, p.decision, b.comment));
 });
 
@@ -35,7 +41,7 @@ approvalsRouter.get('/approval-flows', permit('approval_flows:read'), async (_re
 });
 
 approvalsRouter.put('/approval-flows/:type', permit('approval_flows:update'), async (req, res) => {
-  const { type } = parse(z.object({ type: z.enum(['leave', 'regularisation', 'profile_change', 'payroll', 'reimbursement', 'overtime', 'comp_off', 'probation']) }).strict(), req.params);
+  const { type } = parse(z.object({ type: z.enum(['leave', 'regularisation', 'profile_change', 'payroll', 'reimbursement', 'overtime', 'comp_off', 'probation', 'separation']) }).strict(), req.params);
   const b = parse(z.object({
     isActive: z.boolean().default(true),
     steps: z.array(z.object({
@@ -72,4 +78,50 @@ approvalsRouter.get('/approvals/:id', async (req, res) => {
     id: r.publicId, type: r.requestType, status: r.status, currentLevel: r.currentLevel, createdAt: r.createdAt,
     actions: r.actions.map((a) => ({ level: a.level, decision: a.decision, comment: a.comment, at: a.createdAt })),
   });
+});
+
+// ---------- FR-APR-005: delegation ----------
+const delegationOut = (d: { publicId: string; startsOn: Date; endsOn: Date; requestTypes: string[]; reason: string; revokedAt: Date | null; createdAt: Date;
+  toUser: { email: string; employee: { publicId: string; firstName: string; lastName: string | null } | null } }) => ({
+  id: d.publicId, startsOn: ymd(d.startsOn), endsOn: ymd(d.endsOn), requestTypes: d.requestTypes, reason: d.reason, revokedAt: d.revokedAt, createdAt: d.createdAt,
+  to: { employeeId: d.toUser.employee?.publicId ?? null, name: d.toUser.employee ? [d.toUser.employee.firstName, d.toUser.employee.lastName].filter(Boolean).join(' ') : d.toUser.email },
+});
+const delegationInclude = { toUser: { select: { email: true, employee: { select: { publicId: true, firstName: true, lastName: true } } } } } as const;
+
+approvalsRouter.get('/me/delegations', async (req, res) => {
+  const rows = await prisma.approvalDelegation.findMany({ where: { fromUserId: req.auth!.userId }, orderBy: { id: 'desc' }, take: 50, include: delegationInclude });
+  res.json({ items: rows.map(delegationOut) });
+});
+
+approvalsRouter.post('/me/delegations', idempotent, async (req, res) => {
+  const b = parse(z.object({
+    toEmployeeId: z.string().uuid(), startsOn: ymdStr, endsOn: ymdStr, reason: reqStr(500),
+    requestTypes: z.array(z.enum(Object.values(RequestType) as [RequestType, ...RequestType[]])).max(12).default([]),
+  }).strict().refine((x) => x.endsOn >= x.startsOn, { message: 'endsOn must not be before startsOn', path: ['endsOn'] }), req.body);
+  if (b.endsOn < ymd(new Date())) throw unprocessable('The delegation has already ended');
+  const to = await prisma.employee.findUnique({ where: { publicId: b.toEmployeeId }, select: { userId: true, user: { select: { isActive: true } } } });
+  if (!to?.userId || !to.user?.isActive) throw unprocessable('That person has no active login');
+  if (to.userId === req.auth!.userId) throw unprocessable('You cannot delegate to yourself');
+  const d = await withTx(async (tx) => {
+    const row = await tx.approvalDelegation.create({
+      data: { fromUserId: req.auth!.userId, toUserId: to.userId!, startsOn: toDate(b.startsOn), endsOn: toDate(b.endsOn), requestTypes: b.requestTypes, reason: b.reason },
+      include: delegationInclude,
+    });
+    await audit(tx, req.auth!, meta(req), { action: 'create', module: 'approvals.delegation', entityId: row.publicId, newValue: { to: b.toEmployeeId, startsOn: b.startsOn, endsOn: b.endsOn, requestTypes: b.requestTypes, reason: b.reason } });
+    await notify(tx, to.userId!, { type: 'delegation', title: `You approve on someone's behalf from ${b.startsOn} to ${b.endsOn}`, link: '/approvals' });
+    return row;
+  });
+  res.status(201).json(delegationOut(d));
+});
+
+approvalsRouter.delete('/me/delegations/:id', async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  await withTx(async (tx) => {
+    const d = await tx.approvalDelegation.findUnique({ where: { publicId: id } });
+    if (!d || d.fromUserId !== req.auth!.userId) throw notFound('Delegation');
+    if (d.revokedAt) return;
+    await tx.approvalDelegation.update({ where: { id: d.id }, data: { revokedAt: new Date() } }); // kept for the audit trail
+    await audit(tx, req.auth!, meta(req), { action: 'revoke', module: 'approvals.delegation', entityId: id });
+  });
+  res.status(204).end();
 });

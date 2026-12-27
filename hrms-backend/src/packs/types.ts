@@ -76,6 +76,19 @@ export interface ClaimTax {
   rates: readonly number[];
 }
 
+export interface PackRetention {
+  /** Employee file after exit (years). */
+  employeeRecordYears: number;
+  /** Payroll, tax and statutory filings (years after the end of the tax year). */
+  payrollYears: number;
+  /** Personal-data breach: hours to notify the regulator (FR-PRV-007), null if the law sets no fixed limit. */
+  breachNotifyHours: number | null;
+  /** Laws the figures come from. */
+  sources: string[];
+  /** True only after counsel sign-off for this pack version. */
+  verified: boolean;
+}
+
 export interface JurisdictionPack {
   code: string;            // 'IN', 'AE', 'AE-DIFC'
   name: string;
@@ -96,6 +109,16 @@ export interface JurisdictionPack {
    */
   employeeInputs(tx: Tx, p: EmployeeInputArgs): Promise<{ params: Record<string, unknown>; adjustments: Adjustment[]; snapshot: Record<string, unknown> }>;
   calculators: Calculator[];
+  /**
+   * N-03: value of one encashed leave day for these salary lines (local law decides the wage base).
+   * Optional; without it the core uses (lines with class 'basic') / payroll.policy.encashmentDivisor.
+   */
+  encashmentDayRate?(lines: ComponentLine[], divisor: number): Promise<number>;
+  /**
+   * S-08: statutory minimum retention for this jurisdiction. The company setting privacy.retention can keep records
+   * longer, never shorter. `verified` stays false until counsel signs the figures off (S-08 open item).
+   */
+  retention: PackRetention;
   /** FR-PEN-004: final dues deadline after the last working day. */
   settlementDue: { days: number; workingDays: boolean };
   documentTypes: DocumentTypeDecl[];

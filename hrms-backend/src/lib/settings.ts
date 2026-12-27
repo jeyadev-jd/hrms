@@ -31,7 +31,10 @@ const CORE_SETTINGS: SettingDecl[] = [
   },
   {
     key: 'security.password', label: 'Passwords', owner: 'system', pack: 'core', help: 'Applies to new and changed passwords.',
-    fields: [{ name: 'minLength', label: 'Minimum length', type: 'integer', default: 10, min: 10, max: 64 }],
+    fields: [
+      { name: 'minLength', label: 'Minimum length', type: 'integer', default: 10, min: 10, max: 64 },
+      { name: 'breachCheck', label: 'Breached-password check', type: 'enum', default: 'hibp', options: ['hibp', 'off'], help: 'hibp: refuse passwords found in known breaches (Have I Been Pwned range API; only the first 5 characters of the SHA-1 hash leave the server)' },
+    ],
   },
   {
     key: 'employee.codePattern', label: 'Employee code', owner: 'hr', pack: 'core', help: 'Format of new employee codes, e.g. EMP00042.',
@@ -79,7 +82,7 @@ const CORE_SETTINGS: SettingDecl[] = [
   {
     key: 'privacy.retention', label: 'Retention', owner: 'system', pack: 'core', help: 'How long records are kept. Statutory minimums apply.',
     fields: [
-      { name: 'employeeRecordYears', label: 'Employee records (years after exit)', type: 'integer', default: 8, min: 1, max: 20 },
+      { name: 'employeeRecordYears', label: 'Employee records (years after exit, 0 = country minimum)', type: 'integer', default: 0, min: 0, max: 20, help: 'Can only lengthen the country pack minimum (S-08), never shorten it' },
       { name: 'geoDays', label: 'Punch locations (days)', type: 'integer', default: 90, min: 30, max: 3650 },
       { name: 'deletedDocumentDays', label: 'Deleted files (days)', type: 'integer', default: 30, min: 1, max: 365 },
       { name: 'auditYears', label: 'Audit log (years)', type: 'integer', default: 8, min: 1, max: 20 },

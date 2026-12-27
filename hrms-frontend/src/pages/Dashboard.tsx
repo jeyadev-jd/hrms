@@ -3,10 +3,12 @@ import { Link } from 'react-router';
 import { ArrowRight, Check, CalendarOff, Clock3, UserCheck, Users, X } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { hm, time } from '../lib/format';
+import { hm, time, DL } from '../lib/format';
 import { Button, Card, Badge, Status, PageLoader, Empty, Stat, PageHeader } from '../components/ui';
 import { PunchButton } from './Attendance';
 import { toast } from '../components/toast';
+import { call } from '../lib/api-client';
+import { tt } from '../lib/i18n';
 
 type Dash = {
   date: string;
@@ -16,7 +18,7 @@ type Dash = {
   openAnomalies?: number;
 };
 
-const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
+const greet = () => { const h = new Date().getHours(); return h < 12 ? tt("Good morning") : h < 17 ? tt("Good afternoon") : tt("Good evening"); };
 
 export default function Dashboard() {
   const me = useAuth((s) => s.me)!;
@@ -26,13 +28,13 @@ export default function Dashboard() {
   const first = me.employee?.name.split(' ')[0] ?? '';
 
   const decide = async (id: string, d: 'approve' | 'reject') => {
-    try { await api(`/approvals/${id}/${d}`, { method: 'POST', body: {} }); toast.ok(d === 'approve' ? 'Approved' : 'Rejected'); qc.invalidateQueries(); } catch (e) { toast.err(e); }
+    try { await call('/approvals/{id}/{decision}', 'post', { path: { id, decision: d }, body: {} }); toast.ok(d === 'approve' ? tt("Approved") : tt("Rejected")); qc.invalidateQueries(); } catch (e) { toast.err(e); }
   };
 
   return (
     <div className="space-y-5">
       <PageHeader title={first ? `${greet()}, ${first}` : greet()}
-        sub={new Date(data.date).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })} />
+        sub={new Date(data.date).toLocaleDateString(DL, { weekday: 'long', day: 'numeric', month: 'long' })} />
 
       {data.me && (
         <div className="grid gap-5 md:grid-cols-2">
@@ -40,7 +42,7 @@ export default function Dashboard() {
             <div className="space-y-5 p-5">
               <div className="flex items-start justify-between">
                 <div>
-                  <div className="text-sm font-semibold text-ink-2">Hours worked today</div>
+                  <div className="text-sm font-semibold text-ink-2">{tt("Hours worked today")}</div>
                   <div className="num mt-1 text-[1.625rem] font-semibold">{data.me.today ? hm(data.me.today.workedMinutes) : '0h 00m'}</div>
                   <div className="mt-1 text-label text-muted">
                     {data.me.shift ? `${data.me.shift.name} · ${data.me.shift.startTime}–${data.me.shift.endTime}` : 'No shift assigned'}
@@ -49,12 +51,12 @@ export default function Dashboard() {
                 {data.me.today && <Status value={data.me.today.status} />}
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="text-label text-muted">In {time(data.me.today?.firstIn)} · Out {time(data.me.today?.lastOut)}</div>
+                <div className="text-label text-muted">{tt("In")} {time(data.me.today?.firstIn)} · Out {time(data.me.today?.lastOut)}</div>
                 <PunchButton onDone={() => qc.invalidateQueries({ queryKey: ['dashboard'] })} />
               </div>
             </div>
           </Card>
-          <Card title="Leave balance" action={<Link to="/leave" className="text-xs font-semibold text-brand-700">Apply</Link>}>
+          <Card title={tt("Leave balance")} action={<Link to="/leave" className="text-xs font-semibold text-brand-700">{tt("Apply")}</Link>}>
             {data.me.leaveBalances.length ? (
               <div className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-3">
                 {data.me.leaveBalances.map((b) => (
@@ -64,28 +66,28 @@ export default function Dashboard() {
                   </div>
                 ))}
               </div>
-            ) : <p className="text-muted">No leave balances available.</p>}
+            ) : <p className="text-muted">{tt("No leave balances available.")}</p>}
           </Card>
         </div>
       )}
 
       {data.team && (
         <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
-          <Stat label="Headcount" icon={Users} value={data.team.totalEmployees} />
-          <Stat label="Present today" icon={UserCheck} value={data.team.present} accent />
-          <Stat label="On leave" icon={CalendarOff} value={data.team.onLeave} sub={`${data.team.onLeaveThisWeek} this week`} />
-          <Stat label="Not in yet" icon={Clock3} value={data.team.absent} sub={data.openAnomalies !== undefined ? <Link to="/anomalies" className="font-semibold text-brand-700">{data.openAnomalies} open flags</Link> : undefined} />
+          <Stat label={tt("Headcount")} icon={Users} value={data.team.totalEmployees} />
+          <Stat label={tt("Present today")} icon={UserCheck} value={data.team.present} accent />
+          <Stat label={tt("On leave")} icon={CalendarOff} value={data.team.onLeave} sub={`${data.team.onLeaveThisWeek} this week`} />
+          <Stat label={tt("Not in yet")} icon={Clock3} value={data.team.absent} sub={data.openAnomalies !== undefined ? <Link to="/anomalies" className="font-semibold text-brand-700">{data.openAnomalies} open flags</Link> : undefined} />
         </div>
       )}
 
-      <Card title={<span className="flex items-center gap-2">Pending approvals {data.pendingApprovals.length > 0 && <Badge tone="amber">{data.pendingApprovals.length}</Badge>}</span>}
-        action={<Link to="/approvals" className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700">All approvals <ArrowRight className="size-3" /></Link>} pad={false}>
+      <Card title={<span className="flex items-center gap-2">{tt("Pending approvals")} {data.pendingApprovals.length > 0 && <Badge tone="amber">{data.pendingApprovals.length}</Badge>}</span>}
+        action={<Link to="/approvals" className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700">{tt("All approvals")} <ArrowRight className="size-3" /></Link>} pad={false}>
         {data.pendingApprovals.length ? data.pendingApprovals.map((a) => (
           <div key={a.id} className="flex flex-wrap items-center gap-3 border-b border-line/70 px-4 py-2.5 last:border-0">
             <Badge>{a.type.replace('_', ' ')}</Badge>
             <span className="min-w-0 flex-1 truncate">{a.title}</span>
-            <Button size="sm" variant="primary" onClick={() => decide(a.id, 'approve')}><Check className="size-3.5" />Approve</Button>
-            <Button size="sm" variant="ghost" onClick={() => decide(a.id, 'reject')} aria-label="Reject"><X className="size-3.5" /></Button>
+            <Button size="sm" variant="primary" onClick={() => decide(a.id, 'approve')}><Check className="size-3.5" />{tt("Approve")}</Button>
+            <Button size="sm" variant="ghost" onClick={() => decide(a.id, 'reject')} aria-label={tt("Reject")}><X className="size-3.5" /></Button>
           </div>
         )) : <Empty text="Nothing pending." />}
       </Card>

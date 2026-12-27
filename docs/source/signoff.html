@@ -1,0 +1,69 @@
+<!doctype html><meta charset="utf-8"><title>HRMS sign-off sheets</title><style>@page{size:A4 landscape;margin:12mm}body{font:10pt Arial,sans-serif;color:#111}h1{font-size:18pt;margin:0 0 4mm;border-bottom:3px solid #7DBF78;padding-bottom:2mm}h2{font-size:13pt;margin:6mm 0 2mm}h3{font-size:11pt;margin:4mm 0 1.5mm;color:#3d7a38}
+table{border-collapse:collapse;width:100%;margin:2mm 0 4mm}th{background:#111;color:#fff;text-align:left;font-size:9pt;padding:5px 6px}td{border:1px solid #bbb;padding:7px 6px;font-size:9pt;vertical-align:top;height:16px}td:nth-last-child(-n+2){min-width:110px}
+code{font-size:8.5pt;background:#f2f2f2;padding:0 2px}.pb{page-break-after:always}p{margin:1.5mm 0}</style><h1>HRMS sign-off sheets</h1>
+<p>Items that software cannot close: a named person must agree, sign and date them. Engineering has built each item and proposed an answer; nothing here is final until signed.</p>
+<p>How to use: fill <b>Decision</b> (Agreed / Changed / Rejected), the person, and the date. Anything marked &quot;Changed&quot; goes back to engineering as a change request.</p>
+<div class="pb"></div>
+<h2>1. Design decisions D-01 to D-08 and the pagination rule</h2>
+<p>Source: <code>GM HRMS design change document</code>, response in <code>docs/DESIGN_CHANGE_RESPONSE.md</code>.</p>
+<table><tr><th>ID</th><th>Topic</th><th>Proposed answer (as built)</th><th>Decision</th><th>Client (name, date)</th><th>GM IT (name, date)</th></tr>
+<tr><td>D-01</td><td>Tenancy</td><td>One deployment per client; no <code>tenant_id</code>; one client can hold several legal entities</td><td></td><td></td><td></td></tr>
+<tr><td>D-02</td><td>Customisation</td><td>Configuration + country packs + extension points only; the core is never forked per client</td><td></td><td></td><td></td></tr>
+<tr><td>D-03</td><td>IDs</td><td>Internal ids never leave the API; <code>public_id</code> only; opaque list cursors</td><td></td><td></td><td></td></tr>
+<tr><td>D-04</td><td>Money</td><td><code>NUMERIC(12,2)</code>, 2-decimal rounding, currency on every run and payslip</td><td></td><td></td><td></td></tr>
+<tr><td>D-05</td><td>Time</td><td>UTC instants; attendance day = date at shift start in the location time zone</td><td></td><td></td><td></td></tr>
+<tr><td>D-06</td><td>Effective dating</td><td>No-overlap constraints on salary, shifts, leave; rates by valid-from date; payslip snapshot</td><td></td><td></td><td></td></tr>
+<tr><td>D-07</td><td>API conventions</td><td>RFC 9457 errors, 201 on create, ETag/version conflicts, idempotency keys</td><td></td><td></td><td></td></tr>
+<tr><td>D-07a</td><td>Pagination rule</td><td>Worklists and admin lists: pages of 50, max 100, <code>{items, page, pageSize, total}</code>; append-only logs: cursor <code>{items, nextCursor}</code>; asking for more than 100 is refused</td><td></td><td></td><td></td></tr>
+<tr><td>D-08</td><td>Encryption</td><td>Field encryption for PAN/ID/bank; keys from a secret file or key-service command; managed key service chosen per client</td><td></td><td></td><td></td></tr>
+<tr><td>D-08a</td><td>Key service per client</td><td>Which key service (AWS KMS / Azure Key Vault / GCP KMS / Vault) and who holds admin access</td><td></td><td></td><td></td></tr>
+</table>
+<div class="pb"></div>
+<h2>2. Payroll figures, per country</h2>
+<p>Signed by a qualified payroll or tax professional for that country. Each row is an automated test that already passes. <b>Engineering check</b> = what the figure was compared with on 27 Dec 2026; it is not a sign-off.</p>
+<h3>India (pack IN)</h3>
+<table><tr><th>Test</th><th>What it asserts</th><th>Engineering check</th><th>Decision</th><th>Signed (name, qualification, date)</th></tr>
+<tr><td>low wage</td><td>PF 12%, ESI covered, EPS/EPF employer split</td><td>EPF Act: 12% employee and employer; EPS 8.33% of wages</td><td></td><td></td></tr>
+<tr><td>high wage</td><td>PF on ₹15,000 ceiling (₹1,800), EPS capped ₹1,250</td><td>EPFO wage ceiling ₹15,000; EPS 8.33% × 15,000 = ₹1,250</td><td></td><td></td></tr>
+<tr><td>ESI</td><td>0.75% employee / 3.25% employer up to ₹21,000; waiver at ≤ ₹176/day</td><td>ESIC rates and ceiling; waiver rule per ESI Act</td><td></td><td></td></tr>
+<tr><td>LOP</td><td>Prorates over calendar days; ESI eligibility unchanged</td><td>Company policy setting (payable days), not law</td><td></td><td></td></tr>
+<tr><td>new regime</td><td>No tax up to ₹12 lakh taxable (87A), marginal relief above</td><td>Budget 2025 slabs, kept in Budget 2026; Income-tax Act 2025 from 1 Apr 2026</td><td></td><td></td></tr>
+<tr><td>old regime, TDS spread</td><td>Old slabs with deductions; tax spread over months left</td><td>Income-tax Act; employer TDS practice</td><td></td><td></td></tr>
+<tr><td>adjustments</td><td>Bonus taxable; reimbursement not taxable; recovery deducted</td><td>General tax treatment; bill-backed reimbursements</td><td></td><td></td></tr>
+<tr><td>GST on claims</td><td>Hotel taxed in the hotel&#x27;s state; food credit blocked; finance owns the credit</td><td>IGST Act s.12(3); CGST Act s.17(5)</td><td></td><td></td></tr>
+<tr><td>Labour Codes, gratuity, bonus, PT, LWF</td><td>Values in Configuration → Statutory</td><td>Wage rule from 21 Nov 2025; bonus and gratuity limits await rules (settings)</td><td></td><td></td></tr>
+</table>
+<h3>UAE mainland (pack AE)</h3>
+<table><tr><th>Test</th><th>What it asserts</th><th>Engineering check</th><th>Decision</th><th>Signed</th></tr>
+<tr><td>no income tax</td><td>No tax on salary; expatriates have no pension</td><td>UAE: no personal income tax</td><td></td><td></td></tr>
+<tr><td>GPSSA</td><td>UAE national: 11% employee, 15% employer less 2.5% government share below AED 20,000</td><td>GPSSA rules for new joiners since 2023</td><td></td><td></td></tr>
+<tr><td>gratuity</td><td>21 days/year for 5 years, 30 after; none under 1 year; cap 2 years&#x27; pay; paid within 14 days</td><td>FDL 33/2021 Art. 51; UAE government portal</td><td></td><td></td></tr>
+<tr><td>savings scheme</td><td>5.83% / 8.33% of basic instead of gratuity</td><td>Cabinet Resolution 96/2023 (optional scheme)</td><td></td><td></td></tr>
+<tr><td>WPS SIF</td><td>One EDR per employee + SCR control line</td><td>MoHRE WPS format; Resolution 340/2026 timing</td><td></td><td></td></tr>
+<tr><td>VAT claims</td><td>TRN check; food VAT not recoverable</td><td>UAE VAT law, input tax rules</td><td></td><td></td></tr>
+</table>
+<h3>DIFC (pack AE-DIFC)</h3>
+<table><tr><th>Test</th><th>What it asserts</th><th>Engineering check</th><th>Decision</th><th>Signed</th></tr>
+<tr><td>DEWS</td><td>5.83% under 5 years, 8.33% after; GCC nationals excluded; no gratuity lump sum</td><td>DIFC Employment Law 2/2019; DEWS rules</td><td></td><td></td></tr>
+</table>
+<h3>ADGM (pack AE-ADGM)</h3>
+<table><tr><th>Test</th><th>What it asserts</th><th>Engineering check</th><th>Decision</th><th>Signed</th></tr>
+<tr><td>ADPF pension</td><td>UAE nationals contribute to the Abu Dhabi Pension Fund</td><td><b>Open point.</b> The ADPF guide gives 11% / 15% for members since 1 Dec 2023 but <b>5% / 5% for earlier members</b>, and no confirmed government share. The code uses the GPSSA figures (11 / 15, 2.5% share) for everyone. The specialist must confirm before go-live. This also affects mainland employees working in Abu Dhabi.</td><td></td><td></td></tr>
+<tr><td>Gratuity</td><td>Mainland day rates by default; savings scheme as the alternative</td><td>ADGM Employment Regulations (2024 revision): confirm day rates and qualifying-scheme rules</td><td></td><td></td></tr>
+</table>
+<div class="pb"></div>
+<h2>3. Record retention (S-08)</h2>
+<p>Signed by counsel for each jurisdiction. Shown in the app under Privacy → &quot;How long records are kept&quot; with a &quot;Needs legal check&quot; badge until signed and <code>verified</code> is set to true in the pack. Erasure waits for the <b>longer</b> of the two periods.</p>
+<table><tr><th>Pack</th><th>Employee records</th><th>Payroll / tax records</th><th>Breach notice</th><th>Engineering check (27 Dec 2026)</th><th>Decision</th><th>Counsel (name, date)</th></tr>
+<tr><td>India (IN)</td><td>8 years</td><td>8 years</td><td>72 h</td><td>Companies Act 2013 s.128(5) books 8 years; DPDP Rules 2025 detailed breach report within 72 h</td><td></td><td></td></tr>
+<tr><td>UAE mainland (AE)</td><td><b>2 years</b> (was 5)</td><td>5 years</td><td>none set (PDPL regulations pending)</td><td>FDL 33/2021: worker files ≥ 2 years after end of service (MoHRE); VAT records 5 years</td><td></td><td></td></tr>
+<tr><td>DIFC (AE-DIFC)</td><td>6 years</td><td>6 years</td><td>72 h target</td><td>DIFC Employment Law 2/2019: 6 years after termination (secondary sources; check the article in the July 2025 consolidated text)</td><td></td><td></td></tr>
+<tr><td>ADGM (AE-ADGM)</td><td><b>2 years</b> (was 6)</td><td>5 years</td><td>72 h</td><td>ADGM Employment Regulations 2019 s.11: 2 years after termination; 2024 Regulations defer to DP Regulations 2021; VAT 5 years</td><td></td><td></td></tr>
+</table>
+<p>Sources checked: MoHRE employer awareness package; Gulf News summary of FDL 33/2021; ADGM Employment Regulations 2019 and EAO FAQs on assets.adgm.com; DIFC Employment Law texts on difc.ae; ADPF Guide for Entities (pension.gov.ae).</p>
+<div class="pb"></div>
+<h2>4. Arabic text</h2>
+<table><tr><th>Item</th><th>Decision</th><th>Reviewer (native speaker, date)</th></tr>
+<tr><td>Interface strings: <code>hrms-frontend/src/lib/i18n-ar.ts</code> (540 entries)</td><td></td><td></td></tr>
+<tr><td>Payslip and letter PDFs in Arabic</td><td></td><td></td></tr>
+</table>

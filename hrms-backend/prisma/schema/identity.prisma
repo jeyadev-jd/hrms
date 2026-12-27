@@ -25,12 +25,14 @@ model User {
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
-  employee      Employee?
-  sessions      Session[]
-  resetTokens   PasswordResetToken[]
-  roles         UserRole[]
-  overrides     UserPermissionOverride[]
-  notifications Notification[]
+  employee            Employee?
+  sessions            Session[]
+  delegationsGiven    ApprovalDelegation[]     @relation("DelegationFrom")
+  delegationsReceived ApprovalDelegation[]     @relation("DelegationTo")
+  resetTokens         PasswordResetToken[]
+  roles               UserRole[]
+  overrides           UserPermissionOverride[]
+  notifications       Notification[]
 
   @@map("users")
 }

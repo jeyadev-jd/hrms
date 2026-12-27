@@ -1,0 +1,57 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hrms
+          POSTGRES_PASSWORD: hrms_dev_password  # throwaway CI container; matches tests/global-setup.ts
+          POSTGRES_DB: hrms
+        ports: ['5544:5432']
+        options: >-
+          --health-cmd "pg_isready -U hrms" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: hrms-backend
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://hrms:hrms_dev_password@127.0.0.1:5544/hrms
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: hrms-backend/package-lock.json }
+      - run: npm ci
+      - run: npm run audit:check   # fails on high/critical advisories not in security/audit-allowlist.json
+      - run: psql "postgresql://hrms:hrms_dev_password@127.0.0.1:5544/hrms" -c 'CREATE DATABASE hrms_test'
+      - name: CI-only secrets (random per run)
+        run: |
+          cp .env.example .env
+          sed -i "s|^DATABASE_URL=.*|DATABASE_URL=$DATABASE_URL|" .env
+          for k in FIELD_ENCRYPTION_KEY ACCESS_TOKEN_SECRET; do
+            v=$(openssl rand -base64 32); sed -i "s|^$k=.*|$k=$v|" .env
+          done
+      - run: npx prisma generate
+      - run: npx tsc -p . --noEmit
+      - run: npm run contract:check   # runs the full test suite and fails on an API break (S-06)
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: hrms-frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: hrms-frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run audit:check
+      - run: npm run check:api   # generated client matches docs/api/openapi.json (S-06)
+      - run: npx tsc -b
+      - run: npx vite build

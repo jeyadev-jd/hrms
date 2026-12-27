@@ -1,0 +1,739 @@
+{
+ "/api/v1/anomalies": {
+  "items": [
+   {
+    "id": "id",
+    "ruleCode": "text",
+    "score": "number",
+    "details": {
+     "distanceM": "number"
+    },
+    "status": "text",
+    "outcome": null,
+    "notes": null,
+    "createdAt": "date",
+    "employee": {
+     "id": "id",
+     "code": "text",
+     "name": "text"
+    },
+    "event": {
+     "type": "text",
+     "punchedAt": "date"
+    }
+   }
+  ],
+  "page": "number",
+  "pageSize": "number",
+  "total": "number"
+ },
+ "/api/v1/anomaly-rules": {
+  "defaults": {
+   "GEO_FENCE": {},
+   "SHARED_DEVICE": {
+    "windowMinutes": "number"
+   },
+   "IMPOSSIBLE_TRAVEL": {
+    "maxKmh": "number"
+   },
+   "DUPLICATE_PUNCH": {
+    "withinMinutes": "number"
+   },
+   "UNUSUAL_TIME": {
+    "deviationMinutes": "number",
+    "minSamples": "number"
+   },
+   "REPEATED_REGULARISATION": {
+    "maxIn30Days": "number"
+   }
+  },
+  "items": []
+ },
+ "/api/v1/approvals/pending": {
+  "items": []
+ },
+ "/api/v1/approval-flows": {
+  "items": [
+   {
+    "requestType": "text",
+    "isActive": "boolean",
+    "steps": [
+     {
+      "level": "number",
+      "approverRule": "text",
+      "role": null,
+      "userId": null,
+      "minDays": null,
+      "escalateAfterH": "number"
+     }
+    ]
+   }
+  ]
+ },
+ "/api/v1/attendance/events": {
+  "items": [],
+  "nextCursor": null
+ },
+ "/api/v1/attendance/regularisations": {
+  "items": []
+ },
+ "/api/v1/shifts": {
+  "items": [
+   {
+    "id": "id",
+    "name": "text",
+    "startTime": "text",
+    "endTime": "text",
+    "breakMinutes": "number",
+    "graceMinutes": "number",
+    "otThresholdMin": "number",
+    "crossesMidnight": "boolean",
+    "isActive": "boolean"
+   }
+  ]
+ },
+ "/api/v1/auth/sessions": {
+  "items": [
+   {
+    "id": "id",
+    "ip": "text",
+    "userAgent": "text",
+    "createdAt": "date",
+    "lastSeenAt": "date",
+    "current": "boolean"
+   }
+  ]
+ },
+ "/api/v1/announcements": {
+  "items": []
+ },
+ "/api/v1/policies": {
+  "items": []
+ },
+ "/api/v1/dashboard": {
+  "date": "date",
+  "me": {
+   "today": null,
+   "shift": {
+    "name": "text",
+    "startTime": "text",
+    "endTime": "text"
+   },
+   "leaveBalances": [
+    {
+     "code": "text",
+     "name": "text",
+     "available": "number"
+    }
+   ],
+   "notifications": []
+  },
+  "pendingApprovals": [],
+  "team": {
+   "totalEmployees": "number",
+   "present": "number",
+   "onLeave": "number",
+   "absent": "number",
+   "onLeaveThisWeek": "number"
+  },
+  "openAnomalies": "number",
+  "recentActivity": [
+   {
+    "action": "text",
+    "module": "text",
+    "createdAt": "date",
+    "entityId": "id"
+   }
+  ]
+ },
+ "/api/v1/documents/expiring": {
+  "items": []
+ },
+ "/api/v1/employees": {
+  "items": [
+   {
+    "id": "id",
+    "employeeCode": "text",
+    "firstName": "text",
+    "lastName": "text",
+    "name": "text",
+    "workEmail": null,
+    "status": "text",
+    "employmentType": "text",
+    "joiningDate": "date",
+    "probationEndDate": null,
+    "lastWorkingDate": null,
+    "department": null,
+    "designation": null,
+    "location": {
+     "id": "id",
+     "name": "text"
+    }
+   }
+  ],
+  "page": "number",
+  "pageSize": "number",
+  "total": "number"
+ },
+ "/api/v1/directory": {
+  "items": [
+   {
+    "id": "id",
+    "name": "text",
+    "workEmail": null,
+    "designation": null,
+    "department": null
+   }
+  ],
+  "page": "number",
+  "pageSize": "number",
+  "total": "number"
+ },
+ "/api/v1/me/profile-change-requests": {
+  "items": []
+ },
+ "/api/v1/imports": {
+  "items": []
+ },
+ "/api/v1/leave-types": {
+  "items": [
+   {
+    "id": "id",
+    "code": "text",
+    "name": "text",
+    "isPaid": "boolean",
+    "annualQuota": "number",
+    "accrual": "text",
+    "carryForwardLimit": "number",
+    "encashable": "boolean",
+    "eligibility": {},
+    "isActive": "boolean"
+   }
+  ]
+ },
+ "/api/v1/leave/balances": {
+  "items": [
+   {
+    "leaveType": {
+     "id": "id",
+     "code": "text",
+     "name": "text"
+    },
+    "year": "number",
+    "allocated": "number",
+    "used": "number",
+    "pending": "number",
+    "available": "number"
+   }
+  ]
+ },
+ "/api/v1/leave/ledger": {
+  "items": [
+   {
+    "at": "date",
+    "leaveType": "text",
+    "entryType": "text",
+    "days": "number",
+    "leaveRequestId": null,
+    "note": "text"
+   }
+  ]
+ },
+ "/api/v1/leave-requests": {
+  "items": [],
+  "page": "number",
+  "pageSize": "number",
+  "total": "number"
+ },
+ "/api/v1/packs": {
+  "items": [
+   {
+    "code": "text",
+    "name": "text",
+    "country": "text",
+    "currency": "text",
+    "version": "text",
+    "defaultWeekend": [
+     "number"
+    ],
+    "settlementDue": {
+     "days": "number",
+     "workingDays": "boolean"
+    },
+    "claimTax": {
+     "kind": "text",
+     "label": "text",
+     "rates": [
+      "number"
+     ]
+    },
+    "documentTypes": [
+     {
+      "code": "text",
+      "label": "text",
+      "sensitive": "boolean",
+      "numberPattern": "text"
+     }
+    ],
+    "files": [
+     {
+      "code": "text",
+      "label": "text"
+     }
+    ],
+    "calculators": [
+     {
+      "code": "text",
+      "label": "text",
+      "obligation": null,
+      "isDefault": "boolean"
+     }
+    ],
+    "settings": [
+     "text"
+    ]
+   }
+  ]
+ },
+ "/api/v1/legal-entities": {
+  "items": [
+   {
+    "id": "id",
+    "code": "text",
+    "name": "text",
+    "country": "text",
+    "pack": "text",
+    "packFrom": "date",
+    "packHistory": [],
+    "currency": "text",
+    "locale": "text",
+    "timeZone": "text",
+    "weekendDays": [
+     "number"
+    ],
+    "registrations": {
+     "gstin": "text"
+    },
+    "calculatorChoices": {},
+    "isActive": "boolean"
+   }
+  ]
+ },
+ "/api/v1/me/jurisdiction": {
+  "entity": {
+   "id": "id",
+   "code": "text",
+   "name": "text"
+  },
+  "pack": "text",
+  "currency": "text",
+  "locale": "text",
+  "region": "text",
+  "zone": null,
+  "claimTax": {
+   "kind": "text",
+   "label": "text",
+   "rates": [
+    "number"
+   ]
+  }
+ },
+ "/api/v1/departments": {
+  "items": [
+   {
+    "id": "id",
+    "code": "text",
+    "name": "text",
+    "isActive": "boolean",
+    "parentId": null,
+    "head": null
+   }
+  ]
+ },
+ "/api/v1/designations": {
+  "items": [
+   {
+    "id": "id",
+    "code": "text",
+    "name": "text",
+    "grade": "text",
+    "isActive": "boolean"
+   }
+  ]
+ },
+ "/api/v1/locations": {
+  "items": [
+   {
+    "id": "id",
+    "name": "text",
+    "address": null,
+    "state": "text",
+    "zone": null,
+    "legalEntity": {
+     "id": "id",
+     "code": "text"
+    },
+    "timeZone": "text",
+    "geoFence": {
+     "lat": "number",
+     "lng": "number",
+     "radiusM": "number",
+     "block": "boolean"
+    },
+    "isActive": "boolean"
+   }
+  ]
+ },
+ "/api/v1/weekly-offs": {
+  "items": [
+   {
+    "id": "id",
+    "locationId": "id",
+    "shiftId": null,
+    "weekday": "number",
+    "weekOfMonth": null
+   }
+  ]
+ },
+ "/api/v1/gst/state-codes": {
+  "items": [
+   {
+    "code": "text",
+    "name": "text"
+   }
+  ]
+ },
+ "/api/v1/me": {
+  "id": "id",
+  "email": "text",
+  "mfaEnabled": "boolean",
+  "mustChangePassword": "boolean",
+  "lastLoginAt": "date",
+  "employee": {
+   "id": "id",
+   "code": "text",
+   "name": "text",
+   "department": "text",
+   "designation": "text"
+  },
+  "roles": [
+   "text"
+  ],
+  "permissions": {
+   "users:export": "text",
+   "roles:create": "text",
+   "roles:read": "text",
+   "roles:update": "text",
+   "roles:delete": "text",
+   "roles:approve": "text",
+   "roles:export": "text",
+   "settings:create": "text",
+   "settings:read": "text",
+   "settings:update": "text",
+   "settings:approve": "text",
+   "settings:export": "text",
+   "employees:read": "text",
+   "employee_sensitive:read": "text"
+  }
+ },
+ "/api/v1/notifications": {
+  "unread": "number",
+  "items": [],
+  "nextCursor": null
+ },
+ "/api/v1/audit-logs": {
+  "items": [
+   {
+    "id": "text",
+    "at": "date",
+    "actorId": "text",
+    "role": null,
+    "action": "text",
+    "module": "text",
+    "entityId": "id",
+    "oldValue": null,
+    "newValue": null,
+    "ip": "text",
+    "requestId": "id",
+    "result": "text"
+   }
+  ],
+  "nextCursor": "text"
+ },
+ "/api/v1/settings": {
+  "items": [
+   {
+    "key": "text",
+    "label": "text",
+    "owner": "text",
+    "pack": "text",
+    "help": "text",
+    "fields": [
+     {
+      "name": "text",
+      "label": "text",
+      "type": "text",
+      "default": "text",
+      "max": "number"
+     }
+    ],
+    "value": {
+     "name": "text",
+     "logoUrl": "text",
+     "financialYearStartMonth": "number",
+     "timeZone": "text"
+    },
+    "saved": {
+     "name": "text",
+     "timeZone": "text",
+     "financialYearStartMonth": "number"
+    },
+    "isDefault": "boolean",
+    "validFrom": "date",
+    "updatedAt": "date"
+   }
+  ],
+  "keys": [
+   "text"
+  ]
+ },
+ "/api/v1/me/consents": {
+  "noticeVersion": "text",
+  "items": [
+   {
+    "purpose": "text",
+    "granted": "boolean",
+    "noticeVersion": null,
+    "at": null
+   }
+  ],
+  "history": []
+ },
+ "/api/v1/me/data-export": {
+  "generatedAt": "date",
+  "noticeVersion": "text",
+  "profile": {
+   "employeeCode": "text",
+   "firstName": "text",
+   "lastName": "text",
+   "workEmail": "text",
+   "phone": null,
+   "gender": null,
+   "dateOfBirth": null,
+   "joiningDate": "date",
+   "department": "text",
+   "designation": "text",
+   "location": "text",
+   "pan": null,
+   "aadhaar": null,
+   "uan": "text"
+  },
+  "addresses": [],
+  "emergencyContacts": [],
+  "bankAccounts": [],
+  "employmentHistory": [],
+  "consents": [],
+  "documents": [],
+  "leaveRequests": [],
+  "attendanceLast2Years": [],
+  "payslips": []
+ },
+ "/api/v1/me/data-requests": {
+  "items": []
+ },
+ "/api/v1/data-requests": {
+  "retention": {
+   "employeeRecordYears": "number",
+   "geoDays": "number",
+   "deletedDocumentDays": "number",
+   "auditYears": "number"
+  },
+  "items": []
+ },
+ "/api/v1/permissions": {
+  "resources": [
+   "text"
+  ],
+  "actions": [
+   "text"
+  ],
+  "scopes": [
+   "text"
+  ]
+ },
+ "/api/v1/roles": {
+  "items": [
+   {
+    "id": "id",
+    "name": "text",
+    "description": "text",
+    "isSystem": "boolean",
+    "requiresMfa": "boolean",
+    "permissions": [
+     {
+      "resource": "text",
+      "action": "text",
+      "scope": "text"
+     }
+    ]
+   }
+  ]
+ },
+ "/api/v1/users": {
+  "items": [
+   {
+    "id": "id",
+    "email": "text",
+    "isActive": "boolean",
+    "mfaEnabled": "boolean",
+    "lastLoginAt": "date",
+    "roles": [
+     "text"
+    ],
+    "employeeId": "id"
+   }
+  ],
+  "page": "number",
+  "pageSize": "number",
+  "total": "number"
+ },
+ "/api/v1/reports/leave": {
+  "columns": [
+   {
+    "key": "text",
+    "label": "text"
+   }
+  ],
+  "items": [
+   {
+    "code": "text",
+    "name": "text",
+    "department": "text",
+    "leaveType": "text",
+    "allocated": "number",
+    "used": "number",
+    "pending": "number",
+    "available": "number"
+   }
+  ]
+ },
+ "/api/v1/reports/trends": {
+  "items": [
+   {
+    "month": "text",
+    "headcount": "number",
+    "joiners": "number",
+    "leavers": "number",
+    "turnoverPct": "number",
+    "absenteeismPct": "number"
+   }
+  ]
+ },
+ "/api/v1/tax-declarations": {
+  "items": []
+ },
+ "/api/v1/salary-components": {
+  "items": [
+   {
+    "id": "id",
+    "code": "text",
+    "name": "text",
+    "kind": "text",
+    "calc": "text",
+    "percent": null,
+    "isTaxable": "boolean",
+    "isPfWage": "boolean",
+    "isEsiWage": "boolean",
+    "sortOrder": "number",
+    "isActive": "boolean"
+   }
+  ]
+ },
+ "/api/v1/payroll/statutory": {
+  "rates": {
+   "pfWageCeiling": "number",
+   "pfEmployeeRate": "number",
+   "pfEmployerRate": "number",
+   "epsRate": "number",
+   "pfOnActualWage": "boolean",
+   "edliRate": "number",
+   "edliAdminRate": "number",
+   "pfAdminRate": "number",
+   "esiWageThreshold": "number",
+   "esiEmployeeRate": "number",
+   "esiEmployerRate": "number",
+   "esiDailyExemption": "number",
+   "validFrom": null
+  },
+  "defaults": {
+   "pfWageCeiling": "number",
+   "pfEmployeeRate": "number",
+   "pfEmployerRate": "number",
+   "epsRate": "number",
+   "pfOnActualWage": "boolean",
+   "edliRate": "number",
+   "edliAdminRate": "number",
+   "pfAdminRate": "number",
+   "esiWageThreshold": "number",
+   "esiEmployeeRate": "number",
+   "esiEmployerRate": "number",
+   "esiDailyExemption": "number"
+  },
+  "ptSlabs": [
+   {
+    "state": "text",
+    "minSalary": "number",
+    "maxSalary": "number",
+    "amount": "number",
+    "month": null,
+    "gender": null
+   }
+  ],
+  "taxSlabs": [
+   {
+    "fyStartYear": "number",
+    "regime": "text",
+    "standardDeduction": "number",
+    "rebateLimit": "number",
+    "rebateMax": "number",
+    "cessRate": "number",
+    "slabs": [
+     {
+      "rate": "number",
+      "upTo": "number"
+     }
+    ]
+   }
+  ]
+ },
+ "/api/v1/payroll-runs": {
+  "items": [],
+  "page": "number",
+  "pageSize": "number",
+  "total": "number"
+ },
+ "/api/v1/payslips": {
+  "items": [],
+  "page": "number",
+  "pageSize": "number",
+  "total": "number"
+ },
+ "/api/v1/reimbursements": {
+  "items": [],
+  "page": "number",
+  "pageSize": "number",
+  "total": "number"
+ },
+ "/api/v1/overtime-requests": {
+  "items": [],
+  "page": "number",
+  "pageSize": "number",
+  "total": "number"
+ },
+ "/api/v1/comp-off-requests": {
+  "items": [],
+  "page": "number",
+  "pageSize": "number",
+  "total": "number"
+ }
+}

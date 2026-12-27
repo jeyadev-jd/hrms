@@ -8,7 +8,7 @@ import { audit } from '../../lib/audit';
 import { notify } from '../../lib/jobs';
 import { badRequest, forbidden, notFound, unprocessable } from '../../lib/errors';
 import { toDate, ymd, zonedInstant } from '../../lib/dates';
-import { cursorQuery } from '../../lib/pagination';
+import { cursorQuery, encodeCursor, listPageQuery, pageArgs, pageResult } from '../../lib/pagination';
 import { permit } from '../../middleware/core';
 import { idempotent } from '../../middleware/idempotency';
 import { assertEmployeeInScope, can, employeeScopeWhere } from '../rbac/rbac.service';
@@ -71,7 +71,7 @@ attendanceRouter.get('/attendance/events', permit('attendance:read'), async (req
   });
   const more = rows.length > q.limit;
   const items = rows.slice(0, q.limit);
-  res.json({ items: items.map((e) => ({ type: e.type, punchedAt: e.punchedAt, source: e.source })), nextCursor: more ? items.at(-1)!.id.toString() : null });
+  res.json({ items: items.map((e) => ({ type: e.type, punchedAt: e.punchedAt, source: e.source })), nextCursor: more ? encodeCursor(items.at(-1)!.id) : null });
 });
 
 attendanceRouter.patch('/attendance/days/:employeeId/:date', permit('attendance:update'), async (req, res) => {
@@ -117,10 +117,14 @@ attendanceRouter.post('/attendance/regularisations', permit('attendance:create')
 });
 
 attendanceRouter.get('/attendance/regularisations', permit('attendance:read'), async (req, res) => {
-  const q = parse(z.object({ status: z.enum(['pending', 'approved', 'rejected', 'cancelled']).optional() }).strict(), req.query);
+  const q = parse(z.object({ ...listPageQuery, status: z.enum(['pending', 'approved', 'rejected', 'cancelled']).optional() }).strict(), req.query);
   const scope = await employeeScopeWhere(req.auth!, 'attendance:read');
-  const rows = await prisma.attendanceRegularisation.findMany({ where: { employee: scope, status: q.status }, include: { employee: { select: { publicId: true, firstName: true } } }, orderBy: { id: 'desc' }, take: 100 });
-  res.json({ items: rows.map((r) => ({ id: r.publicId, employee: { id: r.employee.publicId, name: r.employee.firstName }, date: ymd(r.date), requestedIn: r.requestedIn, requestedOut: r.requestedOut, reason: r.reason, status: r.status })) });
+  const where = { employee: scope, status: q.status };
+  const [rows, total] = await Promise.all([
+    prisma.attendanceRegularisation.findMany({ where, include: { employee: { select: { publicId: true, firstName: true } } }, orderBy: { id: 'desc' }, ...pageArgs(q) }),
+    prisma.attendanceRegularisation.count({ where }),
+  ]);
+  res.json(pageResult(rows.map((r) => ({ id: r.publicId, employee: { id: r.employee.publicId, name: r.employee.firstName }, date: ymd(r.date), requestedIn: r.requestedIn, requestedOut: r.requestedOut, reason: r.reason, status: r.status })), total, q));
 });
 
 registerApprovalHandler('regularisation', {

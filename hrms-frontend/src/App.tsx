@@ -24,12 +24,15 @@ import Flows from './pages/admin/Flows';
 import Statutory from './pages/admin/Statutory';
 import Roles from './pages/admin/Roles';
 import Settings from './pages/admin/Settings';
+import Templates from './pages/admin/Templates';
 import Entities from './pages/admin/Entities';
 import Announcements from './pages/Announcements';
 import Reports from './pages/Reports';
 import Imports from './pages/Imports';
 import Privacy from './pages/Privacy';
 import TaxDeclaration from './pages/TaxDeclaration';
+import { HrRequests, LetterTemplates, TeamAttendance } from './pages/HrExtras';
+import { tt } from './lib/i18n';
 
 const qc = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2 } },
@@ -67,7 +70,7 @@ function Guest() {
   return useAuth((s) => s.me) ? <Navigate to="/" replace /> : <Outlet />;
 }
 
-const NotFound = () => <div className="py-20 text-center"><div className="num text-[2.5rem] font-semibold text-brand-600">404</div><p className="text-muted">Page not found.</p></div>;
+const NotFound = () => <div className="py-20 text-center"><div className="num text-[2.5rem] font-semibold text-brand-600">404</div><p className="text-muted">{tt("Page not found.")}</p></div>;
 
 const router = createBrowserRouter([
   {
@@ -84,6 +87,8 @@ const router = createBrowserRouter([
               { index: true, Component: Dashboard },
               { path: 'attendance', Component: Attendance },
               { path: 'leave', Component: Leave },
+              { path: 'team-attendance', Component: TeamAttendance },
+              { path: 'hr-requests', Component: HrRequests },
               { path: 'approvals', Component: Approvals },
               { path: 'payslips', Component: () => <Payslips /> },
               { path: 'reimbursements', Component: Claims },
@@ -102,6 +107,8 @@ const router = createBrowserRouter([
                 { path: 'approval-flows', Component: Flows },
                 { path: 'statutory', Component: Statutory },
                 { path: 'roles', Component: Roles },
+                { path: 'templates', Component: Templates },
+                { path: 'letters', Component: LetterTemplates },
                 { path: 'settings', Component: Settings },
               ] },
               { path: 'anomalies', Component: Anomalies },

@@ -1,7 +1,9 @@
 import { z, type ZodTypeAny } from 'zod';
+import { contractCapture, recordSchema } from './contract';
 import { badRequest } from './errors';
 
 export function parse<S extends ZodTypeAny>(schema: S, data: unknown): z.infer<S> {
+  if (contractCapture) recordSchema(schema, data); // S-06, test runs only
   const r = schema.safeParse(data);
   if (!r.success) {
     throw badRequest(

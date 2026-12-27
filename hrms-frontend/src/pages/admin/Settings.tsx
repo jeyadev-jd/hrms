@@ -4,6 +4,8 @@ import { api } from '../../lib/api';
 import { date } from '../../lib/format';
 import { Button, Input, Select, Textarea, Field, Card, Badge, ErrorText } from '../../components/ui';
 import { toast } from '../../components/toast';
+import { call } from '../../lib/api-client';
+import { tt } from '../../lib/i18n';
 
 type FieldDecl = { name: string; label: string; type: 'number' | 'integer' | 'boolean' | 'enum' | 'string' | 'json'; default: unknown; min?: number; max?: number; options?: string[]; help?: string };
 type Setting = { key: string; label: string; owner: 'system' | 'hr'; pack: string; help: string; fields: FieldDecl[]; value: Record<string, unknown>; isDefault: boolean; updatedAt: string | null };
@@ -48,13 +50,13 @@ function SettingCard({ s, onSaved }: { s: Setting; onSaved: () => void }) {
         try { value[f.name] = JSON.parse(t); } catch { setErr(new Error(`${f.label}: not valid JSON`)); return; }
       } else value[f.name] = t;
     }
-    try { await api(`/settings/${s.key}`, { method: 'PUT', body: { value } }); toast.ok('Saved'); onSaved(); } catch (e) { setErr(e); }
+    try { await call('/settings/{key}', 'put', { path: { key: s.key }, body: { value } }); toast.ok('Saved'); onSaved(); } catch (e) { setErr(e); }
   };
 
   return (
     <Card
-      title={<span className="flex items-center gap-2">{s.label} {s.pack !== 'core' && <Badge>{({ IN: 'India', AE: 'UAE', 'AE-DIFC': 'DIFC' } as Record<string, string>)[s.pack] ?? s.pack}</Badge>} {s.owner === 'system' && <Badge>Super Admin</Badge>}</span>}
-      action={<Button size="sm" variant="primary" disabled={!dirty} onClick={save}>Save</Button>}
+      title={<span className="flex items-center gap-2">{s.label} {s.pack !== 'core' && <Badge>{({ IN: 'India', AE: 'UAE', 'AE-DIFC': 'DIFC', 'AE-ADGM': 'ADGM' } as Record<string, string>)[s.pack] ?? s.pack}</Badge>} {s.owner === 'system' && <Badge>{tt("Super Admin")}</Badge>}</span>}
+      action={<Button size="sm" variant="primary" disabled={!dirty} onClick={save}>{tt("Save")}</Button>}
     >
       <p className="mb-3 text-label text-muted">{s.help}</p>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -63,7 +65,7 @@ function SettingCard({ s, onSaved }: { s: Setting; onSaved: () => void }) {
           const hint = f.help ?? (f.min !== undefined ? `${f.min}–${f.max}` : undefined);
           if (f.type === 'boolean') return (
             <Field key={f.name} label={f.label} hint={f.help}>
-              <Select value={form[f.name]} onChange={(e) => set(e.target.value)}><option value="true">Yes</option><option value="false">No</option></Select>
+              <Select value={form[f.name]} onChange={(e) => set(e.target.value)}><option value="true">{tt("Yes")}</option><option value="false">{tt("No")}</option></Select>
             </Field>
           );
           if (f.type === 'enum') return (

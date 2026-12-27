@@ -190,3 +190,21 @@ model DataRequest {
 
   @@map("data_requests")
 }
+
+/// N-02: employee resignation routed through approvals; approval records the separation.
+model SeparationRequest {
+  id              BigInt        @id @default(autoincrement())
+  publicId        String        @unique @default(uuid()) @map("public_id") @db.Uuid
+  employeeId      BigInt        @map("employee_id")
+  lastWorkingDate DateTime      @map("last_working_date") @db.Date
+  reason          String        @db.VarChar(1000)
+  status          RequestStatus @default(pending)
+  createdBy       BigInt        @map("created_by")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  employee  Employee          @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  approvals ApprovalRequest[]
+
+  @@index([employeeId, status])
+  @@map("separation_requests")
+}

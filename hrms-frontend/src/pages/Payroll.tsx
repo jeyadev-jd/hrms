@@ -2,12 +2,16 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { ArrowLeft, Download, Plus } from 'lucide-react';
-import { api, download, qs, ApiError } from '../lib/api';
+import { api, download, qs, ApiError, type Paged } from '../lib/api';
 import { useCan } from '../lib/auth';
 import { money, monthLabel } from '../lib/format';
 import { cx, Button, Input, Select, Field, Card, Badge, Status, Skeleton, PageLoader, PageHeader, Stat, Table, Pager, Modal, ErrorText } from '../components/ui';
+import { EmployeeSelect } from '../components/EmployeeSelect';
 import { toast } from '../components/toast';
 import { SlipView, type Slip } from './Payslips';
+import { LopOverrideButton } from './HrExtras';
+import { call } from '../lib/api-client';
+import { tt } from '../lib/i18n';
 
 /** Core totals plus pack-declared ones (India: epf, eps, esi, pt, tds; UAE: pension). */
 type Totals = { employees: number; gross: number; deductions: number; net: number; employerCost: number; currency?: string; pack?: string; skipped: { employee: string; reason: string }[] } & Record<string, unknown>;
@@ -26,20 +30,20 @@ export default function PayrollRuns() {
   const [period, setPeriod] = useState(prev.toLocaleDateString('en-CA').slice(0, 7));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
-  const ents = useQuery({ queryKey: ['legal-entities'], enabled: open, queryFn: () => api<{ items: { id: string; code: string; name: string; isActive: boolean }[] }>('/legal-entities') });
+  const ents = useQuery({ queryKey: ['legal-entities'], enabled: open, queryFn: () => call('/legal-entities', 'get') });
   const [entity, setEntity] = useState('');
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null);
-    try { await api('/payroll-runs', { method: 'POST', idempotent: true, body: { period, ...(entity ? { legalEntityId: entity } : {}) } }); qc.invalidateQueries({ queryKey: ['runs'] }); setOpen(false); toast.ok('Run created'); }
+    try { await call('/payroll-runs', 'post', { body: { period, ...(entity ? { legalEntityId: entity } : {}) }, idempotent: true }); qc.invalidateQueries({ queryKey: ['runs'] }); setOpen(false); toast.ok('Run created'); }
     catch (e) { setErr(e); } finally { setBusy(false); }
   };
 
   return (
     <>
-      <PageHeader title="Payroll runs" actions={can('payroll_runs:create', 'all') && <>
-        <Button onClick={() => setOff(true)}>Final settlement</Button>
-        <Button variant="primary" onClick={() => setOpen(true)}><Plus className="size-4" />New run</Button>
+      <PageHeader title={tt("Payroll runs")} actions={can('payroll_runs:create', 'all') && <>
+        <Button onClick={() => setOff(true)}>{tt("Final settlement")}</Button>
+        <Button variant="primary" onClick={() => setOpen(true)}><Plus className="size-4" />{tt("New run")}</Button>
       </>} />
       <Card pad={false}>
         <Table stackOnMobile head={['Month', 'Entity', 'Status', 'Employees', 'Gross', 'Net pay', 'Employer cost', '']} emptyText="No payroll runs yet." empty={data?.items.length === 0}>
@@ -47,30 +51,95 @@ export default function PayrollRuns() {
             <tr key={r.id}>
               <td>
                 <Link to={`/payroll/${r.id}`} className="font-semibold hover:text-brand-700">{monthLabel(r.period)}</Link>
-                {r.kind === 'off_cycle' && <div className="text-xs text-muted">Off-cycle · {r.reason === 'final_settlement' ? 'Final settlement' : 'Correction'}{r.dueDate && ` · due ${r.dueDate}`}</div>}
+                {r.kind === 'off_cycle' && <div className="text-xs text-muted">{tt("Off-cycle ·")} {r.reason === 'final_settlement' ? tt("Final settlement") : tt("Correction")}{r.dueDate && ` · due ${r.dueDate}`}</div>}
               </td>
-              <td data-label="Entity">{r.entity?.code ?? '—'}</td>
+              <td data-label={tt("Entity")}>{r.entity?.code ?? '—'}</td>
               <td className="record-status"><Status value={r.status} /></td>
-              <td data-label="Employees" className="num">{r.totals?.employees ?? '—'}</td>
-              <td data-label="Gross" className="num">{money(r.totals?.gross, r.currency)}</td>
-              <td data-label="Net pay" className="num font-semibold">{money(r.totals?.net, r.currency)}</td>
-              <td data-label="Employer cost" className="num text-muted">{money(r.totals?.employerCost, r.currency)}</td>
-              <td className="text-right"><Link to={`/payroll/${r.id}`} className="text-label font-semibold text-brand-700">Open</Link></td>
+              <td data-label={tt("Employees")} className="num">{r.totals?.employees ?? '—'}</td>
+              <td data-label={tt("Gross")} className="num">{money(r.totals?.gross, r.currency)}</td>
+              <td data-label={tt("Net pay")} className="num font-semibold">{money(r.totals?.net, r.currency)}</td>
+              <td data-label={tt("Employer cost")} className="num text-muted">{money(r.totals?.employerCost, r.currency)}</td>
+              <td className="text-end"><Link to={`/payroll/${r.id}`} className="text-label font-semibold text-brand-700">{tt("Open")}</Link></td>
             </tr>
           ))}
         </Table>
         {data && <Pager page={page} pageSize={data.pageSize} total={data.total} onPage={setPage} />}
       </Card>
-      <Modal open={open} onClose={() => setOpen(false)} title="New payroll run">
+      <Modal open={open} onClose={() => setOpen(false)} title={tt("New payroll run")}>
         <form onSubmit={create} className="space-y-3">
-          <Field label="Month"><Input type="month" required value={period} onChange={(e) => setPeriod(e.target.value)} /></Field>
-          <Field label="Legal entity"><Select value={entity} onChange={(e) => setEntity(e.target.value)}>{ents.data?.items.filter((x) => x.isActive).map((x, i) => <option key={x.id} value={i === 0 ? '' : x.id}>{x.code} · {x.name}</option>)}</Select></Field>
+          <Field label={tt("Month")}><Input type="month" required value={period} onChange={(e) => setPeriod(e.target.value)} /></Field>
+          <Field label={tt("Legal entity")}><Select value={entity} onChange={(e) => setEntity(e.target.value)}>{ents.data?.items.filter((x) => x.isActive).map((x, i) => <option key={x.id} value={i === 0 ? '' : x.id}>{x.code} · {x.name}</option>)}</Select></Field>
           <ErrorText error={err} />
-          <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button><Button variant="primary" loading={busy}>Create</Button></div>
+          <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => setOpen(false)}>{tt("Cancel")}</Button><Button variant="primary" loading={busy}>{tt("Create")}</Button></div>
         </form>
       </Modal>
       <OffCycleModal open={off} onClose={() => setOff(false)} />
+      {can('payroll_runs:read', 'all') && <Adjustments />}
     </>
+  );
+}
+
+type Adj = { id: string; period: string; kind: 'earning' | 'deduction'; code: string; label: string; amount: number; isTaxable: boolean; reason: string;
+  source: 'claim' | 'manual'; run: { id: string; status: string } | null; employee: { id: string; code: string; name: string } };
+const blankAdj = { employeeId: '', kind: 'earning' as const, code: '', label: '', amount: '', isTaxable: true, reason: '' };
+
+/** FR-PAY-006 / N-05: one-off earnings and deductions for a month (bonus, arrears, recovery). Locked months cannot change. */
+function Adjustments() {
+  const can = useCan();
+  const qc = useQueryClient();
+  const next = new Date(); next.setDate(1);
+  const [period, setPeriod] = useState(next.toLocaleDateString('en-CA').slice(0, 7));
+  const [page, setPage] = useState(1);
+  const { data, isLoading } = useQuery({ queryKey: ['adjustments', period, page], queryFn: () => api<Paged<Adj>>(`/payroll/adjustments${qs({ period, page })}`) });
+  const [form, setForm] = useState<typeof blankAdj | null>(null);
+  const [kindSel, setKindSel] = useState<'earning' | 'deduction'>('earning');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>(null);
+  const refresh = () => qc.invalidateQueries({ queryKey: ['adjustments'] });
+  const locked = (a: Adj) => a.source === 'claim' || (!!a.run && ['finalised', 'paid'].includes(a.run.status));
+  const add = async (e: React.FormEvent) => {
+    e.preventDefault(); if (!form) return; setBusy(true); setErr(null);
+    try {
+      await call('/payroll/adjustments', 'post', { body: { ...form, kind: kindSel, period, amount: Number(form.amount), code: form.code.toUpperCase() }, idempotent: true });
+      toast.ok('Adjustment added'); refresh(); setForm(null);
+    } catch (e) { setErr(e); } finally { setBusy(false); }
+  };
+  const remove = async (a: Adj) => {
+    try { await call('/payroll/adjustments/{id}', 'delete', { path: { id: a.id } }); toast.ok('Removed'); refresh(); } catch (e) { toast.err(e); }
+  };
+  return (
+    <Card pad={false} className="mt-4" title={tt("Adjustments")}
+      action={<div className="flex items-center gap-2">
+        <Input type="month" aria-label={tt("Month")} value={period} onChange={(e) => setPeriod(e.target.value)} className="h-8 w-40" />
+        {can('payroll_runs:create', 'all') && <Button size="sm" variant="primary" onClick={() => { setForm({ ...blankAdj }); setKindSel('earning'); }}><Plus className="size-3.5" />{tt("Add")}</Button>}
+      </div>}>
+      <Table stackOnMobile head={['Employee', 'Item', 'Type', 'Amount', 'Source', '']} emptyText={isLoading ? '' : 'No adjustments for this month.'} empty={data?.items.length === 0}>
+        {data?.items.map((a) => (
+          <tr key={a.id}>
+            <td><span className="font-semibold">{a.employee.name}</span><div className="text-xs text-muted">{a.employee.code}</div></td>
+            <td data-label={tt("Item")}><span className="font-mono text-xs">{a.code}</span> {a.label}<div className="max-w-md truncate text-xs text-muted" title={a.reason}>{a.reason}</div></td>
+            <td data-label={tt("Type")}>{a.kind === 'earning' ? tt("Earning") : tt("Deduction")}{!a.isTaxable && <span className="text-xs text-muted"> {tt("· not taxable")}</span>}</td>
+            <td data-label={tt("Amount")} className={`num font-semibold ${a.kind === 'deduction' ? 'text-danger' : ''}`}>{a.kind === 'deduction' ? '−' : ''}{money(a.amount)}</td>
+            <td data-label={tt("Source")}>{a.source === 'claim' ? tt("Claim payout") : tt("Manual")}{a.run && <div className="text-xs text-muted">run {a.run.status}</div>}</td>
+            <td className="text-end">{can('payroll_runs:delete', 'all') && !locked(a) && <Button size="sm" variant="ghost" onClick={() => remove(a)}>{tt("Remove")}</Button>}</td>
+          </tr>
+        ))}
+      </Table>
+      {data && <Pager page={data.page} pageSize={data.pageSize} total={data.total} onPage={setPage} />}
+      <Modal open={!!form} onClose={() => setForm(null)} title={`New adjustment · ${monthLabel(`${period}-01`)}`} width="max-w-lg">
+        {form && <form onSubmit={add} className="grid gap-3 sm:grid-cols-2">
+          <Field label={tt("Employee")} className="col-span-full"><EmployeeSelect required value={form.employeeId} onChange={(employeeId) => setForm((f) => f && { ...f, employeeId })} /></Field>
+          <Field label={tt("Type")}><Select value={kindSel} onChange={(e) => setKindSel(e.target.value as 'earning' | 'deduction')}><option value="earning">{tt("Earning")}</option><option value="deduction">Deduction (recovery)</option></Select></Field>
+          <Field label={tt("Amount")}><Input required type="number" min="0.01" step="0.01" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className="num" /></Field>
+          <Field label={tt("Code")} hint={tt("e.g. BONUS, ARREARS")}><Input required maxLength={20} pattern="[A-Za-z0-9_]+" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} className="font-mono" /></Field>
+          <Field label={tt("Label on payslip")}><Input required maxLength={120} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} /></Field>
+          <Field label={tt("Reason")} className="col-span-full"><Input required minLength={3} maxLength={500} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} /></Field>
+          <label className="col-span-full flex items-center gap-2"><input type="checkbox" className="size-4 accent-brand-600" checked={form.isTaxable} onChange={(e) => setForm({ ...form, isTaxable: e.target.checked })} />{tt("Taxable")}</label>
+          <div className="col-span-full"><ErrorText error={err} /></div>
+          <div className="col-span-full flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => setForm(null)}>{tt("Cancel")}</Button><Button variant="primary" loading={busy}>{tt("Add")}</Button></div>
+        </form>}
+      </Modal>
+    </Card>
   );
 }
 
@@ -83,14 +152,14 @@ function OffCycleModal({ open, onClose }: { open: boolean; onClose: () => void }
   const [err, setErr] = useState<unknown>(null);
   const create = async () => {
     setBusy(true); setErr(null);
-    try { await api('/payroll-runs/off-cycle', { method: 'POST', idempotent: true, body: { employeeIds: ids, reason: 'final_settlement' } }); qc.invalidateQueries({ queryKey: ['runs'] }); setIds([]); onClose(); toast.ok('Settlement run created'); }
+    try { await call('/payroll-runs/off-cycle', 'post', { body: { employeeIds: ids, reason: 'final_settlement' }, idempotent: true }); qc.invalidateQueries({ queryKey: ['runs'] }); setIds([]); onClose(); toast.ok('Settlement run created'); }
     catch (e) { setErr(e); } finally { setBusy(false); }
   };
   const people = (data?.items ?? []).filter((e) => e.lastWorkingDate);
   return (
-    <Modal open={open} onClose={onClose} title="Final settlement">
+    <Modal open={open} onClose={onClose} title={tt("Final settlement")}>
       <div className="space-y-2">
-        {people.length === 0 && <p className="text-muted">No one with a last working day.</p>}
+        {people.length === 0 && <p className="text-muted">{tt("No one with a last working day.")}</p>}
         {people.map((e) => (
           <label key={e.id} className="flex items-center gap-2">
             <input type="checkbox" className="size-4 accent-brand-600" checked={ids.includes(e.id)} onChange={(x) => setIds(x.target.checked ? [...ids, e.id] : ids.filter((i) => i !== e.id))} />
@@ -98,7 +167,7 @@ function OffCycleModal({ open, onClose }: { open: boolean; onClose: () => void }
           </label>
         ))}
         <ErrorText error={err} />
-        <div className="flex justify-end gap-2 pt-2"><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!ids.length} loading={busy} onClick={create}>Create</Button></div>
+        <div className="flex justify-end gap-2 pt-2"><Button variant="ghost" onClick={onClose}>{tt("Cancel")}</Button><Button variant="primary" disabled={!ids.length} loading={busy} onClick={create}>{tt("Create")}</Button></div>
       </div>
     </Modal>
   );
@@ -107,7 +176,7 @@ function OffCycleModal({ open, onClose }: { open: boolean; onClose: () => void }
 const CORE_TOTALS = new Set(['employees', 'gross', 'deductions', 'net', 'employerCost']);
 const TOTAL_LABELS: Record<string, string> = { epf: 'EPF', eps: 'EPS', esi: 'ESI', pt: 'Prof. tax', tds: 'TDS', pension: 'Pension' };
 const FILES = [
-  ['register', 'Register'], ['bank', 'Bank (NEFT)'], ['pf-ecr', 'PF ECR'], ['esi', 'ESI'], ['pt', 'PT'], ['tds', 'TDS (24Q / 138)'],
+  ['register', tt("Register")], ['bank', tt("Bank (NEFT)")], ['pf-ecr', 'PF ECR'], ['esi', 'ESI'], ['pt', 'PT'], ['tds', 'TDS (24Q / 138)'],
 ] as const;
 
 export function PayrollRun() {
@@ -116,7 +185,7 @@ export function PayrollRun() {
   const qc = useQueryClient();
   const run = useQuery({ queryKey: ['run', id], queryFn: () => api<Run>(`/payroll-runs/${id}`) });
   const [page, setPage] = useState(1);
-  const slips = useQuery({ queryKey: ['run-slips', id, page], enabled: !!run.data && run.data.status !== 'draft', queryFn: () => api<{ items: Slip[]; total: number; pageSize: number }>(`/payslips${qs({ runId: id, page, pageSize: 50 })}`) });
+  const slips = useQuery({ queryKey: ['run-slips', id, page], enabled: !!run.data && run.data.status !== 'draft', queryFn: () => call('/payslips', 'get', { query: { runId: id, page, pageSize: 50 } }) });
   const [busy, setBusy] = useState<string | null>(null);
   const [view, setView] = useState<string | null>(null);
   const [paid, setPaid] = useState(false);
@@ -150,11 +219,11 @@ export function PayrollRun() {
 
   return (
     <>
-      <Link to="/payroll" className="mb-3 inline-flex items-center gap-1 text-label font-semibold text-muted hover:text-ink"><ArrowLeft className="size-3.5" />Payroll runs</Link>
+      <Link to="/payroll" className="mb-3 inline-flex items-center gap-1 text-label font-semibold text-muted hover:text-ink"><ArrowLeft className="size-3.5" />{tt("Payroll runs")}</Link>
       <PageHeader title={monthLabel(r.period)} actions={can('payroll_runs:update', 'all') && <>
-        {['draft', 'review'].includes(r.status) && <Button loading={busy === 'process'} onClick={() => act('process')} variant={r.status === 'draft' ? 'primary' : 'secondary'}>{r.status === 'draft' ? 'Process' : 'Re-process'}</Button>}
-        {r.status === 'review' && <Button variant="primary" loading={busy === 'finalise'} onClick={() => act('finalise')}>Finalise</Button>}
-        {r.status === 'finalised' && <Button variant="primary" onClick={() => setPaid(true)}>Mark paid</Button>}
+        {['draft', 'review'].includes(r.status) && <Button loading={busy === 'process'} onClick={() => act('process')} variant={r.status === 'draft' ? 'primary' : 'secondary'}>{r.status === 'draft' ? tt("Process") : tt("Re-process")}</Button>}
+        {r.status === 'review' && <Button variant="primary" loading={busy === 'finalise'} onClick={() => act('finalise')}>{tt("Finalise")}</Button>}
+        {r.status === 'finalised' && <Button variant="primary" onClick={() => setPaid(true)}>{tt("Mark paid")}</Button>}
       </>} />
 
       <ol className="mb-5 flex flex-wrap items-center gap-2 text-label">
@@ -165,24 +234,24 @@ export function PayrollRun() {
             {i < STEPS.length - 1 && <span className={cx('h-px w-8', i < step ? 'bg-brand' : 'bg-line')} />}
           </li>
         ))}
-        {r.paymentRef && <span className="ml-2 text-muted">Ref {r.paymentRef}</span>}
+        {r.paymentRef && <span className="ms-2 text-muted">{tt("Ref")} {r.paymentRef}</span>}
       </ol>
-      {r.kind === 'off_cycle' && <p className="mb-4 text-label text-muted">Off-cycle {r.reason === 'final_settlement' ? 'final settlement' : 'correction'} for {r.employeeCount} {r.employeeCount === 1 ? 'person' : 'people'}{r.dueDate && <> · pay by <b>{r.dueDate}</b></>}</p>}
-      {r.status === 'review' && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-label text-amber-800">A second person finalises unless the payroll policy allows otherwise. Once finalised, payslips can't change.</p>}
-      <Modal open={self} onClose={() => setSelf(false)} title="Finalise your own run">
+      {r.kind === 'off_cycle' && <p className="mb-4 text-label text-muted">{tt("Off-cycle")} {r.reason === 'final_settlement' ? 'final settlement' : 'correction'} for {r.employeeCount} {r.employeeCount === 1 ? 'person' : 'people'}{r.dueDate && <> {tt("· pay by")} <b>{r.dueDate}</b></>}</p>}
+      {r.status === 'review' && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-label text-amber-800">{tt("A second person finalises unless the payroll policy allows otherwise. Once finalised, payslips can't change.")}</p>}
+      <Modal open={self} onClose={() => setSelf(false)} title={tt("Finalise your own run")}>
         <div className="space-y-3">
-          <Field label="Reason" hint="Recorded in the audit log"><Input value={why} onChange={(e) => setWhy(e.target.value)} minLength={10} /></Field>
-          <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setSelf(false)}>Cancel</Button><Button variant="primary" disabled={why.trim().length < 10} loading={busy === 'finalise'} onClick={() => act('finalise', { selfReason: why })}>Finalise</Button></div>
+          <Field label={tt("Reason")} hint={tt("Recorded in the audit log")}><Input value={why} onChange={(e) => setWhy(e.target.value)} minLength={10} /></Field>
+          <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setSelf(false)}>{tt("Cancel")}</Button><Button variant="primary" disabled={why.trim().length < 10} loading={busy === 'finalise'} onClick={() => act('finalise', { selfReason: why })}>{tt("Finalise")}</Button></div>
         </div>
       </Modal>
 
       {t && (
         <>
           <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
-            <Stat label="Net payout" value={inr(t.net)} accent sub={`${t.employees} employees`} />
-            <Stat label="Gross" value={inr(t.gross)} />
-            <Stat label="Deductions" value={inr(t.deductions)} />
-            <Stat label="Employer cost" value={inr(t.employerCost)} />
+            <Stat label={tt("Net payout")} value={inr(t.net)} accent sub={`${t.employees} employees`} />
+            <Stat label={tt("Gross")} value={inr(t.gross)} />
+            <Stat label={tt("Deductions")} value={inr(t.deductions)} />
+            <Stat label={tt("Employer cost")} value={inr(t.employerCost)} />
           </div>
           <div className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-card)] border border-line bg-line sm:grid-cols-5 empty:hidden">
             {Object.entries(t).filter(([k, v]) => !CORE_TOTALS.has(k) && typeof v === 'number').map(([k, v]) => [TOTAL_LABELS[k] ?? k, v]).map(([k, v]) => (
@@ -196,28 +265,28 @@ export function PayrollRun() {
       {can('payroll_runs:export', 'all') && r.status !== 'draft' && (
         <div className="mb-4 flex flex-wrap gap-2">
           {FILES.filter(([f]) => isIndia || f === 'register').map(([f, label]) => (
-            <Button key={f} size="sm" disabled={f !== 'register' && !locked} onClick={() => file(f)} title={f !== 'register' && !locked ? 'Available after finalise' : undefined}>
+            <Button key={f} size="sm" disabled={f !== 'register' && !locked} onClick={() => file(f)} title={f !== 'register' && !locked ? tt("Available after finalise") : undefined}>
               <Download className="size-3.5" />{label}
             </Button>
           ))}
           {r.files?.map((f) => (
-            <Button key={f.code} size="sm" disabled={!locked} onClick={() => packFile(f)} title={!locked ? 'Available after finalise' : undefined}><Download className="size-3.5" />{f.label}</Button>
+            <Button key={f.code} size="sm" disabled={!locked} onClick={() => packFile(f)} title={!locked ? tt("Available after finalise") : undefined}><Download className="size-3.5" />{f.label}</Button>
           ))}
         </div>
       )}
 
       {r.status !== 'draft' && (
-        <Card pad={false} title="Payslips">
+        <Card pad={false} title={tt("Payslips")}>
           <Table stackOnMobile head={['Employee', 'Paid days', 'LOP', 'Gross', 'Deductions', 'Net', '']} emptyText="No payslips for this run." empty={slips.data?.items.length === 0}>
             {slips.data?.items.map((s) => (
               <tr key={s.id}>
                 <td><div className="font-semibold">{s.employee?.name}</div><div className="text-xs text-muted">{s.employee?.code}</div></td>
-                <td data-label="Paid days" className="num">{s.days.forSalary}</td>
-                <td data-label="LOP" className="num">{s.days.lop ? <Badge tone="amber">{s.days.lop}</Badge> : '0'}</td>
-                <td data-label="Gross" className="num">{inr(s.gross)}</td>
-                <td data-label="Deductions" className="num">{inr(s.deductions)}</td>
-                <td data-label="Net pay" className="num font-semibold">{inr(s.net)}</td>
-                <td className="record-status text-right"><Button size="sm" variant="ghost" onClick={() => setView(s.id)}>View</Button></td>
+                <td data-label={tt("Paid days")} className="num">{s.days.forSalary}</td>
+                <td data-label={tt("LOP")} className="num">{s.days.lop ? <Badge tone="amber">{s.days.lop}</Badge> : '0'}</td>
+                <td data-label={tt("Gross")} className="num">{inr(s.gross)}</td>
+                <td data-label={tt("Deductions")} className="num">{inr(s.deductions)}</td>
+                <td data-label={tt("Net pay")} className="num font-semibold">{inr(s.net)}</td>
+                <td className="record-status text-end whitespace-nowrap">{['draft', 'review'].includes(r.status) && can('payroll_runs:update', 'all') && <LopOverrideButton runId={id!} employeeId={s.employeeId} name={s.employee?.name ?? ''} current={s.days.lop} />}<Button size="sm" variant="ghost" onClick={() => setView(s.id)}>{tt("View")}</Button></td>
               </tr>
             ))}
           </Table>
@@ -225,13 +294,13 @@ export function PayrollRun() {
         </Card>
       )}
 
-      <Modal open={!!view} onClose={() => setView(null)} title="Payslip" width="max-w-2xl">
+      <Modal open={!!view} onClose={() => setView(null)} title={tt("Payslip")} width="max-w-2xl">
         {slip.data ? <SlipView s={slip.data} /> : <div className="space-y-3 py-2"><Skeleton className="h-5 w-40" /><Skeleton /><Skeleton /><Skeleton className="w-2/3" /></div>}
       </Modal>
-      <Modal open={paid} onClose={() => setPaid(false)} title="Mark as paid">
+      <Modal open={paid} onClose={() => setPaid(false)} title={tt("Mark as paid")}>
         <form onSubmit={(e) => { e.preventDefault(); act('mark-paid', { paymentRef: ref }); }} className="space-y-3">
-          <Field label="Bank / UTR reference"><Input required value={ref} onChange={(e) => setRef(e.target.value)} /></Field>
-          <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => setPaid(false)}>Cancel</Button><Button variant="primary" loading={busy === 'mark-paid'}>Confirm</Button></div>
+          <Field label={tt("Bank / UTR reference")}><Input required value={ref} onChange={(e) => setRef(e.target.value)} /></Field>
+          <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => setPaid(false)}>{tt("Cancel")}</Button><Button variant="primary" loading={busy === 'mark-paid'}>{tt("Confirm")}</Button></div>
         </form>
       </Modal>
     </>

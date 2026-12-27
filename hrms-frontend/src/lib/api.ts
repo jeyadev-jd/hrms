@@ -94,3 +94,6 @@ export async function openSigned(path: string) {
   const a = Object.assign(document.createElement('a'), { href: r.url, rel: 'noopener' });
   a.click();
 }
+
+/** D-07: page-based list response. */
+export type Paged<T> = { items: T[]; page: number; pageSize: number; total: number };

@@ -1,32 +1,90 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import type { Readable } from 'node:stream';
+import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { env } from '../config/env';
 import { badRequest } from './errors';
 
 /**
- * Local-disk object store (FR-DOC-003). Same interface an S3/MinIO adapter would offer:
- * put/get/remove by opaque key, plus short-lived signed download tokens.
- * Files live outside the web root and are never served statically.
+ * Object store (FR-DOC-003, CR-18). Two drivers behind one interface: put/get/stream/size/remove by opaque key,
+ * plus short-lived signed download tokens (below). Files are never served statically; downloads stream through the
+ * API after the signed token is checked.
+ * - local: files under STORAGE_DIR (single API instance only).
+ * - s3:    any S3-compatible store (AWS S3, SeaweedFS, MinIO). Shared by every API instance and the worker (NFR-SCL-001).
+ *          Objects are written with server-side encryption (S3_SSE, AES256 by default). Keys are random UUIDs, and
+ *          IfNoneMatch asks the store never to overwrite (AWS S3 honours it; some S3-compatible stores ignore it).
  */
-const root = path.resolve(env.STORAGE_DIR);
+const KEY_RE = /^[a-z0-9_-]+\/\d{4}\/[0-9a-f-]{36}$/;
+const checkKey = (key: string) => { if (!KEY_RE.test(key)) throw new Error('bad storage key'); return key; };
+const newKey = (prefix: string) => checkKey(`${prefix}/${new Date().getUTCFullYear()}/${randomUUID()}`);
 
-function full(key: string) {
-  if (!/^[a-z0-9_-]+\/\d{4}\/[0-9a-f-]{36}$/.test(key)) throw new Error('bad storage key');
-  return path.join(root, key);
+interface Driver {
+  put(key: string, data: Buffer): Promise<void>;
+  get(key: string): Promise<Buffer>;
+  stream(key: string): Promise<Readable>;
+  size(key: string): Promise<number>;
+  remove(key: string): Promise<void>;
+  ping(): Promise<void>;
 }
+
+const root = path.resolve(env.STORAGE_DIR);
+const full = (key: string) => path.join(root, checkKey(key));
+const localDriver: Driver = {
+  async put(key, data) {
+    await mkdir(path.dirname(full(key)), { recursive: true, mode: 0o700 });
+    await writeFile(full(key), data, { mode: 0o600, flag: 'wx' });
+  },
+  async get(key) { return readFile(full(key)); },
+  async stream(key) { await access(full(key)); return createReadStream(full(key)); },
+  async size(key) { return (await stat(full(key))).size; },
+  async remove(key) { await rm(full(key), { force: true }); },
+  async ping() { await mkdir(root, { recursive: true, mode: 0o700 }); await access(root); },
+};
+
+function s3Driver(): Driver {
+  if (!env.S3_BUCKET) throw new Error('STORAGE_DRIVER=s3 needs S3_BUCKET');
+  const client = new S3Client({
+    region: env.S3_REGION,
+    endpoint: env.S3_ENDPOINT,
+    forcePathStyle: env.S3_FORCE_PATH_STYLE,
+    credentials: env.S3_ACCESS_KEY_ID ? { accessKeyId: env.S3_ACCESS_KEY_ID, secretAccessKey: env.S3_SECRET_ACCESS_KEY ?? '' } : undefined,
+  });
+  const Bucket = env.S3_BUCKET;
+  return {
+    async put(key, data) {
+      // IfNoneMatch: never overwrite an existing object (same guarantee as the local driver's 'wx').
+      await client.send(new PutObjectCommand({ Bucket, Key: checkKey(key), Body: data, ...(env.S3_SSE === 'AES256' && { ServerSideEncryption: 'AES256' }), IfNoneMatch: '*' }));
+    },
+    async get(key) {
+      const r = await client.send(new GetObjectCommand({ Bucket, Key: checkKey(key) }));
+      return Buffer.from(await r.Body!.transformToByteArray());
+    },
+    async stream(key) { return (await client.send(new GetObjectCommand({ Bucket, Key: checkKey(key) }))).Body as Readable; },
+    async size(key) { return (await client.send(new HeadObjectCommand({ Bucket, Key: checkKey(key) }))).ContentLength ?? 0; },
+    async remove(key) { await client.send(new DeleteObjectCommand({ Bucket, Key: checkKey(key) })); },
+    async ping() { await client.send(new HeadObjectCommand({ Bucket, Key: 'health/0000/00000000-0000-0000-0000-000000000000' })).catch((e: { name?: string; $metadata?: { httpStatusCode?: number } }) => { if (e?.$metadata?.httpStatusCode !== 404 && e?.name !== 'NotFound') throw e; }); },
+  };
+}
+
+let driver: Driver | null = null;
+const d = () => (driver ??= env.STORAGE_DRIVER === 's3' ? s3Driver() : localDriver);
+/** Tests only: swap the driver. */
+export const setStorageDriver = (x: Driver | null) => { driver = x; };
+export const storageDriverName = () => env.STORAGE_DRIVER;
 
 export async function putObject(prefix: string, data: Buffer) {
-  const key = `${prefix}/${new Date().getUTCFullYear()}/${randomUUID()}`;
-  await mkdir(path.dirname(full(key)), { recursive: true, mode: 0o700 });
-  await writeFile(full(key), data, { mode: 0o600, flag: 'wx' });
+  const key = newKey(prefix);
+  await d().put(key, data);
   return key;
 }
-export const getObject = (key: string) => readFile(full(key));
-export const streamObject = (key: string) => createReadStream(full(key));
-export const objectSize = async (key: string) => (await stat(full(key))).size;
-export const removeObject = (key: string) => rm(full(key), { force: true });
+export const getObject = (key: string) => d().get(key);
+/** Resolves only when the object exists, so callers can 404 before sending headers. */
+export const streamObject = (key: string) => d().stream(key);
+export const objectSize = (key: string) => d().size(key);
+export const removeObject = (key: string) => d().remove(key);
+export const pingStorage = () => d().ping();
 
 // ---- signed download tokens: key|name|mime|expiry, HMAC with the access-token secret ----
 const sign = (s: string) => createHmac('sha256', env.ACCESS_TOKEN_SECRET).update(`file:${s}`).digest('base64url');

@@ -9,10 +9,10 @@ import { audit } from '../../lib/audit';
 import { notify } from '../../lib/jobs';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors';
 import { toDate, ymd } from '../../lib/dates';
-import { pageArgs, pageQuery, pageResult } from '../../lib/pagination';
+import { listPageQuery, pageArgs, pageQuery, pageResult } from '../../lib/pagination';
 import { permit } from '../../middleware/core';
 import { idempotent } from '../../middleware/idempotency';
-import { assertEmployeeInScope, employeeScopeWhere } from '../rbac/rbac.service';
+import { assertEmployeeInScope, can, employeeScopeWhere } from '../rbac/rbac.service';
 import { cancelApproval, registerApprovalHandler, startApproval } from '../approvals/approvals.service';
 import { nonWorkingDays } from '../attendance/calendar.service';
 import { lockBalance, post } from '../leave/ledger';
@@ -218,7 +218,7 @@ workforceRouter.post('/employees/:id/probation', permit('probation:create'), asy
   res.status(201).json({ id: r.publicId, outcome: r.outcome, status: r.status });
 });
 
-workforceRouter.get('/employees/:id/probation', permit('employees:read'), async (req, res) => {
+workforceRouter.get('/employees/:id/probation', permit('probation:read'), async (req, res) => {
   const { id } = parse(idParam, req.params);
   const e = await prisma.employee.findUnique({ where: { publicId: id }, select: { id: true } });
   if (!e) throw notFound('Employee');
@@ -259,3 +259,78 @@ registerApprovalHandler('probation', {
   },
 });
 
+
+// ---------------- resignation (N-02: separation through approvals) ----------------
+// HR can still record a separation directly (POST /employees/:id/separation); an employee resigns here and the
+// approval chain (manager, then HR) decides. Approval sets the employee on notice with the agreed last working day.
+const sepOut = (r: { publicId: string; lastWorkingDate: Date; reason: string; status: string; createdAt: Date }) =>
+  ({ id: r.publicId, lastWorkingDate: ymd(r.lastWorkingDate), reason: r.reason, status: r.status, createdAt: r.createdAt });
+
+workforceRouter.post('/me/resignation', idempotent, async (req, res) => {
+  const b = parse(z.object({ lastWorkingDate: ymdStr, reason: reqStr(1000) }).strict(), req.body);
+  const employeeId = req.auth!.employeeId;
+  if (!employeeId) throw forbidden('No employee record');
+  if (b.lastWorkingDate < ymd(new Date())) throw badRequest('Last working day cannot be in the past');
+  const e = await prisma.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { status: true } });
+  if (e.status !== 'active') throw conflict('Only an active employee can resign');
+  const row = await withTx(async (tx) => {
+    if (await tx.separationRequest.findFirst({ where: { employeeId, status: 'pending' } })) throw conflict('A resignation is already waiting for approval');
+    const r = await tx.separationRequest.create({ data: { employeeId, lastWorkingDate: toDate(b.lastWorkingDate), reason: b.reason, createdBy: req.auth!.userId } });
+    await startApproval(tx, 'separation', employeeId, { separationRequestId: r.id });
+    await audit(tx, req.auth!, meta(req), { action: 'request', module: 'separation', entityId: r.publicId, newValue: b });
+    return r;
+  });
+  res.status(201).json(sepOut(row));
+});
+
+workforceRouter.get('/me/resignation', async (req, res) => {
+  const rows = await prisma.separationRequest.findMany({ where: { employeeId: req.auth!.employeeId ?? -1n }, orderBy: { id: 'desc' }, take: 20 });
+  res.json({ items: rows.map(sepOut) });
+});
+
+workforceRouter.delete('/me/resignation/:id', async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  await withTx(async (tx) => {
+    const r = await tx.separationRequest.findUnique({ where: { publicId: id } });
+    if (!r || r.employeeId !== req.auth!.employeeId) throw notFound('Resignation');
+    if (r.status !== 'pending') throw conflict(`A ${r.status} resignation cannot be withdrawn`);
+    await tx.separationRequest.update({ where: { id: r.id }, data: { status: 'cancelled' } });
+    await cancelApproval(tx, { separationRequestId: r.id });
+    await audit(tx, req.auth!, meta(req), { action: 'withdraw', module: 'separation', entityId: id });
+  });
+  res.status(204).end();
+});
+
+workforceRouter.get('/separation-requests', permit('employees:update'), async (req, res) => {
+  if (!can(req.auth!, 'employees:update', 'dept')) throw forbidden(); // HR view; employees use /me/resignation
+  const q = parse(z.object({ ...listPageQuery, status: z.enum(['pending', 'approved', 'rejected', 'cancelled']).optional() }).strict(), req.query);
+  const scope = await employeeScopeWhere(req.auth!, 'employees:update');
+  const where = { status: q.status, employee: scope };
+  const [rows, total] = await Promise.all([prisma.separationRequest.findMany({
+    where, orderBy: { id: 'desc' }, ...pageArgs(q),
+    include: { employee: { select: { publicId: true, employeeCode: true, firstName: true, lastName: true } } },
+  }), prisma.separationRequest.count({ where })]);
+  res.json(pageResult(rows.map((r) => ({ ...sepOut(r), employee: { id: r.employee.publicId, code: r.employee.employeeCode, name: [r.employee.firstName, r.employee.lastName].filter(Boolean).join(' ') } })), total, q));
+});
+
+registerApprovalHandler('separation', {
+  permission: 'employees:update',
+  async describe(a) {
+    const r = await prisma.separationRequest.findUnique({ where: { id: a.separationRequestId! }, include: { employee: { select: { firstName: true, employeeCode: true } } } });
+    return { title: `Resignation: ${r?.employee.firstName} (${r?.employee.employeeCode}), last day ${r ? ymd(r.lastWorkingDate) : ''}`, link: '/approvals' };
+  },
+  async onApproved(tx, a, ctx, m) {
+    const r = await tx.separationRequest.update({ where: { id: a.separationRequestId! }, data: { status: 'approved' } });
+    const e = await tx.employee.findUniqueOrThrow({ where: { id: r.employeeId } });
+    await tx.employee.update({ where: { id: e.id }, data: { status: 'on_notice', lastWorkingDate: r.lastWorkingDate, version: { increment: 1 } } });
+    await tx.employmentHistory.create({ data: { employeeId: e.id, field: 'status', oldValue: e.status, newValue: 'on_notice (resigned)', effectiveFrom: r.lastWorkingDate, changedBy: ctx.userId } });
+    await audit(tx, ctx, m, { action: 'separate', module: 'employees', entityId: e.publicId, oldValue: { status: e.status }, newValue: { status: 'on_notice', lastWorkingDate: ymd(r.lastWorkingDate), via: r.publicId } });
+    await notify(tx, e.userId, { type: 'separation', title: `Your resignation is accepted. Last working day ${ymd(r.lastWorkingDate)}` });
+  },
+  async onRejected(tx, a, ctx, m, comment) {
+    const r = await tx.separationRequest.update({ where: { id: a.separationRequestId! }, data: { status: 'rejected' } });
+    await audit(tx, ctx, m, { action: 'reject', module: 'separation', entityId: r.publicId, newValue: { comment } });
+    const e = await tx.employee.findUniqueOrThrow({ where: { id: r.employeeId }, select: { userId: true } });
+    await notify(tx, e.userId, { type: 'separation', title: 'Your resignation was not accepted', link: '/me' });
+  },
+});

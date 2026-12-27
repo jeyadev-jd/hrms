@@ -2,7 +2,7 @@
 @import "@fontsource-variable/manrope";
 
 @theme {
-  --font-sans: "Manrope Variable", system-ui, sans-serif;
+  --font-sans: "Manrope Variable", "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
   --text-label: 0.8125rem;
   --font-display: "Manrope Variable", system-ui, sans-serif;
 
@@ -169,3 +169,7 @@ aside * { scrollbar-color: rgba(255,255,255,.18) transparent; }
 /* Inputs inside table cells: never shrink below a readable width. */
 td > input:not([type=checkbox]), td > div > input { min-width: 7.5rem; }
 td > input { height: 2.25rem; }
+
+/* FR-LOC-001: right-to-left. Layout uses logical classes (ms/me/ps/pe/start/end); arrows that point "forward" flip. */
+[dir="rtl"] .rtl-flip { transform: scaleX(-1); }
+[dir="rtl"] body { letter-spacing: 0; }

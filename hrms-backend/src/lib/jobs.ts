@@ -13,5 +13,5 @@ export async function notify(
 ) {
   if (!userId) return;
   await db.notification.create({ data: { userId, type: n.type, title: n.title, link: n.link } });
-  if (n.email !== false) await enqueue(db, 'email.send', { userId: userId.toString(), subject: n.title, link: n.link ?? null });
+  if (n.email !== false) await enqueue(db, 'email.send', { userId: userId.toString(), subject: n.title, link: n.link ?? null, type: n.type });
 }

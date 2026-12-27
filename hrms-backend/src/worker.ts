@@ -2,14 +2,16 @@
  * Background worker (SRS 4.1). Runs outbox jobs after their transaction commits, with retry and backoff,
  * plus periodic maintenance. Uses FOR UPDATE SKIP LOCKED so several workers can run safely.
  */
+import { beat } from './lib/monitor';
 import { prisma, withTx } from './lib/prisma';
 import { logger } from './lib/logger';
 import { audit } from './lib/audit';
 import { notify } from './lib/jobs';
 import { localDate, toDate, ymd } from './lib/dates';
-import { ledgerMismatches } from './modules/leave/ledger';
+import { ledgerMismatches, lockBalance, post } from './modules/leave/ledger';
+import { recomputeDay } from './modules/attendance/attendance.service';
 import { revokeAllSessions } from './modules/auth/sessions';
-import { approversFor } from './modules/approvals/approvals.service';
+import { approversNow } from './modules/approvals/approvals.service';
 import './modules/leave/leave.service'; // registers approval handlers used by escalation descriptions
 import { runImport } from './modules/imports/imports';
 import { sendMail } from './lib/mailer';
@@ -23,7 +25,10 @@ const handlers: Record<string, Handler> = {
   async 'email.send'(p) {
     const user = await prisma.user.findUnique({ where: { id: BigInt(p.userId as string) }, select: { email: true, isActive: true } });
     if (!user?.isActive || user.email.endsWith('@invalid.local')) return;
-    await sendMail(user.email, String(p.subject), (p.link as string | null) ?? null, p.body as string | undefined);
+    // N-10: an admin-edited template for this notification type replaces the built-in subject and body.
+    const tpl = p.type ? await prisma.notificationTemplate.findUnique({ where: { code: String(p.type) } }) : null;
+    const fill = (s: string) => s.replace(/\{\{\s*title\s*\}\}/g, String(p.subject)).replace(/\{\{\s*link\s*\}\}/g, String(p.link ?? ''));
+    await sendMail(user.email, tpl ? fill(tpl.subject) : String(p.subject), (p.link as string | null) ?? null, tpl ? fill(tpl.body) : (p.body as string | undefined));
     logger.info({ to: user.email.replace(/^(.).*@/, '$1***@'), subject: p.subject }, 'email sent');
   },
   /** FR-DIM-003: imports run in the background. */
@@ -60,7 +65,7 @@ const handlers: Record<string, Handler> = {
 
 async function runJobs(): Promise<number> {
   const jobs = await prisma.$queryRaw<{ id: bigint; name: string; payload: Record<string, unknown>; attempts: number }[]>`
-    UPDATE jobs SET status = 'running', attempts = attempts + 1
+    UPDATE jobs SET status = 'running', attempts = attempts + 1, run_at = now()
     WHERE id IN (SELECT id FROM jobs WHERE status = 'queued' AND run_at <= now() ORDER BY id LIMIT 20 FOR UPDATE SKIP LOCKED)
     RETURNING id, name, payload, attempts`;
   for (const j of jobs) {
@@ -91,6 +96,57 @@ const maintenance: Record<string, () => Promise<void>> = {
     await prisma.notification.deleteMany({ where: { readAt: { lt: new Date(Date.now() - 180 * 86_400_000) } } });
     await prisma.idempotencyKey.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 86_400_000) } } });
     await prisma.job.deleteMany({ where: { status: 'done', createdAt: { lt: cutoff } } });
+  },
+  /**
+   * W-05: a worker that died mid-job leaves it "running". After 15 minutes it goes back to the queue, or to
+   * "failed" (dead letter, kept with its last error for review) once it has used its 5 attempts.
+   */
+  async stuckJobs() {
+    const stale = new Date(Date.now() - 15 * 60_000);
+    await prisma.job.updateMany({ where: { status: 'running', runAt: { lt: stale }, attempts: { gte: 5 } }, data: { status: 'failed', lastError: 'worker stopped while running (dead letter)' } });
+    await prisma.job.updateMany({ where: { status: 'running', runAt: { lt: stale } }, data: { status: 'queued', runAt: new Date() } });
+  },
+  /**
+   * W-01: nightly pass of the attendance day builder. Punch-driven rebuilds miss days with no punch at all;
+   * this rebuilds yesterday (in each employee's location time zone, D-05) so absences and leave days exist
+   * before payroll reads them. Locked days are skipped by recomputeDay itself.
+   */
+  async attendanceDays() {
+    const emps = await prisma.employee.findMany({
+      where: { deletedAt: null, status: { in: ['active', 'on_notice'] } },
+      select: { id: true, joiningDate: true, lastWorkingDate: true, location: { select: { timeZone: true } } },
+    });
+    for (const e of emps) {
+      const today = localDate(new Date(), e.location?.timeZone ?? 'Asia/Kolkata');
+      const y = ymd(new Date(toDate(today).getTime() - 86_400_000));
+      if (y < ymd(e.joiningDate) || (e.lastWorkingDate && y > ymd(e.lastWorkingDate))) continue;
+      await withTx((tx) => recomputeDay(tx, e.id, y)).catch((err) => logger.warn({ err: (err as Error).message, employeeId: e.id.toString() }, 'day build failed'));
+    }
+  },
+  /**
+   * W-03: monthly accrual for leave types with accrual = monthly (quota / 12 on the 1st of each month).
+   * Idempotent: the ledger note carries the month, and a month that already has it is skipped. The joining
+   * month is credited by creditOnJoin, so it is skipped here too.
+   */
+  async leaveAccrual() {
+    const ym = ymd(new Date()).slice(0, 7);
+    const year = Number(ym.slice(0, 4));
+    const note = `monthly accrual ${ym}`;
+    const types = await prisma.leaveType.findMany({ where: { isActive: true, isPaid: true, accrual: 'monthly' } });
+    if (!types.length) return;
+    const emps = await prisma.employee.findMany({ where: { deletedAt: null, status: { in: ['active', 'on_notice'] }, joiningDate: { lt: toDate(`${ym}-01`) } }, select: { id: true } });
+    for (const t of types) {
+      const days = Number((Number(t.annualQuota) / 12).toFixed(2));
+      if (days <= 0) continue;
+      for (const e of emps) {
+        await withTx(async (tx) => {
+          const key = { employeeId: e.id, leaveTypeId: t.id, year };
+          await lockBalance(tx, key);
+          const done = await tx.leaveLedger.findFirst({ where: { employeeId: e.id, leaveTypeId: t.id, year, note }, select: { id: true } });
+          if (!done) await post(tx, key, 'credit', days, { note });
+        }).catch((err) => logger.warn({ err: (err as Error).message }, 'accrual failed'));
+      }
+    }
   },
   /** SRS 11.16: balances must equal ledger sums. */
   async ledgerCheck() {
@@ -158,8 +214,7 @@ const maintenance: Record<string, () => Promise<void>> = {
         const hours = step?.escalateAfterH ?? 48;
         const age = (Date.now() - r.updatedAt.getTime()) / 3_600_000;
         if (age < hours || age >= hours + 1) continue; // fire once, in the hour after the threshold
-        const v = step ?? { id: null, level: r.currentLevel, approverRule: 'manager' as const, roleId: null, userId: null };
-        for (const uid of await approversFor(tx, v, r.requesterId))
+        for (const uid of await approversNow(tx, r))
           await notify(tx, uid, { type: 'approval_reminder', title: `Reminder: a ${r.requestType} request is waiting for you`, link: '/approvals' });
       }
     });
@@ -171,8 +226,12 @@ const EVERY_MS: Record<string, number> = {
   auditPartitions: 24 * 3_600_000, cleanup: 24 * 3_600_000, ledgerCheck: 24 * 3_600_000, separations: 3_600_000,
   probationReminders: 24 * 3_600_000, approvalReminders: 3_600_000,
   documentExpiry: 24 * 3_600_000, compOffExpiry: 24 * 3_600_000, retention: 24 * 3_600_000,
+  stuckJobs: 5 * 60_000, attendanceDays: 24 * 3_600_000, leaveAccrual: 6 * 3_600_000,
 };
 
+// Monitoring: heartbeat every 15 s with the last result of each maintenance task (lib/monitor.ts).
+const taskState: Record<string, { lastRun: string; lastError: string | null }> = {};
+let lastBeat = 0;
 let stopping = false;
 async function loop() {
   while (!stopping) {
@@ -181,8 +240,10 @@ async function loop() {
       for (const [name, fn] of Object.entries(maintenance)) {
         if (Date.now() - (lastRun.get(name) ?? 0) < EVERY_MS[name]) continue;
         lastRun.set(name, Date.now());
-        await fn().catch((err) => logger.error({ err, task: name }, 'maintenance failed'));
+        await fn().then(() => { taskState[name] = { lastRun: new Date().toISOString(), lastError: null }; })
+          .catch((err) => { taskState[name] = { lastRun: new Date().toISOString(), lastError: String((err as Error)?.message ?? err).slice(0, 300) }; logger.error({ err, task: name }, 'maintenance failed'); });
       }
+      if (Date.now() - lastBeat > 15_000) { lastBeat = Date.now(); await beat('worker', { pid: process.pid, tasks: taskState }).catch((err) => logger.error({ err }, 'heartbeat failed')); }
       if (!n) await new Promise((r) => setTimeout(r, 2000));
     } catch (err) {
       logger.error({ err }, 'worker loop error');

@@ -100,3 +100,12 @@ model Job {
   @@index([status, runAt])
   @@map("jobs")
 }
+
+/// Monitoring: last heartbeat of each long-running component (worker, API instances), plus task status in info.
+model SystemHeartbeat {
+  component String   @id @db.VarChar(60)
+  beatAt    DateTime @default(now()) @map("beat_at") @db.Timestamptz
+  info      Json     @default("{}")
+
+  @@map("system_heartbeats")
+}

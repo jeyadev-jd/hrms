@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { ImportType } from '@prisma/client';
 import { prisma, withTx, type Tx } from '../../lib/prisma';
 import { audit } from '../../lib/audit';
-import { encrypt } from '../../lib/crypto';
+import { encrypt, blindIndex } from '../../lib/crypto';
 import { toDate } from '../../lib/dates';
 import { getObject } from '../../lib/storage';
 import { notify } from '../../lib/jobs';
@@ -117,7 +117,7 @@ async function process(tx: Tx, type: ImportType, rows: { n: number; data: Record
           phone: b.phone, gender: b.gender, dateOfBirth: b.dateOfBirth ? toDate(b.dateOfBirth) : undefined, joiningDate: toDate(b.joiningDate),
           probationEndDate: b.probationEndDate ? toDate(b.probationEndDate) : undefined, employmentType: b.employmentType,
           departmentId: b.departmentCode ? dMap.get(b.departmentCode.toUpperCase()) : undefined, designationId: b.designationCode ? gMap.get(b.designationCode.toUpperCase()) : undefined,
-          locationId: b.locationName ? lMap.get(b.locationName.toLowerCase()) : undefined, panNumber: b.panNumber ? encrypt(b.panNumber) : undefined, uan: b.uan, esiNumber: b.esiNumber,
+          locationId: b.locationName ? lMap.get(b.locationName.toLowerCase()) : undefined, panNumber: b.panNumber ? encrypt(b.panNumber) : undefined, panBidx: b.panNumber ? blindIndex('tax_id', b.panNumber) : undefined, uan: b.uan, esiNumber: b.esiNumber,
         },
       });
       created.set(e.employeeCode, e.id);

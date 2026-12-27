@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, LogIn, LogOut } from 'lucide-react';
 import { api, qs } from '../lib/api';
-import { hm, time, today } from '../lib/format';
+import { hm, time, today, DL } from '../lib/format';
 import { cx, Button, Input, Textarea, Field, Card, Status, PageHeader, Modal, ErrorText } from '../components/ui';
 import { toast } from '../components/toast';
 import { OvertimeCard } from './Overtime';
+import { call } from '../lib/api-client';
+import { tt } from '../lib/i18n';
 
 type Day = { date: string; status: string; firstIn: string | null; lastOut: string | null; workedMinutes: number; lateMinutes: number; overtimeMinutes: number; isLocked: boolean };
 
@@ -27,8 +29,8 @@ export function PunchButton({ onDone }: { onDone?: () => void }) {
     setBusy(true);
     const geo = await new Promise<GeolocationPosition | null>((r) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(r, () => r(null), { timeout: 5000, maximumAge: 60_000 }) : r(null));
     try {
-      await api('/attendance/punches', { method: 'POST', idempotent: true, body: { type: isIn ? 'out' : 'in', deviceId: deviceId(), ...(geo ? { lat: +geo.coords.latitude.toFixed(6), lng: +geo.coords.longitude.toFixed(6) } : {}) } });
-      toast.ok(isIn ? 'Checked out' : 'Checked in');
+      await call('/attendance/punches', 'post', { body: { type: isIn ? 'out' : 'in', deviceId: deviceId(), ...(geo ? { lat: +geo.coords.latitude.toFixed(6), lng: +geo.coords.longitude.toFixed(6) } : {}) }, idempotent: true });
+      toast.ok(isIn ? tt("Checked out") : tt("Checked in"));
       qc.invalidateQueries({ queryKey: ['punch-state'] });
       qc.invalidateQueries({ queryKey: ['attendance'] });
       onDone?.();
@@ -36,7 +38,7 @@ export function PunchButton({ onDone }: { onDone?: () => void }) {
   };
   return (
     <Button variant="primary" loading={busy} onClick={punch} className="sm:px-5">
-      {isIn ? <LogOut className="size-4" /> : <LogIn className="size-4" />}{isIn ? 'Check out' : 'Check in'}
+      {isIn ? <LogOut className="size-4" /> : <LogIn className="size-4" />}{isIn ? tt("Check out") : tt("Check in")}
     </Button>
   );
 }
@@ -62,14 +64,14 @@ export default function Attendance() {
 
   return (
     <>
-      <PageHeader title="Attendance" actions={<><Button onClick={() => setRegOpen(true)}>Regularise attendance</Button><PunchButton /></>} />
+      <PageHeader title={tt("Attendance")} actions={<><Button onClick={() => setRegOpen(true)}>{tt("Regularise attendance")}</Button><PunchButton /></>} />
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
         <Card pad={false}>
           <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
-            <div className="font-display text-[0.9375rem] font-semibold">{first.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</div>
+            <div className="font-display text-[0.9375rem] font-semibold">{first.toLocaleDateString(DL, { month: 'long', year: 'numeric' })}</div>
             <div className="flex gap-1">
-              <Button size="sm" variant="ghost" onClick={() => shift(-1)} aria-label="Previous month"><ChevronLeft className="size-4" /></Button>
-              <Button size="sm" variant="ghost" onClick={() => shift(1)} aria-label="Next month"><ChevronRight className="size-4" /></Button>
+              <Button size="sm" variant="ghost" onClick={() => shift(-1)} aria-label={tt("Previous month")}><ChevronLeft className="size-4" /></Button>
+              <Button size="sm" variant="ghost" onClick={() => shift(1)} aria-label={tt("Next month")}><ChevronRight className="size-4" /></Button>
             </div>
           </div>
           <div className="grid grid-cols-7 border-b border-line text-center bg-canvas text-label font-semibold text-ink-2">
@@ -80,7 +82,7 @@ export default function Attendance() {
               const d = c ? byDate.get(c) : undefined;
               return (
                 <button key={i} disabled={!c} onClick={() => setSel(c)}
-                  className={cx('min-h-14 min-w-0 border-b border-r border-line/70 px-1 py-2 sm:min-h-19 sm:p-2 text-left transition-colors [&:nth-child(7n)]:border-r-0', c ? 'hover:bg-canvas' : 'bg-canvas/40', c && sel === c && 'bg-brand-50 ring-1 ring-inset ring-brand', c === today() && 'font-bold')}>
+                  className={cx('min-h-14 min-w-0 border-b border-e border-line/70 px-1 py-2 sm:min-h-19 sm:p-2 text-start transition-colors [&:nth-child(7n)]:border-e-0', c ? 'hover:bg-canvas' : 'bg-canvas/40', c && sel === c && 'bg-brand-50 ring-1 ring-inset ring-brand', c === today() && 'font-bold')}>
                   {c && <>
                     <div className="flex items-center justify-between"><span className="num text-label">{Number(c.slice(8))}</span>{d && <span className={cx('size-2 rounded-full', DOT[d.status])} />}</div>
                     {d && d.workedMinutes > 0 && <div className="num mt-1 text-xs text-muted sm:mt-3"><span className="sm:hidden">{Math.floor(d.workedMinutes / 60)}:{String(d.workedMinutes % 60).padStart(2, '0')}</span><span className="hidden sm:inline">{hm(d.workedMinutes)}</span></div>}
@@ -91,24 +93,24 @@ export default function Attendance() {
           </div>
         </Card>
         <div className="space-y-4">
-          <Card title="This month">
+          <Card title={tt("This month")}>
             <dl className="space-y-2 text-label">
-              <div className="flex justify-between"><dt className="text-muted">Present days</dt><dd className="num font-semibold">{sum.present}</dd></div>
-              <div className="flex justify-between"><dt className="text-muted">Late arrivals</dt><dd className="num font-semibold">{sum.late}</dd></div>
-              <div className="flex justify-between"><dt className="text-muted">Hours worked</dt><dd className="num font-semibold">{hm(sum.worked)}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted">{tt("Present days")}</dt><dd className="num font-semibold">{sum.present}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted">{tt("Late arrivals")}</dt><dd className="num font-semibold">{sum.late}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted">{tt("Hours worked")}</dt><dd className="num font-semibold">{hm(sum.worked)}</dd></div>
             </dl>
           </Card>
-          <Card title={sel ? new Date(`${sel}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) : 'Select a day'}>
+          <Card title={sel ? new Date(`${sel}T00:00:00`).toLocaleDateString(DL, { weekday: 'short', day: 'numeric', month: 'short' }) : 'Select a day'}>
             {selDay ? (
               <dl className="space-y-2">
-                <div className="flex justify-between"><dt className="text-muted">Status</dt><dd><Status value={selDay.status} /></dd></div>
-                <div className="flex justify-between"><dt className="text-muted">In / Out</dt><dd className="num">{time(selDay.firstIn)} – {time(selDay.lastOut)}</dd></div>
-                <div className="flex justify-between"><dt className="text-muted">Worked</dt><dd className="num">{hm(selDay.workedMinutes)}</dd></div>
-                {selDay.lateMinutes > 0 && <div className="flex justify-between"><dt className="text-muted">Late</dt><dd className="num text-warn">{selDay.lateMinutes} min</dd></div>}
-                {selDay.overtimeMinutes > 0 && <div className="flex justify-between"><dt className="text-muted">Overtime</dt><dd className="num">{hm(selDay.overtimeMinutes)}</dd></div>}
-                {selDay.isLocked && <p className="pt-1 text-xs text-muted">Locked for payroll.</p>}
+                <div className="flex justify-between"><dt className="text-muted">{tt("Status")}</dt><dd><Status value={selDay.status} /></dd></div>
+                <div className="flex justify-between"><dt className="text-muted">{tt("In / Out")}</dt><dd className="num">{time(selDay.firstIn)} – {time(selDay.lastOut)}</dd></div>
+                <div className="flex justify-between"><dt className="text-muted">{tt("Worked")}</dt><dd className="num">{hm(selDay.workedMinutes)}</dd></div>
+                {selDay.lateMinutes > 0 && <div className="flex justify-between"><dt className="text-muted">{tt("Late")}</dt><dd className="num text-warn">{selDay.lateMinutes} min</dd></div>}
+                {selDay.overtimeMinutes > 0 && <div className="flex justify-between"><dt className="text-muted">{tt("Overtime")}</dt><dd className="num">{hm(selDay.overtimeMinutes)}</dd></div>}
+                {selDay.isLocked && <p className="pt-1 text-xs text-muted">{tt("Locked for payroll.")}</p>}
               </dl>
-            ) : <p className="text-muted">{sel ? 'No record.' : 'Tap a date for details.'}</p>}
+            ) : <p className="text-muted">{sel ? tt("No record.") : tt("Tap a date for details.")}</p>}
           </Card>
           <div className="flex flex-wrap gap-x-3 gap-y-1 px-1 text-xs text-muted">
             {Object.entries({ present: 'Present', half_day: 'Half day', absent: 'Absent', on_leave: 'Leave', holiday: 'Holiday' }).map(([k, v]) => (
@@ -135,16 +137,16 @@ function RegulariseModal({ open, onClose, defaultDate }: { open: boolean; onClos
     } catch (e) { setErr(e); } finally { setBusy(false); }
   };
   return (
-    <Modal open={open} onClose={onClose} title="Regularise attendance">
+    <Modal open={open} onClose={onClose} title={tt("Regularise attendance")}>
       <form onSubmit={submit} className="space-y-3">
-        <Field label="Date"><Input type="date" max={today()} required value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
+        <Field label={tt("Date")}><Input type="date" max={today()} required value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="In"><Input type="time" value={f.inTime} onChange={(e) => setF({ ...f, inTime: e.target.value })} /></Field>
-          <Field label="Out"><Input type="time" value={f.outTime} onChange={(e) => setF({ ...f, outTime: e.target.value })} /></Field>
+          <Field label={tt("In")}><Input type="time" value={f.inTime} onChange={(e) => setF({ ...f, inTime: e.target.value })} /></Field>
+          <Field label={tt("Out")}><Input type="time" value={f.outTime} onChange={(e) => setF({ ...f, outTime: e.target.value })} /></Field>
         </div>
-        <Field label="Reason"><Textarea required minLength={5} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder="Forgot to check out" /></Field>
+        <Field label={tt("Reason")}><Textarea required minLength={5} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder={tt("Forgot to check out")} /></Field>
         <ErrorText error={err} />
-        <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy}>Submit</Button></div>
+        <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={onClose}>{tt("Cancel")}</Button><Button variant="primary" loading={busy}>{tt("Submit")}</Button></div>
       </form>
     </Modal>
   );

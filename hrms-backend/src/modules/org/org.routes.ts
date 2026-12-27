@@ -147,7 +147,7 @@ orgRouter.patch('/locations/:id', permit('org:update'), async (req, res) => {
 });
 
 // ---------- holidays & weekly offs (FR-ATT-007) ----------
-orgRouter.get('/locations/:id/holidays', permit('shifts:read', 'org:read'), async (req, res) => {
+orgRouter.get('/locations/:id/holidays', permit('holidays:read', 'org:read'), async (req, res) => {
   const { id } = parse(idParam, req.params);
   const q = parse(z.object({ year: z.coerce.number().int().min(2000).max(2100) }).strict(), req.query);
   const rows = await prisma.holiday.findMany({
@@ -157,7 +157,7 @@ orgRouter.get('/locations/:id/holidays', permit('shifts:read', 'org:read'), asyn
   res.json({ items: rows.map((h) => ({ id: h.publicId, date: ymd(h.date), name: h.name, isOptional: h.isOptional })) });
 });
 
-orgRouter.post('/locations/:id/holidays', permit('shifts:create'), async (req, res) => {
+orgRouter.post('/locations/:id/holidays', permit('holidays:create'), async (req, res) => {
   const { id } = parse(idParam, req.params);
   const b = parse(z.object({ date: ymdStr, name: reqStr(120), isOptional: z.boolean().default(false) }).strict(), req.body);
   const h = await withTx(async (tx) => {
@@ -169,7 +169,7 @@ orgRouter.post('/locations/:id/holidays', permit('shifts:create'), async (req, r
   res.status(201).json({ id: h.publicId, date: b.date, name: h.name, isOptional: h.isOptional });
 });
 
-orgRouter.delete('/holidays/:id', permit('shifts:delete'), async (req, res) => {
+orgRouter.delete('/holidays/:id', permit('holidays:delete'), async (req, res) => {
   const { id } = parse(idParam, req.params);
   await withTx(async (tx) => {
     const h = await tx.holiday.findUnique({ where: { publicId: id } });
@@ -180,12 +180,12 @@ orgRouter.delete('/holidays/:id', permit('shifts:delete'), async (req, res) => {
   res.status(204).end();
 });
 
-orgRouter.get('/weekly-offs', permit('shifts:read', 'org:read'), async (_req, res) => {
+orgRouter.get('/weekly-offs', permit('weekly_offs:read', 'org:read'), async (_req, res) => {
   const rows = await prisma.weeklyOffRule.findMany({ include: { location: { select: { publicId: true } }, shift: { select: { publicId: true } } }, take: 500 });
   res.json({ items: rows.map((r) => ({ id: r.publicId, locationId: r.location?.publicId ?? null, shiftId: r.shift?.publicId ?? null, weekday: r.weekday, weekOfMonth: r.weekOfMonth })) });
 });
 
-orgRouter.post('/weekly-offs', permit('shifts:create'), async (req, res) => {
+orgRouter.post('/weekly-offs', permit('weekly_offs:create'), async (req, res) => {
   const b = parse(z.object({
     locationId: z.string().uuid().optional(), shiftId: z.string().uuid().optional(),
     weekday: z.number().int().min(0).max(6), weekOfMonth: z.number().int().min(1).max(5).nullable().default(null),
@@ -201,7 +201,7 @@ orgRouter.post('/weekly-offs', permit('shifts:create'), async (req, res) => {
   res.status(201).json({ id: r.publicId, ...b });
 });
 
-orgRouter.delete('/weekly-offs/:id', permit('shifts:delete'), async (req, res) => {
+orgRouter.delete('/weekly-offs/:id', permit('weekly_offs:delete'), async (req, res) => {
   const { id } = parse(idParam, req.params);
   await withTx(async (tx) => {
     const r = await tx.weeklyOffRule.findUnique({ where: { publicId: id } });

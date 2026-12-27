@@ -31,9 +31,19 @@ function uae(over: Partial<EngineInput['employee']> = {}, params: Record<string,
   };
 }
 
+describe('ADGM pack', () => {
+  it('sends Emirati pension to ADPF even when the location says Dubai, and keeps gratuity', () => {
+    const r = runPack(getPack('AE-ADGM'), uae({ nationality: 'AE', region: 'Dubai' }));
+    expect(r.lines.find((l) => l.code === 'PENSION')!.name).toMatch(/ADPF/);
+    expect(runPack(getPack('AE'), uae({ nationality: 'AE', region: 'Dubai' })).lines.find((l) => l.code === 'PENSION')!.name).toMatch(/GPSSA/);
+    expect(r.accruals.some((a) => a.code === 'EOSG_PROVISION')).toBe(true);
+    expect(getPack('AE-ADGM').retention).toMatchObject({ breachNotifyHours: 72, verified: false });
+  });
+});
+
 describe('pack registry', () => {
-  it('has India, UAE mainland and DIFC, each complete', () => {
-    expect(Object.keys(PACKS).sort()).toEqual(['AE', 'AE-DIFC', 'IN']);
+  it('has India, UAE mainland, DIFC and ADGM, each complete', () => {
+    expect(Object.keys(PACKS).sort()).toEqual(['AE', 'AE-ADGM', 'AE-DIFC', 'IN']);
     for (const p of Object.values(PACKS)) {
       expect(p.calculators.length).toBeGreaterThan(0);
       expect(p.settlementDue.days).toBeGreaterThan(0);

@@ -21,6 +21,56 @@ export async function countLeaveDays(employeeId: bigint, start: string, end: str
   return halfDay ? (working ? 0.5 : 0) : working;
 }
 
+/**
+ * C-12: what the employee sees before submitting. Read-only: no locks, no writes. Runs the same checks as
+ * apply() and reports each failure instead of throwing, so the form can show them all at once.
+ */
+export async function preview(employeeId: bigint, input: { leaveTypeId?: string; startDate: string; endDate: string; isHalfDay: boolean }) {
+  const violations: { code: string; message: string }[] = [];
+  const v = (code: string, message: string) => violations.push({ code, message });
+  if (input.endDate < input.startDate) v('BAD_RANGE', 'endDate must not be before startDate');
+  if (input.isHalfDay && input.startDate !== input.endDate) v('HALF_DAY_RANGE', 'Half-day leave must be a single day');
+  if (input.startDate.slice(0, 4) !== input.endDate.slice(0, 4)) v('CROSSES_YEAR', 'Split leave that crosses a year into two requests');
+  const { allowBackdatedDays } = await getSetting<{ allowBackdatedDays: number }>('leave.policy');
+  if (input.startDate < ymd(new Date(Date.now() - allowBackdatedDays * 86_400_000))) v('BACKDATED', `Leave can be applied at most ${allowBackdatedDays} days back`);
+
+  const range = input.endDate >= input.startDate ? [...eachDay(input.startDate, input.endDate)] : [];
+  const off = range.length ? await nonWorkingDays(prisma, employeeId, input.startDate, input.endDate) : new Set<string>();
+  const excluded = range.filter((d) => off.has(d));
+  const working = range.length - excluded.length;
+  const totalDays = input.isHalfDay ? (working ? 0.5 : 0) : working;
+  if (range.length && totalDays < 0.5) v('NO_WORKING_DAYS', 'The selected dates are all holidays or weekly offs');
+
+  const overlaps = range.length ? await prisma.leaveRequest.findMany({
+    where: { employeeId, status: { in: ['pending', 'approved', 'cancel_requested'] }, startDate: { lte: toDate(input.endDate) }, endDate: { gte: toDate(input.startDate) } },
+    select: { publicId: true, startDate: true, endDate: true, status: true, leaveType: { select: { name: true } } },
+  }) : [];
+  if (overlaps.length) v('OVERLAP', 'You already have leave on some of these dates');
+
+  let balance: { available: number; after: number; isPaid: boolean } | null = null;
+  if (input.leaveTypeId) {
+    const [type, emp] = await Promise.all([
+      prisma.leaveType.findUnique({ where: { publicId: input.leaveTypeId } }),
+      prisma.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { gender: true, probationEndDate: true } }),
+    ]);
+    if (!type || !type.isActive) v('NO_TYPE', 'Leave type not found');
+    else {
+      const elig = (type.eligibility ?? {}) as { gender?: string; allowDuringProbation?: boolean };
+      if (elig.gender && emp.gender?.toLowerCase() !== elig.gender.toLowerCase()) v('NOT_ELIGIBLE', `${type.name} is not available to this employee`);
+      if (elig.allowDuringProbation === false && emp.probationEndDate && ymd(emp.probationEndDate) >= input.startDate) v('NOT_ELIGIBLE', `${type.name} is not available during probation`);
+      const b = await prisma.leaveBalance.findUnique({ where: { employeeId_leaveTypeId_year: { employeeId, leaveTypeId: type.id, year: Number(input.startDate.slice(0, 4)) } } });
+      const available = b ? Number(b.allocated) - Number(b.used) - Number(b.pending) : 0;
+      balance = { available, after: available - totalDays, isPaid: type.isPaid };
+      if (type.isPaid && available < totalDays) v('INSUFFICIENT_BALANCE', `Insufficient balance: ${available} available, ${totalDays} requested`);
+    }
+  }
+  return {
+    totalDays, excludedDays: excluded, balance,
+    overlaps: overlaps.map((o) => ({ id: o.publicId, startDate: ymd(o.startDate), endDate: ymd(o.endDate), status: o.status, leaveType: o.leaveType.name })),
+    violations, ok: violations.length === 0,
+  };
+}
+
 export interface ApplyInput { employeeId: bigint; leaveTypeId: string; startDate: string; endDate: string; isHalfDay: boolean; reason: string }
 
 export async function apply(ctx: AuthContext, m: RequestMeta, input: ApplyInput) {

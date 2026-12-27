@@ -276,12 +276,12 @@ export async function finaliseRun(ctx: AuthContext, m: RequestMeta, publicId: st
   });
 }
 
-export async function markPaid(ctx: AuthContext, m: RequestMeta, publicId: string, paymentRef: string) {
+export async function markPaid(ctx: AuthContext, m: RequestMeta, publicId: string, paymentRef: string, paidOn?: string) {
   return withTx(async (tx) => {
     const run = await tx.payrollRun.findUnique({ where: { publicId } });
     if (!run) throw notFound('Payroll run');
     if (run.status !== 'finalised') throw unprocessable('Only a finalised run can be marked paid');
-    await tx.payrollRun.update({ where: { id: run.id }, data: { status: 'paid', paidAt: new Date(), paymentRef } });
-    await audit(tx, ctx, m, { action: 'mark_paid', module: 'payroll.run', entityId: publicId, newValue: { paymentRef } });
+    await tx.payrollRun.update({ where: { id: run.id }, data: { status: 'paid', paidAt: paidOn ? new Date(`${paidOn}T00:00:00Z`) : new Date(), paymentRef } });
+    await audit(tx, ctx, m, { action: 'mark_paid', module: 'payroll.run', entityId: publicId, newValue: { paymentRef, paidOn: paidOn ?? null } });
   });
 }

@@ -52,6 +52,9 @@ model Employee {
   managerId        BigInt?        @map("manager_id")
   panNumber        String?        @map("pan_number") // encrypted
   aadhaarNumber    String?        @map("aadhaar_number") // encrypted
+  /// D-08 blind indexes (HMAC) for uniqueness and lookup on the encrypted numbers.
+  panBidx          String?        @unique @map("pan_bidx") @db.Char(64)
+  aadhaarBidx      String?        @unique @map("aadhaar_bidx") @db.Char(64)
   uan              String?        @unique @db.VarChar(12) // EPFO Universal Account Number
   esiNumber        String?        @unique @map("esi_number") @db.VarChar(17)
   geoConsent       Boolean        @default(false) @map("geo_consent")
@@ -92,6 +95,7 @@ model Employee {
   overtimeRequests   OvertimeRequest[]
   compOffRequests    CompOffRequest[]
   probationActions   ProbationAction[]
+  separationRequests SeparationRequest[]
   consents           Consent[]
   dataRequests       DataRequest[]
   anonymisedAt       DateTime?                  @map("anonymised_at") @db.Timestamptz
@@ -150,38 +154,45 @@ model EmploymentHistory {
 }
 
 model BankAccount {
-  id         BigInt  @id @default(autoincrement())
-  publicId   String  @unique @default(uuid()) @map("public_id") @db.Uuid
-  employeeId BigInt  @map("employee_id")
-  accountNo  String  @map("account_no") // encrypted
-  last4      String  @db.VarChar(4)
-  ifsc       String  @db.VarChar(11)
-  isPrimary  Boolean @default(false) @map("is_primary")
+  id          BigInt  @id @default(autoincrement())
+  publicId    String  @unique @default(uuid()) @map("public_id") @db.Uuid
+  employeeId  BigInt  @map("employee_id")
+  accountNo   String  @map("account_no") // encrypted
+  accountBidx String? @map("account_bidx") @db.Char(64) // D-08 blind index
+  last4       String  @db.VarChar(4)
+  ifsc        String  @db.VarChar(11)
+  isPrimary   Boolean @default(false) @map("is_primary")
 
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
 
+  @@index([accountBidx])
   @@map("bank_accounts")
 }
 
 model Document {
-  id          BigInt    @id @default(autoincrement())
-  publicId    String    @unique @default(uuid()) @map("public_id") @db.Uuid
-  employeeId  BigInt    @map("employee_id")
-  type        String    @db.VarChar(40)
-  storageKey  String    @unique @map("storage_key")
-  fileName    String    @map("file_name") @db.VarChar(200)
-  mime        String    @db.VarChar(100)
-  size        Int
-  expiryDate  DateTime? @map("expiry_date") @db.Date
-  isSensitive Boolean   @default(true) @map("is_sensitive")
-  reminderAt  DateTime? @map("reminder_at") @db.Timestamptz
-  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz
-  uploadedBy  BigInt?   @map("uploaded_by")
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  id               BigInt    @id @default(autoincrement())
+  publicId         String    @unique @default(uuid()) @map("public_id") @db.Uuid
+  employeeId       BigInt    @map("employee_id")
+  type             String    @db.VarChar(40)
+  storageKey       String    @unique @map("storage_key")
+  fileName         String    @map("file_name") @db.VarChar(200)
+  mime             String    @db.VarChar(100)
+  size             Int
+  expiryDate       DateTime? @map("expiry_date") @db.Date
+  isSensitive      Boolean   @default(true) @map("is_sensitive")
+  reminderAt       DateTime? @map("reminder_at") @db.Timestamptz
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz
+  uploadedBy       BigInt?   @map("uploaded_by")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  /// N-08: proof attached to a tax declaration (type tax_proof), with {section, amount} in meta.
+  taxDeclarationId BigInt?   @map("tax_declaration_id")
+  meta             Json      @default("{}")
 
-  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  employee       Employee        @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  taxDeclaration TaxDeclaration? @relation(fields: [taxDeclarationId], references: [id], onDelete: Restrict)
 
   @@index([employeeId])
+  @@index([taxDeclarationId])
   @@map("documents")
 }
 

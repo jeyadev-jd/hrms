@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "hrms-dev",
+      "credentials": [{ "accessKey": "hrms-dev", "secretKey": "hrms-dev-s3-password" }],
+      "actions": ["Read:hrms-files", "Write:hrms-files", "List:hrms-files", "Tagging:hrms-files", "Admin:hrms-files"]
+    }
+  ]
+}

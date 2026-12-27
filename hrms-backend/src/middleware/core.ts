@@ -92,12 +92,25 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
   const e = err instanceof AppError ? err : fromDb(err);
   if (e) {
     if (e.status >= 500) logger.error({ err, requestId: req.id }, 'request failed');
-    const body: Record<string, unknown> = { code: e.code, message: e.message };
-    if (e.fields) body.fields = e.fields;
-    if (e.retryAfter) body.retryAfter = e.retryAfter;
-    res.status(e.status).json(body);
+    res.status(e.status).type('application/problem+json').json(problem(req, e.status, e.code, e.message, e.fields, e.retryAfter));
     return;
   }
   logger.error({ err, requestId: req.id }, 'unhandled error');
-  res.status(500).json({ code: 'INTERNAL', requestId: req.id });
+  res.status(500).type('application/problem+json').json(problem(req, 500, 'INTERNAL', 'Something went wrong'));
+}
+
+/**
+ * D-07: one error shape for every endpoint, RFC 9457 problem details. The legacy `code`, `message` and
+ * `fields` members are kept as extension members so existing clients keep working.
+ */
+export function problem(req: Request, status: number, code: string, message: string, fields?: unknown, retryAfter?: number) {
+  const body: Record<string, unknown> = {
+    type: `https://hrms.local/problems/${code.toLowerCase().replace(/_/g, '-')}`,
+    title: code.replace(/_/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase()),
+    status, detail: message, instance: req.originalUrl.split('?')[0], requestId: req.id,
+    code, message,
+  };
+  if (fields) body.fields = fields;
+  if (retryAfter) body.retryAfter = retryAfter;
+  return body;
 }

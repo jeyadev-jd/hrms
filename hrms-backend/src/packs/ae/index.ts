@@ -51,6 +51,11 @@ export const UAE: JurisdictionPack = {
   prepare: uaeBase,
   employeeInputs: uaeEmployeeInputs,
   calculators: [pension, gratuity, savingsScheme],
+  retention: {
+    employeeRecordYears: 2, payrollYears: 5, breachNotifyHours: null,
+    sources: ['Federal Decree-Law 33 of 2021 (worker files: at least 2 years after end of service)', 'Federal Decree-Law 45 of 2021 (PDPL; executive regulations pending)', 'Federal Decree-Law 47 of 2022 / VAT records (claims)'],
+    verified: false,
+  },
   settlementDue: { days: 14, workingDays: false },
   documentTypes: AE_DOCUMENT_TYPES,
   files: [WPS_SIF],

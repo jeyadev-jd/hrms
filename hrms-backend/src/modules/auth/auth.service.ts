@@ -57,7 +57,12 @@ export async function login(email: string, password: string, m: RequestMeta): Pr
   if (rehash) await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(password) } });
 
   // FR-AUTH-005 / CR-09: TOTP for roles flagged requiresMfa and for any role with sensitive access at dept/all scope.
-  if (user.roles.some((r) => r.role.requiresMfa || grantsNeedMfa(r.role.permissions.map((p) => ({ resource: p.permission.resource, scope: p.scope }))))) {
+  const grants = await prisma.userPermissionOverride.findMany({
+    where: { userId: user.id, effect: 'grant', OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
+    select: { scope: true, permission: { select: { resource: true } } },
+  });
+  if (grantsNeedMfa(grants.map((g) => ({ resource: g.permission.resource, scope: g.scope })))
+    || user.roles.some((r) => r.role.requiresMfa || grantsNeedMfa(r.role.permissions.map((p) => ({ resource: p.permission.resource, scope: p.scope }))))) {
     const ticket = signToken({ typ: 'mfa', sub: user.publicId }, policy.mfaTicketTtlSec);
     return { kind: 'mfa', ticket, setupRequired: !user.mfaEnabled };
   }

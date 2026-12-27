@@ -6,7 +6,7 @@ import { parse, idParam, reqStr, optStr, ymdStr, phone } from '../../lib/validat
 import { meta } from '../../lib/context';
 import { audit } from '../../lib/audit';
 import { forbidden, notFound } from '../../lib/errors';
-import { encrypt, mask } from '../../lib/crypto';
+import { decrypt, encrypt, mask, blindIndex } from '../../lib/crypto';
 import { ymd } from '../../lib/dates';
 import { pageArgs, pageQuery, pageResult } from '../../lib/pagination';
 import { permit } from '../../middleware/core';
@@ -81,6 +81,29 @@ employeesRouter.post('/employees', permit('employees:create'), idempotent, async
   const e = await svc.createEmployee(req.auth!, meta(req), b);
   const row = await prisma.employee.findUniqueOrThrow({ where: { id: e.id }, include: empInclude });
   res.status(201).json(employeeDto(row, { sensitive: true, personal: true }));
+});
+
+/**
+ * D-08: reveal one unmasked identifier. Only `employee_sensitive:export` in scope may do this, a reason is
+ * required, and every reveal is written to audit_logs (the value itself is never logged). Not cached.
+ */
+employeesRouter.post('/employees/:id/reveal', permit('employee_sensitive:export'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const b = parse(z.object({ field: z.enum(['panNumber', 'aadhaarNumber', 'bankAccount']), bankAccountId: z.string().uuid().optional(), reason: reqStr(300, 5) }).strict()
+    .refine((x) => x.field !== 'bankAccount' || !!x.bankAccountId, { message: 'bankAccountId is required for bankAccount', path: ['bankAccountId'] }), req.body);
+  const e = await prisma.employee.findUnique({ where: { publicId: id }, select: { id: true, deletedAt: true, panNumber: true, aadhaarNumber: true } });
+  if (!e || e.deletedAt) throw notFound('Employee');
+  await assertEmployeeInScope(req.auth!, 'employee_sensitive:export', e.id);
+  let blob: string | null = null;
+  if (b.field === 'bankAccount') {
+    const acct = await prisma.bankAccount.findFirst({ where: { publicId: b.bankAccountId, employeeId: e.id }, select: { accountNo: true } });
+    if (!acct) throw notFound('Bank account');
+    blob = acct.accountNo;
+  } else blob = e[b.field];
+  if (!blob) throw notFound('Value');
+  const value = decrypt(blob);
+  await withTx((tx) => audit(tx, req.auth!, meta(req), { action: 'reveal', module: 'employee.sensitive', entityId: id, newValue: { field: b.field, bankAccountId: b.bankAccountId ?? null, reason: b.reason } }));
+  res.set('Cache-Control', 'no-store').json({ field: b.field, value });
 });
 
 employeesRouter.get('/employees/:id', permit('employees:read'), async (req, res) => {
@@ -173,6 +196,26 @@ employeesRouter.post('/employees/:id/emergency-contacts', permit('employees:upda
   res.status(201).json({ id: c.publicId, ...b });
 });
 
+/** Contact details tab: addresses and emergency contacts (personal view), bank accounts masked (sensitive view). */
+employeesRouter.get('/employees/:id/contacts', permit('employees:read'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const e = await prisma.employee.findUnique({ where: { publicId: id }, select: { id: true } });
+  if (!e) throw notFound('Employee');
+  await assertEmployeeInScope(req.auth!, 'employees:read', e.id);
+  const v = await viewOpts(req.auth, e.id);
+  const [addresses, contacts, banks] = await Promise.all([
+    v.personal ? prisma.employeeAddress.findMany({ where: { employeeId: e.id }, orderBy: { id: 'desc' } }) : [],
+    v.personal ? prisma.emergencyContact.findMany({ where: { employeeId: e.id }, orderBy: { id: 'desc' } }) : [],
+    v.sensitive ? prisma.bankAccount.findMany({ where: { employeeId: e.id }, orderBy: [{ isPrimary: 'desc' }, { id: 'desc' }] }) : [],
+  ]);
+  res.json({
+    addresses: addresses.map((a) => ({ id: a.publicId, type: a.type, line1: a.line1, line2: a.line2, city: a.city, state: a.state, postalCode: a.postalCode, country: a.country })),
+    emergencyContacts: contacts.map((c) => ({ id: c.publicId, name: c.name, relation: c.relation, phone: c.phone })),
+    bankAccounts: banks.map((b) => ({ id: b.publicId, accountNo: `XXXX${b.last4}`, ifsc: b.ifsc, isPrimary: b.isPrimary })),
+    canSeePersonal: v.personal, canSeeBank: v.sensitive,
+  });
+});
+
 // ---------- bank accounts (HR direct; employees go through change requests) ----------
 employeesRouter.post('/employees/:id/bank-accounts', permit('employee_sensitive:update'), async (req, res) => {
   const { id } = parse(idParam, req.params);
@@ -182,7 +225,7 @@ employeesRouter.post('/employees/:id/bank-accounts', permit('employee_sensitive:
   if (!e) throw notFound('Employee');
   const acc = await withTx(async (tx) => {
     if (b.isPrimary) await tx.bankAccount.updateMany({ where: { employeeId: e.id }, data: { isPrimary: false } });
-    const row = await tx.bankAccount.create({ data: { employeeId: e.id, accountNo: encrypt(b.accountNo), last4: b.accountNo.slice(-4), ifsc: b.ifsc, isPrimary: b.isPrimary } });
+    const row = await tx.bankAccount.create({ data: { employeeId: e.id, accountNo: encrypt(b.accountNo), accountBidx: blindIndex('bank_account', b.accountNo), last4: b.accountNo.slice(-4), ifsc: b.ifsc, isPrimary: b.isPrimary } });
     await audit(tx, req.auth!, meta(req), { action: 'create', module: 'employees.bank', entityId: row.publicId, newValue: { last4: row.last4, ifsc: b.ifsc, isPrimary: b.isPrimary } });
     return row;
   });

@@ -7,6 +7,7 @@ enum RequestType {
   overtime
   comp_off
   probation
+  separation
 }
 
 enum ApproverRule {
@@ -58,33 +59,37 @@ model ApprovalStep {
 }
 
 model ApprovalRequest {
-  id                BigInt         @id @default(autoincrement())
-  publicId          String         @unique @default(uuid()) @map("public_id") @db.Uuid
-  flowId            BigInt?        @map("flow_id")
-  requestType       RequestType    @map("request_type")
-  requesterId       BigInt         @map("requester_id") // employee id
-  leaveRequestId    BigInt?        @map("leave_request_id")
-  regularisationId  BigInt?        @map("regularisation_id")
-  profileChangeId   BigInt?        @map("profile_change_id")
-  payrollRunId      BigInt?        @map("payroll_run_id")
-  reimbursementId   BigInt?        @map("reimbursement_id")
-  overtimeId        BigInt?        @map("overtime_id")
-  compOffId         BigInt?        @map("comp_off_id")
-  probationActionId BigInt?        @map("probation_action_id")
-  currentLevel      Int            @default(1) @map("current_level") @db.SmallInt
-  status            ApprovalStatus @default(pending)
-  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+  id                  BigInt         @id @default(autoincrement())
+  publicId            String         @unique @default(uuid()) @map("public_id") @db.Uuid
+  flowId              BigInt?        @map("flow_id")
+  requestType         RequestType    @map("request_type")
+  requesterId         BigInt         @map("requester_id") // employee id
+  leaveRequestId      BigInt?        @map("leave_request_id")
+  regularisationId    BigInt?        @map("regularisation_id")
+  profileChangeId     BigInt?        @map("profile_change_id")
+  payrollRunId        BigInt?        @map("payroll_run_id")
+  reimbursementId     BigInt?        @map("reimbursement_id")
+  overtimeId          BigInt?        @map("overtime_id")
+  compOffId           BigInt?        @map("comp_off_id")
+  probationActionId   BigInt?        @map("probation_action_id")
+  separationRequestId BigInt?        @map("separation_request_id")
+  /// S-04: the steps that applied when the request started; later flow edits do not change in-flight requests.
+  stepsSnapshot       Json?          @map("steps_snapshot")
+  currentLevel        Int            @default(1) @map("current_level") @db.SmallInt
+  status              ApprovalStatus @default(pending)
+  createdAt           DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime       @updatedAt @map("updated_at") @db.Timestamptz
 
-  flow            ApprovalFlow?             @relation(fields: [flowId], references: [id], onDelete: Restrict)
-  leaveRequest    LeaveRequest?             @relation(fields: [leaveRequestId], references: [id], onDelete: Restrict)
-  regularisation  AttendanceRegularisation? @relation(fields: [regularisationId], references: [id], onDelete: Restrict)
-  profileChange   ProfileChangeRequest?     @relation(fields: [profileChangeId], references: [id], onDelete: Restrict)
-  reimbursement   ReimbursementClaim?       @relation(fields: [reimbursementId], references: [id], onDelete: Restrict)
-  overtime        OvertimeRequest?          @relation(fields: [overtimeId], references: [id], onDelete: Restrict)
-  compOff         CompOffRequest?           @relation(fields: [compOffId], references: [id], onDelete: Restrict)
-  probationAction ProbationAction?          @relation(fields: [probationActionId], references: [id], onDelete: Restrict)
-  actions         ApprovalAction[]
+  flow              ApprovalFlow?             @relation(fields: [flowId], references: [id], onDelete: Restrict)
+  leaveRequest      LeaveRequest?             @relation(fields: [leaveRequestId], references: [id], onDelete: Restrict)
+  regularisation    AttendanceRegularisation? @relation(fields: [regularisationId], references: [id], onDelete: Restrict)
+  profileChange     ProfileChangeRequest?     @relation(fields: [profileChangeId], references: [id], onDelete: Restrict)
+  reimbursement     ReimbursementClaim?       @relation(fields: [reimbursementId], references: [id], onDelete: Restrict)
+  overtime          OvertimeRequest?          @relation(fields: [overtimeId], references: [id], onDelete: Restrict)
+  compOff           CompOffRequest?           @relation(fields: [compOffId], references: [id], onDelete: Restrict)
+  probationAction   ProbationAction?          @relation(fields: [probationActionId], references: [id], onDelete: Restrict)
+  separationRequest SeparationRequest?        @relation(fields: [separationRequestId], references: [id], onDelete: Restrict)
+  actions           ApprovalAction[]
 
   @@index([status, currentLevel])
   @@map("approval_requests")
@@ -104,4 +109,25 @@ model ApprovalAction {
   step            ApprovalStep?   @relation(fields: [stepId], references: [id], onDelete: SetNull)
 
   @@map("approval_actions")
+}
+
+/// FR-APR-005: an approver hands their approvals to someone else for a date range. Revoked rows are kept.
+model ApprovalDelegation {
+  id           BigInt        @id @default(autoincrement())
+  publicId     String        @unique @default(uuid()) @map("public_id") @db.Uuid
+  fromUserId   BigInt        @map("from_user_id")
+  toUserId     BigInt        @map("to_user_id")
+  startsOn     DateTime      @map("starts_on") @db.Date
+  endsOn       DateTime      @map("ends_on") @db.Date
+  /// Empty = every request type.
+  requestTypes RequestType[] @map("request_types")
+  reason       String        @db.VarChar(500)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  revokedAt    DateTime?     @map("revoked_at") @db.Timestamptz
+
+  fromUser User @relation("DelegationFrom", fields: [fromUserId], references: [id], onDelete: Restrict)
+  toUser   User @relation("DelegationTo", fields: [toUserId], references: [id], onDelete: Restrict)
+
+  @@index([fromUserId, startsOn, endsOn])
+  @@map("approval_delegations")
 }

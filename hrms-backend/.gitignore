@@ -12,3 +12,5 @@ storage
 storage-test
 graphify-out/cache
 .demo-mfa.json
+.demo-passwords.json
+backups/

@@ -315,7 +315,8 @@ model TaxDeclaration {
   createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz
   updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz
 
-  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  employee Employee   @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  proofs   Document[]
 
   @@unique([employeeId, taxYear])
   @@map("tax_declarations")

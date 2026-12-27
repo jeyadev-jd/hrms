@@ -4,13 +4,14 @@ import { api } from '../../lib/api';
 import { inr } from '../../lib/format';
 import { Button, Input, Select, Field, Modal, ErrorText } from '../../components/ui';
 import { toast } from '../../components/toast';
+import { call } from '../../lib/api-client';
+import { tt } from '../../lib/i18n';
 
-type Comp = { id: string; code: string; name: string; kind: 'earning' | 'deduction'; calc: string; isActive: boolean };
 
 /** FR-PAY-001: new salary revision. Either CTC with the default Indian split, or monthly amount per component. */
 export function SalaryRevision({ employeeId, open, onClose }: { employeeId: string; open: boolean; onClose: () => void }) {
   const qc = useQueryClient();
-  const comps = useQuery({ queryKey: ['components'], enabled: open, queryFn: () => api<{ items: Comp[] }>('/salary-components') });
+  const comps = useQuery({ queryKey: ['components'], enabled: open, queryFn: () => call('/salary-components', 'get') });
   const [f, setF] = useState({ effectiveFrom: `${new Date().toISOString().slice(0, 7)}-01`, ctcAnnual: 600000, taxRegime: 'new', pfApplicable: true, esiApplicable: true, ptApplicable: true, declaredDeductions: 0 });
   const [mode, setMode] = useState<'split' | 'lines'>('split');
   const [split, setSplit] = useState({ basicPercentOfGross: 50, hraPercentOfBasic: 40 });
@@ -30,22 +31,22 @@ export function SalaryRevision({ employeeId, open, onClose }: { employeeId: stri
   const chk = (k: 'pfApplicable' | 'esiApplicable' | 'ptApplicable', l: string) => <label className="flex items-center gap-2"><input type="checkbox" className="size-4 accent-brand-600" checked={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.checked })} />{l}</label>;
 
   return (
-    <Modal open={open} onClose={onClose} title="Revise salary" width="max-w-xl">
+    <Modal open={open} onClose={onClose} title={tt("Revise salary")} width="max-w-xl">
       <form onSubmit={save} className="space-y-3">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Field label="Effective from"><Input type="date" required value={f.effectiveFrom} onChange={(e) => setF({ ...f, effectiveFrom: e.target.value })} /></Field>
-          <Field label="CTC / year"><Input type="number" min="0" required value={f.ctcAnnual} onChange={(e) => setF({ ...f, ctcAnnual: +e.target.value })} className="num" /></Field>
-          <Field label="Tax regime"><Select value={f.taxRegime} onChange={(e) => setF({ ...f, taxRegime: e.target.value })}><option value="new">New</option><option value="old">Old</option></Select></Field>
+          <Field label={tt("Effective from")}><Input type="date" required value={f.effectiveFrom} onChange={(e) => setF({ ...f, effectiveFrom: e.target.value })} /></Field>
+          <Field label={tt("CTC / year")}><Input type="number" min="0" required value={f.ctcAnnual} onChange={(e) => setF({ ...f, ctcAnnual: +e.target.value })} className="num" /></Field>
+          <Field label={tt("Tax regime")}><Select value={f.taxRegime} onChange={(e) => setF({ ...f, taxRegime: e.target.value })}><option value="new">{tt("New")}</option><option value="old">{tt("Old")}</option></Select></Field>
         </div>
         <div className="flex flex-wrap gap-4">{chk('pfApplicable', 'PF')}{chk('esiApplicable', 'ESI')}{chk('ptApplicable', 'PT')}</div>
         {f.taxRegime === 'old' && <Field label="Declared deductions / yr (80C, 80D…)"><Input type="number" min="0" value={f.declaredDeductions} onChange={(e) => setF({ ...f, declaredDeductions: +e.target.value })} className="num" /></Field>}
         <div className="flex gap-1.5">
-          {(['split', 'lines'] as const).map((m) => <Button key={m} type="button" size="sm" variant={mode === m ? 'secondary' : 'ghost'} onClick={() => setMode(m)}>{m === 'split' ? 'Standard split' : 'Per component'}</Button>)}
+          {(['split', 'lines'] as const).map((m) => <Button key={m} type="button" size="sm" variant={mode === m ? 'secondary' : 'ghost'} onClick={() => setMode(m)}>{m === 'split' ? tt("Standard split") : tt("Per component")}</Button>)}
         </div>
         {mode === 'split' ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="Basic % of gross"><Input type="number" min="30" max="80" value={split.basicPercentOfGross} onChange={(e) => setSplit({ ...split, basicPercentOfGross: +e.target.value })} /></Field>
-            <Field label="HRA % of basic" hint="40 non-metro, 50 metro"><Input type="number" min="0" max="50" value={split.hraPercentOfBasic} onChange={(e) => setSplit({ ...split, hraPercentOfBasic: +e.target.value })} /></Field>
+            <Field label={tt("Basic % of gross")}><Input type="number" min="30" max="80" value={split.basicPercentOfGross} onChange={(e) => setSplit({ ...split, basicPercentOfGross: +e.target.value })} /></Field>
+            <Field label={tt("HRA % of basic")} hint={tt("40 non-metro, 50 metro")}><Input type="number" min="0" max="50" value={split.hraPercentOfBasic} onChange={(e) => setSplit({ ...split, hraPercentOfBasic: +e.target.value })} /></Field>
           </div>
         ) : (
           <div className="rounded-md border border-line">
@@ -55,12 +56,12 @@ export function SalaryRevision({ employeeId, open, onClose }: { employeeId: stri
                 <Input type="number" min="0" placeholder="0" value={lines[c.code] ?? ''} onChange={(e) => setLines({ ...lines, [c.code]: +e.target.value })} className="h-8 w-32 num" />
               </div>
             ))}
-            <div className="flex justify-between bg-canvas px-3 py-2 font-semibold"><span>Monthly gross</span><span className="num">{inr(monthlyTotal)}</span></div>
+            <div className="flex justify-between bg-canvas px-3 py-2 font-semibold"><span>{tt("Monthly gross")}</span><span className="num">{inr(monthlyTotal)}</span></div>
           </div>
         )}
-        <p className="text-xs text-muted">Current structure closes the day before. Employer PF/ESI come out of CTC.</p>
+        <p className="text-xs text-muted">{tt("Current structure closes the day before. Employer PF/ESI come out of CTC.")}</p>
         <ErrorText error={err} />
-        <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy}>Save revision</Button></div>
+        <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={onClose}>{tt("Cancel")}</Button><Button variant="primary" loading={busy}>{tt("Save revision")}</Button></div>
       </form>
     </Modal>
   );

@@ -19,5 +19,25 @@ services:
     ports:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
+  # S3-compatible shared file storage (CR-18): SeaweedFS (Apache-2.0). Dev credentials only (ops/seaweedfs-s3.json);
+  # production uses its own bucket and keys (AWS S3 or any S3-compatible store). Use with STORAGE_DRIVER=s3.
+  # Create the bucket once: npm run storage:init
+  s3:
+    image: chrislusf/seaweedfs:latest
+    command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json -master.volumeSizeLimitMB=256
+    ports:
+      - "127.0.0.1:8333:8333"
+    volumes:
+      - hrms-files:/data
+      - ./ops/seaweedfs-s3.json:/etc/seaweedfs/s3.json:ro
+  # Virus scanning for uploads (security checklist). clamd on 3310; first start downloads signatures (a few minutes).
+  clamav:
+    image: clamav/clamav:stable
+    ports:
+      - "127.0.0.1:3310:3310"
+    volumes:
+      - hrms-clamav:/var/lib/clamav
 volumes:
   hrms-db:
+  hrms-files:
+  hrms-clamav:

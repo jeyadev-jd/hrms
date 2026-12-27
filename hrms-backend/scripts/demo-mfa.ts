@@ -8,7 +8,8 @@ import { generateSync } from 'otplib';
 
 if (process.env.NODE_ENV === 'production') throw new Error('demo-mfa is dev only');
 const API = process.env.API ?? 'http://127.0.0.1:4000/api/v1';
-const PASSWORD = 'Demo-Passw0rd!';
+const PW: Record<string, string> = existsSync('.demo-passwords.json') ? JSON.parse(readFileSync('.demo-passwords.json', 'utf8')) : {};
+const passwordFor = (email: string) => PW[email] ?? process.env.SEED_PASSWORD ?? 'Demo-Passw0rd!';
 const USERS = ['admin@example.com', 'hr@example.com', 'manager@example.com', 'employee@example.com', 'employee2@example.com', 'auditor@example.com', 'payroll@example.com', 'payroll2@example.com'];
 const file = '.demo-mfa.json';
 const secrets: Record<string, string> = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
@@ -16,7 +17,7 @@ const post = async (p: string, b: object) => { const r = await fetch(API + p, { 
 
 async function main() {
 for (const email of USERS) {
-  const l = await post('/auth/login', { email, password: PASSWORD });
+  const l = await post('/auth/login', { email, password: passwordFor(email) });
   if (l.status !== 200) { console.log(email, 'login failed', l.status, l.body.code); continue; }
   if (!l.body.mfaRequired) { console.log(email, 'no 2-step'); continue; }
   if (l.body.mfaSetupRequired) {

@@ -1,4 +1,5 @@
 import express from 'express';
+import { healthDetails, metricsText, requireMetricsToken } from './lib/monitor';
 import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
@@ -7,7 +8,8 @@ import rateLimit from 'express-rate-limit';
 import { env } from './config/env';
 import { logger } from './lib/logger';
 import { prisma } from './lib/prisma';
-import { authenticate, errorHandler, requestId } from './middleware/core';
+import { authenticate, errorHandler, problem, requestId } from './middleware/core';
+import { contractMiddleware } from './lib/contract';
 import { AppError } from './lib/errors';
 import { authRouter } from './modules/auth/auth.routes';
 import { rbacRouter } from './modules/rbac/rbac.routes';
@@ -45,13 +47,17 @@ export function createApp() {
   const origins = env.CORS_ORIGINS.split(',').map((s) => s.trim());
   app.use(cors({ origin: (o, cb) => cb(null, !o || origins.includes(o)), credentials: true, exposedHeaders: ['X-Request-Id'] }));
   app.use(express.json({ limit: '1mb' })); // FR-VAL-009
+  app.use(contractMiddleware); // S-06: no-op unless CONTRACT_CAPTURE_DIR is set (tests only)
   app.use(cookieParser());
-  app.use('/api/', rateLimit({ windowMs: 60_000, limit: 600, standardHeaders: 'draft-7', legacyHeaders: false, handler: (_q, r) => r.status(429).json({ code: 'RATE_LIMITED', retryAfter: 60 }) }));
+  app.use('/api/', rateLimit({ windowMs: 60_000, limit: 600, standardHeaders: 'draft-7', legacyHeaders: false, handler: (q, r) => r.status(429).type('application/problem+json').json(problem(q, 429, 'RATE_LIMITED', 'Too many requests', undefined, 60)) }));
 
   app.get('/health', (_req, res) => { res.json({ status: 'ok' }); });
   app.get('/ready', async (_req, res) => {
     try { await prisma.$queryRaw`SELECT 1`; res.json({ status: 'ready' }); } catch { res.status(503).json({ status: 'db_unavailable' }); }
   });
+  // Monitoring: full check list and Prometheus metrics, behind METRICS_TOKEN (404 when unset).
+  app.get('/health/details', requireMetricsToken, async (_req, res) => { const d = await healthDetails(); res.status(d.status === 'down' ? 503 : 200).json(d); });
+  app.get('/metrics', requireMetricsToken, async (_req, res) => { res.type('text/plain; version=0.0.4').send(await metricsText()); });
 
   const api = express.Router();
   api.use('/auth', authRouter);

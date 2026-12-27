@@ -150,3 +150,62 @@ rbacRouter.patch('/users/:id/status', permit('users:update'), async (req, res) =
   invalidatePermissions(user.id);
   res.status(204).end();
 });
+
+// ---------- N-10: per-user permission overrides ----------
+const overrideItem = z.object({
+  resource: z.enum(RESOURCES), action: z.enum(ACTIONS), effect: z.enum(['grant', 'deny']), scope, expiresAt: z.string().datetime().optional(),
+}).strict();
+
+rbacRouter.get('/users/:id/permission-overrides', permit('roles:read'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const user = await prisma.user.findUnique({ where: { publicId: id }, select: { id: true } });
+  if (!user) throw notFound('User');
+  const rows = await prisma.userPermissionOverride.findMany({ where: { userId: user.id }, include: { permission: true }, orderBy: { id: 'asc' } });
+  res.json({ items: rows.map((o) => ({ resource: o.permission.resource, action: o.permission.action, effect: o.effect, scope: o.scope, expiresAt: o.expiresAt })) });
+});
+
+/** Replaces the user's overrides. Ends their sessions (FR-AUTH-008) and cannot be used on yourself. */
+rbacRouter.put('/users/:id/permission-overrides', permit('roles:update'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const items = parse(z.object({ overrides: z.array(overrideItem).max(50) }).strict(), req.body).overrides;
+  const user = await prisma.user.findUnique({ where: { publicId: id }, select: { id: true, publicId: true } });
+  if (!user) throw notFound('User');
+  if (user.id === req.auth!.userId) throw forbidden('You cannot change your own permissions');
+  await withTx(async (tx) => {
+    const before = await tx.userPermissionOverride.findMany({ where: { userId: user.id }, include: { permission: true } });
+    await tx.userPermissionOverride.deleteMany({ where: { userId: user.id } });
+    for (const o of items) {
+      const p = await tx.permission.upsert({ where: { resource_action: { resource: o.resource, action: o.action } }, create: { resource: o.resource, action: o.action }, update: {} });
+      await tx.userPermissionOverride.create({ data: { userId: user.id, permissionId: p.id, effect: o.effect, scope: o.scope, expiresAt: o.expiresAt ? new Date(o.expiresAt) : null } });
+    }
+    await revokeAllSessions(tx, user.id);
+    await audit(tx, req.auth!, meta(req), { action: 'update_overrides', module: 'users', entityId: user.publicId,
+      oldValue: before.map((o) => `${o.effect}:${o.permission.resource}:${o.permission.action}:${o.scope}`), newValue: items.map((o) => `${o.effect}:${o.resource}:${o.action}:${o.scope}`) });
+  });
+  invalidatePermissions(user.id);
+  res.status(204).end();
+});
+
+// ---------- N-10: admin view of a user's sessions ----------
+rbacRouter.get('/users/:id/sessions', permit('users:read'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const user = await prisma.user.findUnique({ where: { publicId: id }, select: { id: true } });
+  if (!user) throw notFound('User');
+  const rows = await prisma.session.findMany({
+    where: { userId: user.id, revokedAt: null, absoluteExpiresAt: { gt: new Date() } },
+    select: { id: true, ip: true, userAgent: true, createdAt: true, lastSeenAt: true }, orderBy: { lastSeenAt: 'desc' }, take: 50,
+  });
+  res.json({ items: rows.map(({ id: _id, ...r }) => r) }); // D-03: no internal ids
+});
+
+/** Sign a user out everywhere (lost device, suspected compromise). */
+rbacRouter.delete('/users/:id/sessions', permit('users:update'), async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const user = await prisma.user.findUnique({ where: { publicId: id }, select: { id: true, publicId: true } });
+  if (!user) throw notFound('User');
+  await withTx(async (tx) => {
+    await revokeAllSessions(tx, user.id);
+    await audit(tx, req.auth!, meta(req), { action: 'session_revoke_all', module: 'users', entityId: user.publicId });
+  });
+  res.status(204).end();
+});

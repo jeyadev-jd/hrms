@@ -22,7 +22,7 @@ async function main() {
   // Default flows (Section 15 item 4): leave -> manager, then HR for > 5 days; regularisation -> manager; profile change -> HR.
   const hrRole = await prisma.role.findUniqueOrThrow({ where: { name: 'HR Admin' } });
   const financeRole = await prisma.role.findUniqueOrThrow({ where: { name: 'Payroll Officer' } });
-  const flows: [ 'leave' | 'regularisation' | 'profile_change' | 'reimbursement' | 'overtime' | 'comp_off' | 'probation', { approverRule: 'manager' | 'role'; roleId?: bigint; minDays?: number; escalateAfterH?: number }[]][] = [
+  const flows: [ 'leave' | 'regularisation' | 'profile_change' | 'reimbursement' | 'overtime' | 'comp_off' | 'probation' | 'separation', { approverRule: 'manager' | 'role'; roleId?: bigint; minDays?: number; escalateAfterH?: number }[]][] = [
     ['leave', [{ approverRule: 'manager', escalateAfterH: 48 }, { approverRule: 'role', roleId: hrRole.id, minDays: 5.5, escalateAfterH: 48 }]],
     ['regularisation', [{ approverRule: 'manager', escalateAfterH: 48 }]],
     ['profile_change', [{ approverRule: 'role', roleId: hrRole.id, escalateAfterH: 72 }]],
@@ -31,6 +31,7 @@ async function main() {
     ['overtime', [{ approverRule: 'manager', escalateAfterH: 48 }]],
     ['comp_off', [{ approverRule: 'manager', escalateAfterH: 48 }]],
     ['probation', [{ approverRule: 'role', roleId: hrRole.id, escalateAfterH: 72 }]],
+    ['separation', [{ approverRule: 'manager', escalateAfterH: 48 }, { approverRule: 'role', roleId: hrRole.id, escalateAfterH: 72 }]],
   ];
   for (const [requestType, steps] of flows) {
     const flow = await prisma.approvalFlow.upsert({ where: { requestType }, create: { requestType }, update: {} });
@@ -131,8 +132,11 @@ async function main() {
     }
     if (!(await prisma.employeeShift.count({ where: { employeeId: emp.id } })))
       await prisma.employeeShift.create({ data: { employeeId: emp.id, shiftId: shift.id, effectiveFrom: d(`${year - 1}-04-01`) } });
-    for (const t of await prisma.leaveType.findMany({ where: { isPaid: true } })) {
-      const key = { employeeId: emp.id, leaveTypeId: t.id, year };
+    // Demo only: from October the next year's opening balance exists too, so leave can be applied across the
+    // year boundary in dev and tests (a real client gets next year's balances from the year-end run).
+    const years = new Date().getMonth() >= 9 ? [year, year + 1] : [year];
+    for (const t of await prisma.leaveType.findMany({ where: { isPaid: true } })) for (const y of years) {
+      const key = { employeeId: emp.id, leaveTypeId: t.id, year: y };
       if (await prisma.leaveBalance.findUnique({ where: { employeeId_leaveTypeId_year: key } })) continue;
       await prisma.leaveBalance.create({ data: { ...key, allocated: t.annualQuota } });
       await prisma.leaveLedger.create({ data: { ...key, entryType: 'credit', days: t.annualQuota, note: 'opening balance (seed)' } });
@@ -150,6 +154,8 @@ async function seedUae() {
       emp: { employeeCode: 'AE00001', firstName: 'Mariam', lastName: 'Demo', nationality: 'AE', statutoryIds: { molPersonId: '10000000000001', agentRoutingCode: '803320101' } } },
     { ent: { code: 'GM-DIFC', name: 'GM Demo Advisory Ltd (DIFC)', packCode: 'AE-DIFC', registrations: { difcRegistration: 'CL0000', molEstablishmentId: '1000000000002', bankRoutingCode: '803320101' } }, loc: { name: 'Dubai - DIFC Gate', state: 'Dubai', zone: 'DIFC' },
       emp: { employeeCode: 'AE00002', firstName: 'Arjun', lastName: 'Demo', nationality: 'IN', statutoryIds: { molPersonId: '10000000000002', agentRoutingCode: '803320101' } } },
+    { ent: { code: 'GM-ADGM', name: 'GM Demo Capital Ltd (ADGM)', packCode: 'AE-ADGM', registrations: { adgmRegistration: '000000000', molEstablishmentId: '1000000000003', bankRoutingCode: '803320101' } }, loc: { name: 'Abu Dhabi - Al Maryah Island', state: 'Abu Dhabi', zone: 'ADGM' },
+      emp: { employeeCode: 'AE00003', firstName: 'Sara', lastName: 'Demo', nationality: 'AE', statutoryIds: { molPersonId: '10000000000003', agentRoutingCode: '803320101' } } },
   ];
   for (const d of demo) {
     const ent = await prisma.legalEntity.upsert({ where: { code: d.ent.code }, update: {}, create: { ...d.ent, country: 'AE', currency: 'AED', locale: 'en-AE', timeZone: 'Asia/Dubai', weekendDays: [0, 6] } });
