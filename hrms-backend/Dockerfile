@@ -1,4 +1,4 @@
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
@@ -9,7 +9,7 @@ COPY src ./src
 RUN npm run build && npm prune --omit=dev
 
 # One-shot migration image (forward-only `prisma migrate deploy`): docker build --target migrate .
-FROM node:22-alpine AS migrate
+FROM node:26-alpine AS migrate
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci && npx prisma --version >/dev/null
@@ -18,7 +18,7 @@ RUN addgroup -S app && adduser -S app -G app
 USER app
 CMD ["npx", "prisma", "migrate", "deploy"]
 
-FROM node:22-alpine
+FROM node:26-alpine
 WORKDIR /app
 ENV NODE_ENV=production
 RUN addgroup -S app && adduser -S app -G app
