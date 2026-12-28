@@ -64,6 +64,10 @@
     "seed": "tsx prisma/seed.ts"
   },
   "overrides": {
+    "@prisma/config": {
+      "deepmerge-ts": "8.0.0",
+      "effect": "3.22.6"
+    },
     "exceljs": {
       "unzipper": "^0.12.5",
       "uuid": "^11.1.1"
