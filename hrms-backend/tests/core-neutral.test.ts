@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 
 const TERMS = /\b(PF|EPF|EPS|ESI|ESIC|GST|GSTIN|TDS|WPS|GPSSA|ADPF|DEWS|PAN|Aadhaar|UAN|IGST|CGST|SGST|LWF|gratuity|Form 16|Form 130|Form 138|24Q|Emirates ID|TRN)\b/gi;
 const LEGACY: Record<string, number> = {
@@ -33,8 +33,10 @@ function files(dir: string): string[] {
 describe('core is country-neutral (FR-JUR-004)', () => {
   it('no statutory terms outside src/packs beyond the shrinking legacy list', () => {
     const over: string[] = [];
-    for (const f of files('src').filter((p) => !p.startsWith('src/packs/'))) {
-      const n = (readFileSync(f, 'utf8').match(TERMS) ?? []).length;
+    for (const file of files('src')) {
+      const f = file.split(sep).join('/');
+      if (f.startsWith('src/packs/')) continue;
+      const n = (readFileSync(file, 'utf8').match(TERMS) ?? []).length;
       if (n > (LEGACY[f] ?? 0)) over.push(`${f}: ${n} mention(s), allowed ${LEGACY[f] ?? 0}`);
     }
     expect(over).toEqual([]);

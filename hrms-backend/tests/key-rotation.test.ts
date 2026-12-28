@@ -10,11 +10,12 @@ import { decrypt, encrypt, keyIdOf } from '../src/lib/crypto';
 import { beforeAll } from 'vitest';
 
 const K2 = randomBytes(32).toString('base64');
-const run = (activeKid: string, apply: boolean) => execFileSync('npx', ['tsx', 'scripts/rotate-field-keys.ts', ...(apply ? ['--apply'] : [])], {
+const tsx = require.resolve('tsx/cli');
+const run = (activeKid: string, apply: boolean) => execFileSync(process.execPath, [tsx, 'scripts/rotate-field-keys.ts', ...(apply ? ['--apply'] : [])], {
   env: { ...process.env, FIELD_ENCRYPTION_KEYS: `k2:${K2}`, FIELD_ENCRYPTION_KEY_ID: activeKid }, encoding: 'utf8',
 });
 // Decrypt in a child process that holds the new key (this process only knows k1).
-const decryptWithK2 = (blobs: string[]) => JSON.parse(execFileSync('npx', ['tsx', '-e',
+const decryptWithK2 = (blobs: string[]) => JSON.parse(execFileSync(process.execPath, [tsx, '-e',
   `import { decrypt } from './src/lib/crypto'; console.log(JSON.stringify(${JSON.stringify(blobs)}.map(decrypt)))`], {
   env: { ...process.env, FIELD_ENCRYPTION_KEYS: `k2:${K2}`, FIELD_ENCRYPTION_KEY_ID: 'k2' }, encoding: 'utf8' }).trim().split('\n').pop()!) as string[];
 

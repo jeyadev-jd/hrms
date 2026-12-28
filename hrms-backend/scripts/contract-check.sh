@@ -6,7 +6,7 @@ set -euo pipefail
 BE="$(cd "$(dirname "$0")/.." && pwd)"; DOCS="$BE/../docs"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 ( cd "$BE" && CONTRACT_CAPTURE_DIR="$TMP/cap" npx vitest run >/dev/null )
-( cd "$DOCS/source" && python3 routes.py >/dev/null && CONTRACT_DIR="$TMP/cap" OPENAPI_OUT="$TMP/openapi.json" python3 build_contract.py >/dev/null )
+( cd "$DOCS/source" && export ROUTES_JSON="$TMP/routes.json" && python3 routes.py >/dev/null && CONTRACT_DIR="$TMP/cap" OPENAPI_OUT="$TMP/openapi.json" python3 build_contract.py >/dev/null )
 if [ "${1:-}" = "--update" ]; then
   python3 "$DOCS/source/contract_drift.py" "$DOCS/api/openapi.json" "$TMP/openapi.json" || echo "(--update: drift above accepted as the new baseline)"
 else
@@ -15,6 +15,7 @@ fi
 # --update: accept the new contract as the baseline (only with the matching frontend change), then regenerate the client.
 if [ "${1:-}" = "--update" ]; then
   cp "$TMP/openapi.json" "$DOCS/api/openapi.json"
+  cp "$TMP/routes.json" "$DOCS/source/routes.json"
   ( cd "$BE/../hrms-frontend" && npm run gen:api >/dev/null )
   echo "baseline updated: docs/api/openapi.json + hrms-frontend/src/lib/api-schema.ts"
 fi

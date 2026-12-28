@@ -82,7 +82,8 @@ describe('D-08 encryption keys and blind index', () => {
 
 describe('C-02 approvals and mark-paid bodies', () => {
   it('rejecting needs a comment', async () => {
-    const day = futureWeekday(40);
+    // C-02: separate this leave fixture from the delegation test's day 41, even after weekend roll-forward.
+    const day = futureWeekday(35);
     const r = await api(emp).post('/leave-requests', { leaveTypeId: types.CL, startDate: day, endDate: day, reason: 'reject me' });
     expect(r.status).toBe(201);
     const pending = (await api(mgr).get('/approvals/pending')).body.items as { id: string; leaveRequestId?: string; target?: { id: string } }[];

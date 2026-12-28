@@ -13,7 +13,8 @@ from pathlib import Path
 SRC = Path(__file__).resolve().parent
 DOCS = SRC.parent
 CAP = Path(os.environ.get('CONTRACT_DIR', '/tmp/hrms-contract'))
-routes = json.loads((SRC / 'routes.json').read_text())
+ROUTES_JSON = Path(os.environ.get('ROUTES_JSON', str(SRC / 'routes.json')))
+routes = json.loads(ROUTES_JSON.read_text(encoding='utf-8'))
 
 def merge(a, b):
     if not a: return b
@@ -38,7 +39,7 @@ def norm(k):
         if f'{m} {pre}{p}' in known: return f'{m} {pre}{p}'
     return k
 for f in files:
-    for k, v in json.loads(Path(f).read_text()).items():
+    for k, v in json.loads(Path(f).read_text(encoding='utf-8')).items():
         o = ops.setdefault(norm(k), {'responses': {}, 'contentTypes': []})
         for w in ('body', 'query', 'params'):
             if v.get(w): o[w] = v[w]
@@ -156,5 +157,5 @@ if BASE.exists():
 (DOCS / 'api').mkdir(exist_ok=True)
 OPENAPI_OUT = Path(os.environ.get('OPENAPI_OUT', str(DOCS / 'api/openapi.json')))
 OPENAPI_OUT.write_text(json.dumps(openapi, indent=1))
-if 'OPENAPI_OUT' not in os.environ: (SRC / 'routes.json').write_text(json.dumps(routes, indent=1))  # check mode leaves the docs alone
+if 'OPENAPI_OUT' not in os.environ: ROUTES_JSON.write_text(json.dumps(routes, indent=1), encoding='utf-8')
 print(f'openapi: {len(routes)} operations, {captured} captured from tests, {len(routes) - captured} static')

@@ -146,7 +146,8 @@ describe('S-06 contract drift check', () => {
     const bad = { paths: { '/a': { get: op(['id']) }, '/b': { post: op(['id'], ['must']) } } };
     for (const [n, d] of Object.entries({ base, ok, bad })) writeFileSync(path.join(dir, `${n}.json`), JSON.stringify(d));
     const script = path.join(__dirname, '../../docs/source/contract_drift.py');
-    const run = (b: string) => { try { execFileSync('python3', [script, path.join(dir, 'base.json'), path.join(dir, `${b}.json`)], { stdio: 'pipe' }); return 0; } catch (e) { return (e as { status: number }).status; } };
+    const python = process.platform === 'win32' ? 'python' : 'python3';
+    const run = (b: string) => { try { execFileSync(python, [script, path.join(dir, 'base.json'), path.join(dir, `${b}.json`)], { stdio: 'pipe' }); return 0; } catch (e) { return (e as { status: number }).status; } };
     expect(run('ok')).toBe(0);
     expect(run('bad')).toBe(1);
   });
