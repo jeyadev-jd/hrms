@@ -55,17 +55,8 @@ dashboardRouter.get('/dashboard', async (req, res) => {
 });
 
 
-// Same list for everyone on a given day; cached 10 min so the dashboard does not rescan employees per request (NFR-PER-001).
-const celebCache = new Map<string, { at: number; v: Awaited<ReturnType<typeof celebrationsUncached>> }>();
+// FR-ESS-006: read current consent so opt-outs take effect on the next dashboard request.
 async function celebrations(today: string) {
-  const hit = celebCache.get(today);
-  if (hit && Date.now() - hit.at < 600_000) return hit.v;
-  const v = await celebrationsUncached(today);
-  celebCache.clear(); celebCache.set(today, { at: Date.now(), v });
-  return v;
-}
-
-async function celebrationsUncached(today: string) {
   const t = toDate(today);
   const days = Array.from({ length: 7 }, (_, i) => new Date(t.getTime() + i * 86_400_000));
   const md = new Set(days.map((d) => d.toISOString().slice(5, 10)));
@@ -83,10 +74,10 @@ async function celebrationsUncached(today: string) {
     const at = (d: Date) => days.find((x) => x.toISOString().slice(5, 10) === d.toISOString().slice(5, 10))!;
     if (e.birthdayOptIn && e.dateOfBirth && md.has(e.dateOfBirth.toISOString().slice(5, 10)))
       out.push({ employeeId: e.publicId, name, department: e.department?.name ?? null, kind: 'birthday', on: at(e.dateOfBirth).toISOString().slice(0, 10) });
-    const yrs = Number(today.slice(0, 4)) - e.joiningDate.getUTCFullYear();
-    if (yrs >= 1 && md.has(e.joiningDate.toISOString().slice(5, 10))) {
+    if (md.has(e.joiningDate.toISOString().slice(5, 10))) {
       const on = at(e.joiningDate);
-      out.push({ employeeId: e.publicId, name, department: e.department?.name ?? null, kind: 'anniversary', on: on.toISOString().slice(0, 10), years: on.getUTCFullYear() - e.joiningDate.getUTCFullYear() });
+      const years = on.getUTCFullYear() - e.joiningDate.getUTCFullYear();
+      if (years >= 1) out.push({ employeeId: e.publicId, name, department: e.department?.name ?? null, kind: 'anniversary', on: on.toISOString().slice(0, 10), years });
     }
   }
   return out.sort((a, b) => a.on.localeCompare(b.on) || a.name.localeCompare(b.name)).slice(0, 20);

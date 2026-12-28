@@ -65,9 +65,15 @@ export const permit = (...anyOf: string[]) => (req: Request, _res: Response, nex
 export function csrf(req: Request, _res: Response, next: NextFunction) {
   const cookie = req.cookies?.['hrms_csrf'];
   const header = req.get('x-csrf-token');
-  if (!cookie || !header || cookie.length !== header.length || !crypto.timingSafeEqual(Buffer.from(cookie), Buffer.from(header)))
-    throw new AppError(403, 'CSRF_FAILED', 'CSRF token missing or invalid');
-  next();
+  if (typeof cookie === 'string' && cookie && header) {
+    const cookieBytes = Buffer.from(cookie);
+    const headerBytes = Buffer.from(header);
+    if (cookieBytes.length === headerBytes.length && crypto.timingSafeEqual(cookieBytes, headerBytes)) {
+      next();
+      return;
+    }
+  }
+  throw new AppError(403, 'CSRF_FAILED', 'CSRF token missing or invalid');
 }
 
 // Map database errors to API errors without leaking internals (NFR-SEC-010).

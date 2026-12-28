@@ -57,6 +57,13 @@ describe('auth', () => {
     expect(r.body.code).toBe('CSRF_FAILED');
   });
 
+  it('rejects a malformed CSRF cookie with the standard forbidden response (FR-AUTH-006)', async () => {
+    const r = await request(app).post('/api/v1/auth/refresh')
+      .set('Cookie', 'hrms_csrf=j%3Atrue').set('X-CSRF-Token', 'invalid');
+    expect(r.status).toBe(403);
+    expect(r.body.code).toBe('CSRF_FAILED');
+  });
+
   it('rejects unknown fields (mass assignment, FR-VAL-002)', async () => {
     const r = await request(app).post('/api/v1/auth/login').send({ email: 'employee@example.com', password: PASSWORD, role: 'Super Admin' });
     expect(r.status).toBe(400);

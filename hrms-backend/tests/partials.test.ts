@@ -11,6 +11,7 @@ import { renderExport } from '../src/modules/platform/exports';
 import { reportServerError, securityScan } from '../src/lib/monitor';
 import { PgRateStore } from '../src/lib/rate-store';
 import { audit } from '../src/lib/audit';
+import { localDate } from '../src/lib/dates';
 
 let hr: Session, emp: Session, mgr: Session, admin: Session;
 const run = Date.now().toString(36);
@@ -74,14 +75,24 @@ describe('FR-ESS-003 / FR-ESS-006 / FR-ESS-001 self-service', () => {
     expect(Array.isArray(r.body.other)).toBe(true);
   });
   it('dashboard shows opted-in birthdays (no year) and work anniversaries', async () => {
-    const today = new Date().toISOString().slice(5, 10);
-    await prisma.employee.update({ where: { employeeCode: 'EMP00005' }, data: { birthdayOptIn: true, dateOfBirth: new Date(`1995-${today}T00:00:00Z`) } });
-    const c = (await api(emp).get('/dashboard')).body.celebrations as { name: string; kind: string; on: string }[];
-    const b = c.find((x) => x.kind === 'birthday');
-    expect(b).toBeTruthy();
-    expect(JSON.stringify(c)).not.toContain('1995');
-    await prisma.employee.update({ where: { employeeCode: 'EMP00005' }, data: { birthdayOptIn: false } });
-    expect(((await api(emp).get('/dashboard')).body.celebrations as { kind: string }[]).some((x) => x.kind === 'birthday' && false)).toBe(false);
+    const today = localDate(new Date(), 'Asia/Kolkata');
+    const where = { employeeCode: 'EMP00005' };
+    const { publicId, ...previous } = await prisma.employee.findUniqueOrThrow({
+      where, select: { publicId: true, birthdayOptIn: true, dateOfBirth: true },
+    });
+    const birthday = { kind: 'birthday', employeeId: publicId, on: today };
+    try {
+      await prisma.employee.update({ where, data: { birthdayOptIn: true, dateOfBirth: new Date(`2000-${today.slice(5)}T00:00:00Z`) } });
+      const response = await api(emp).get('/dashboard');
+      expect(response.body.celebrations).toContainEqual(expect.objectContaining(birthday));
+      expect(JSON.stringify(response.body.celebrations)).not.toContain('2000-');
+      await prisma.employee.update({ where, data: { birthdayOptIn: false } });
+      const afterOptOut = await api(emp).get('/dashboard');
+      expect(afterOptOut.status).toBe(200);
+      expect(afterOptOut.body.celebrations).not.toContainEqual(expect.objectContaining(birthday));
+    } finally {
+      await prisma.employee.update({ where, data: previous });
+    }
   });
   it('tax statement downloads for the year (json and pdf), own scope only', async () => {
     const j = await api(emp).get('/tax-statement/2026');
