@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { api, qs } from '../lib/api';
@@ -72,25 +72,33 @@ export default function Leave() {
 function ApplyModal({ open, onClose, balances }: { open: boolean; onClose: () => void; balances: Bal[] }) {
   const qc = useQueryClient();
   const [f, setF] = useState({ leaveTypeId: '', startDate: today(), endDate: today(), isHalfDay: false, reason: '' });
-  type Preview = { totalDays: number; excludedDays: string[]; balance: { available: number; after: number; isPaid: boolean } | null; violations: { code: string; message: string }[] };
-  const [pv, setPv] = useState<Preview | null>(null);
-  const days = pv?.totalDays ?? null;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const type = f.leaveTypeId || balances[0]?.leaveType.id || '';
   const avail = balances.find((b) => b.leaveType.id === type)?.available;
 
-  useEffect(() => {
-    if (!open || f.endDate < f.startDate) return setPv(null);
-    const t = setTimeout(() => call('/leave-requests/preview', 'post', { body: { leaveTypeId: type || undefined, startDate: f.startDate, endDate: f.endDate, isHalfDay: f.isHalfDay } }).then(setPv).catch(() => setPv(null)), 250);
-    return () => clearTimeout(t);
-  }, [open, type, f.startDate, f.endDate, f.isHalfDay]);
+  // FR-LEV-003: a slow response for an earlier selection cannot replace this preview.
+  const validRange = Boolean(f.startDate && f.endDate && f.endDate >= f.startDate);
+  const preview = useQuery({
+    queryKey: ['leave-preview', type, f.startDate, f.endDate, f.isHalfDay],
+    queryFn: () => call('/leave-requests/preview', 'post', {
+      body: { leaveTypeId: type, startDate: f.startDate, endDate: f.endDate, isHalfDay: f.isHalfDay },
+    }),
+    enabled: open && Boolean(type) && validRange,
+    staleTime: 0,
+  });
+  const pv = preview.data;
+  const days = pv?.totalDays ?? null;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null);
     try {
       await call('/leave-requests', 'post', { body: { ...f, leaveTypeId: type }, idempotent: true });
-      toast.ok('Leave applied'); qc.invalidateQueries({ queryKey: ['leave-req'] }); qc.invalidateQueries({ queryKey: ['leave-bal'] }); onClose();
+      toast.ok('Leave applied');
+      qc.invalidateQueries({ queryKey: ['leave-req'] });
+      qc.invalidateQueries({ queryKey: ['leave-bal'] });
+      qc.invalidateQueries({ queryKey: ['leave-preview'] });
+      onClose();
       setF({ ...f, reason: '' });
     } catch (e) { setErr(e); } finally { setBusy(false); }
   };
@@ -104,7 +112,11 @@ function ApplyModal({ open, onClose, balances }: { open: boolean; onClose: () =>
           </Select>
         </Field>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label={tt("From")}><Input type="date" required value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value, endDate: e.target.value > f.endDate ? e.target.value : f.endDate })} /></Field>
+          <Field label={tt("From")}><Input type="date" required value={f.startDate} onChange={(e) => {
+            const startDate = e.target.value;
+            const endDate = startDate > f.endDate ? startDate : f.endDate;
+            setF({ ...f, startDate, endDate, isHalfDay: startDate === endDate && f.isHalfDay });
+          }} /></Field>
           <Field label={tt("To")}><Input type="date" required min={f.startDate} value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value, isHalfDay: false })} /></Field>
         </div>
         <label className={`flex items-center gap-2 ${single ? '' : 'opacity-40'}`}>
@@ -118,7 +130,7 @@ function ApplyModal({ open, onClose, balances }: { open: boolean; onClose: () =>
         </div>
         {!!pv?.violations.length && <ul className="space-y-1 rounded-md bg-amber-50 px-3 py-2 text-label text-amber-800">{pv.violations.map((x) => <li key={x.code + x.message}>{x.message}</li>)}</ul>}
         <ErrorText error={err} />
-        <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={onClose}>{tt("Cancel")}</Button><Button variant="primary" loading={busy} disabled={!!pv?.violations.length}>{tt("Submit")}</Button></div>
+        <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={onClose}>{tt("Cancel")}</Button><Button variant="primary" loading={busy} disabled={!type || !validRange || preview.isFetching || !!pv?.violations.length}>{tt("Submit")}</Button></div>
       </form>
     </Modal>
   );
