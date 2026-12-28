@@ -113,12 +113,20 @@ describe('leave workflow', () => {
 
 describe('attendance and audit', () => {
   it('punch in creates a present day; HR sees anomalies', async () => {
-    const r = await api(emp).post('/attendance/punches', { type: 'in', lat: 13.5, lng: 80.9, deviceId: 'device-abc-123' });
-    expect(r.status).toBe(201);
-    expect(r.body.day.status).toBe('present');
-    const a = await api(hr).get('/anomalies?status=open');
-    expect(a.status).toBe(200);
-    expect(a.body.items.some((x: { ruleCode: string }) => x.ruleCode === 'GEO_FENCE')).toBe(true);
+    // FR-ATT-001: keep the seeded employee on shift whenever this test runs.
+    const where = { name: 'General' };
+    const shift = await prisma.shift.findUniqueOrThrow({ where, select: { startTime: true, endTime: true } });
+    await prisma.shift.update({ where, data: { startTime: '00:00', endTime: '23:59' } });
+    try {
+      const r = await api(emp).post('/attendance/punches', { type: 'in', lat: 13.5, lng: 80.9, deviceId: 'device-abc-123' });
+      expect(r.status).toBe(201);
+      expect(r.body.day.status).toBe('present');
+      const a = await api(hr).get('/anomalies?status=open');
+      expect(a.status).toBe(200);
+      expect(a.body.items.some((x: { ruleCode: string }) => x.ruleCode === 'GEO_FENCE')).toBe(true);
+    } finally {
+      await prisma.shift.update({ where, data: shift });
+    }
   });
 
   it('shared device across employees is flagged', async () => {

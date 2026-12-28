@@ -1,4 +1,5 @@
 import re, json, glob, os
+from pathlib import Path
 _BE=os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),'hrms-backend')
 B=os.path.join(_BE,'src','modules')+os.sep
 out=[]
@@ -61,7 +62,9 @@ def obj_keys(src, name):
         res.append({'name':k,'type':typ[:60],'optional':opt})
     return res
 for f in sorted(glob.glob(B+'*/*.routes.ts')):
-    src=open(f).read(); mod=f.split('/')[-2]
+    route_file = Path(f)
+    src = route_file.read_text(encoding='utf-8')
+    mod = route_file.parent.name
     prefix='/auth' if mod=='auth' else ''
     starts=[m for m in re.finditer(r"\w+Router\.(get|post|put|patch|delete)\(\s*'([^']+)'", src)]
     for n,m in enumerate(starts):
@@ -100,8 +103,9 @@ for f in sorted(glob.glob(B+'*/*.routes.ts')):
         if 'pipe(' in body or "setHeader('Content-Disposition'" in body or 'sendFile' in body or '.end(buf' in body or 'res.send(buf' in body: resp='file / download' if not resp.startswith('list') else resp
         out.append({'module':mod,'method':m.group(1).upper(),'path':'/api/v1'+prefix+m.group(2),'perms':perms,
           'idem':'idempotent' in head,'auth': not (mod=='auth' and 'authenticate' not in head) ,'body':fields,'query':q,'status':status,'resp':resp,
-          'file':os.path.relpath(f,_BE)})
-json.dump(out,open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'routes.json'),'w'),indent=1)
+          'file':route_file.relative_to(_BE).as_posix()})
+routes_json = Path(os.environ.get('ROUTES_JSON', str(Path(__file__).with_name('routes.json'))))
+routes_json.write_text(json.dumps(out, indent=1), encoding='utf-8')
 print(len(out)); import collections; print(collections.Counter(o['module'] for o in out))
 print(sum(1 for o in out if o['method'] in('POST','PATCH','PUT') and not o['body']),'writes w/o body parsed')
 for o in out[:3]+[x for x in out if x['module']=='leave'][:4]: print(o)

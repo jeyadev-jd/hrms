@@ -26,6 +26,11 @@ const qc = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2 } },
 });
 
+// FR-PRV-004: cached employee and payroll data belongs to the current user.
+useAuth.subscribe((current, previous) => {
+  if (previous.me && current.me?.id !== previous.me.id) qc.clear();
+});
+
 /** Restores the session from the refresh cookie on first load. */
 function Boot() {
   const ready = useAuth((s) => s.ready);

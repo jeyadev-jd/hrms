@@ -1,4 +1,5 @@
 /** Seeds roles, permissions, default approval flows, settings and SYNTHETIC demo data only (FR-PRV-005). */
+import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 import argon2 from 'argon2';
 import { DEFAULT_ROLES } from '../src/modules/rbac/catalog';
@@ -10,6 +11,10 @@ const hash = (p: string) => argon2.hash(p, { type: argon2.argon2id, memoryCost: 
 const d = (s: string) => new Date(`${s}T00:00:00.000Z`);
 
 async function main() {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Demo data can only be seeded in development or test environments');
+  }
+
   for (const [name, def] of Object.entries(DEFAULT_ROLES)) {
     const role = await prisma.role.upsert({ where: { name }, create: { name, description: def.description, isSystem: true, requiresMfa: def.requiresMfa }, update: { requiresMfa: def.requiresMfa } });
     for (const [resource, actions, scope] of def.grants)
