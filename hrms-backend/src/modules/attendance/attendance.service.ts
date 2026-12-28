@@ -5,7 +5,7 @@ import { prisma, withTx, type Tx } from '../../lib/prisma';
 import { audit } from '../../lib/audit';
 import { sha256 } from '../../lib/crypto';
 import { notFound, unprocessable } from '../../lib/errors';
-import { distanceM, localDate, minutesBetween, toDate, zonedInstant } from '../../lib/dates';
+import { distanceM, localDate, minutesBetween, toDate, ymd, zonedInstant } from '../../lib/dates';
 import type { AuthContext, RequestMeta } from '../../lib/context';
 import { nonWorkingDays, shiftOn } from './calendar.service';
 import { evaluatePunch } from '../anomaly/anomaly.service';
@@ -13,16 +13,29 @@ import { expectVersion } from '../../lib/version';
 import { Prisma } from '@prisma/client';
 
 
+function nextDate(date: string) {
+  const day = toDate(date);
+  day.setUTCDate(day.getUTCDate() + 1);
+  return ymd(day);
+}
+
 function shiftWindow(shift: Shift, date: string, tz: string) {
   const start = zonedInstant(date, shift.startTime, tz);
-  let end = zonedInstant(date, shift.endTime, tz);
-  if (shift.crossesMidnight || end <= start) end = new Date(end.getTime() + 86_400_000); // FR-ATT-003 night shifts
+  const endDate = shift.crossesMidnight || shift.endTime <= shift.startTime ? nextDate(date) : date;
+  const end = zonedInstant(endDate, shift.endTime, tz); // FR-ATT-003 night shifts
   const scheduled = minutesBetween(start, end) - shift.breakMinutes;
   return { start, end, scheduled };
 }
 
+type PunchTime = Pick<AttendanceEvent, 'type' | 'punchedAt'>;
+
+// FR-ATT-003: a checkout follows its preceding check-in across local midnight.
+function attendanceAnchor(punch: PunchTime, previous: PunchTime | null) {
+  return punch.type === 'out' && previous?.type === 'in' ? previous.punchedAt : punch.punchedAt;
+}
+
 /** Pair punches in order; an 'in' followed by an 'out' counts as worked time (FR-ATT-002). */
-export function workedFromPunches(events: Pick<AttendanceEvent, 'type' | 'punchedAt'>[]) {
+export function workedFromPunches(events: PunchTime[]) {
   let worked = 0;
   let openIn: Date | null = null;
   for (const e of events) {
@@ -43,9 +56,24 @@ export async function recomputeDay(tx: Tx, employeeId: bigint, date: string) {
 
   const shift = await shiftOn(tx, employeeId, date);
   const win = shift ? shiftWindow(shift, date, tz) : null;
-  const from = win ? new Date(win.start.getTime() - 4 * 3_600_000) : zonedInstant(date, '00:00', tz);
-  const to = win ? new Date(win.end.getTime() + 8 * 3_600_000) : new Date(zonedInstant(date, '00:00', tz).getTime() + 86_400_000);
-  const events = await tx.attendanceEvent.findMany({ where: { employeeId, punchedAt: { gte: from, lt: to } }, orderBy: { punchedAt: 'asc' }, select: { type: true, punchedAt: true } });
+  const from = zonedInstant(date, '00:00', tz);
+  const midnight = zonedInstant(nextDate(date), '00:00', tz);
+  // FR-ATT-002: include all check-ins on the local date plus any overnight checkout.
+  const to = win ? new Date(Math.max(midnight.getTime(), win.end.getTime() + 8 * 3_600_000)) : midnight;
+  const candidates = await tx.attendanceEvent.findMany({
+    where: { employeeId, punchedAt: { gte: from, lt: to } },
+    orderBy: [{ punchedAt: 'asc' }, { id: 'asc' }],
+    select: { type: true, punchedAt: true },
+  });
+  const previous = candidates[0]?.type === 'out' ? await tx.attendanceEvent.findFirst({
+    where: { employeeId, punchedAt: { lt: from } },
+    orderBy: [{ punchedAt: 'desc' }, { id: 'desc' }],
+    select: { type: true, punchedAt: true },
+  }) : null;
+  const events = candidates.filter((event, index) => {
+    const anchor = attendanceAnchor(event, index === 0 ? previous : candidates[index - 1]);
+    return anchor >= from && anchor < midnight;
+  });
 
   const p = workedFromPunches(events);
   const worked = Math.max(0, p.worked - (win && p.worked > 5 * 60 ? shift!.breakMinutes : 0));
@@ -92,7 +120,7 @@ export async function punch(ctx: AuthContext, m: RequestMeta, input: PunchInput)
     }
     if (outsideM !== null && loc?.geoBlock) throw unprocessable(`You are ${outsideM} m from ${loc.name}; check-in outside the office is not allowed`, 'OUTSIDE_GEOFENCE');
 
-    const last = await tx.attendanceEvent.findFirst({ where: { employeeId }, orderBy: { punchedAt: 'desc' } });
+    const last = await tx.attendanceEvent.findFirst({ where: { employeeId }, orderBy: [{ punchedAt: 'desc' }, { id: 'desc' }] });
     const type = input.type ?? (last && last.type === 'in' && now.getTime() - last.punchedAt.getTime() < 20 * 3_600_000 ? 'out' : 'in');
     const event = await tx.attendanceEvent.create({
       data: {
@@ -101,9 +129,7 @@ export async function punch(ctx: AuthContext, m: RequestMeta, input: PunchInput)
         geoLat: hasGeo ? input.lat : null, geoLng: hasGeo ? input.lng : null,
       },
     });
-    // Night shift: an 'out' after midnight belongs to the day the shift started.
-    const today = localDate(now, tz);
-    const dayOfShift = type === 'out' && last?.type === 'in' ? localDate(last.punchedAt, tz) : today;
+    const dayOfShift = localDate(attendanceAnchor(event, last), tz);
     const day = await recomputeDay(tx, employeeId, dayOfShift);
     const flags = await evaluatePunch(tx, event, last, { locationId: loc?.id ?? null, outsideM, timeZone: tz });
     await audit(tx, ctx, m, { action: `punch_${type}`, module: 'attendance', entityId: event.id, newValue: { type, source: event.source, geo: hasGeo, flags } });
@@ -166,9 +192,9 @@ export async function importPunches(ctx: AuthContext, m: RequestMeta, deviceId: 
       const tz = e.location?.timeZone ?? 'Asia/Kolkata';
       const sec = new Date(Math.floor(p.when.getTime() / 1000) * 1000);
       if (await tx.attendanceEvent.findFirst({ where: { employeeId: e.id, punchedAt: { gte: sec, lt: new Date(sec.getTime() + 1000) } }, select: { id: true } })) { duplicates++; continue; }
-      const last = await tx.attendanceEvent.findFirst({ where: { employeeId: e.id, punchedAt: { lt: p.when } }, orderBy: { punchedAt: 'desc' } });
+      const last = await tx.attendanceEvent.findFirst({ where: { employeeId: e.id, punchedAt: { lt: p.when } }, orderBy: [{ punchedAt: 'desc' }, { id: 'desc' }] });
       const type = p.type ?? (last && last.type === 'in' && p.when.getTime() - last.punchedAt.getTime() < 20 * 3_600_000 ? 'out' : 'in');
-      const date = type === 'out' && last?.type === 'in' ? localDate(last.punchedAt, tz) : localDate(p.when, tz);
+      const date = localDate(attendanceAnchor({ type, punchedAt: p.when }, last), tz);
       if (await periodLocked(tx, date, e.id) || (await tx.attendanceDay.findUnique({ where: { employeeId_date: { employeeId: e.id, date: toDate(date) } }, select: { isLocked: true } }))?.isLocked) {
         rejected.push({ index: p.index, employeeCode: p.employeeCode, reason: 'LOCKED' }); continue;
       }
