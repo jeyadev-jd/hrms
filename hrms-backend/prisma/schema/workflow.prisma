@@ -86,6 +86,8 @@ model ApprovalRequest {
   status              ApprovalStatus @default(pending)
   createdAt           DateTime       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+  /// AS-7: when approvers were last reminded; older than updatedAt means the current step has had no reminder.
+  lastRemindedAt      DateTime?      @map("last_reminded_at") @db.Timestamptz(6)
 
   flow              ApprovalFlow?             @relation(fields: [flowId], references: [id], onDelete: Restrict)
   leaveRequest      LeaveRequest?             @relation(fields: [leaveRequestId], references: [id], onDelete: Restrict)
@@ -99,6 +101,15 @@ model ApprovalRequest {
   actions           ApprovalAction[]
 
   @@index([status, currentLevel])
+  @@index([compOffId])
+  @@index([leaveRequestId])
+  @@index([overtimeId])
+  @@index([probationActionId])
+  @@index([profileChangeId])
+  @@index([regularisationId])
+  @@index([reimbursementId])
+  @@index([separationRequestId])
+  @@index([requesterId])
   @@map("approval_requests")
 }
 
@@ -115,6 +126,7 @@ model ApprovalAction {
   approvalRequest ApprovalRequest @relation(fields: [approvalRequestId], references: [id], onDelete: Restrict)
   step            ApprovalStep?   @relation(fields: [stepId], references: [id], onDelete: SetNull)
 
+  @@index([approvalRequestId])
   @@map("approval_actions")
 }
 
@@ -136,5 +148,6 @@ model ApprovalDelegation {
   toUser   User @relation("DelegationTo", fields: [toUserId], references: [id], onDelete: Restrict)
 
   @@index([fromUserId, startsOn, endsOn])
+  @@index([toUserId])
   @@map("approval_delegations")
 }

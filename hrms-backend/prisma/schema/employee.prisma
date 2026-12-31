@@ -110,6 +110,9 @@ model Employee {
 
   @@index([managerId])
   @@index([departmentId, status])
+  @@index([designationId])
+  @@index([legalEntityId])
+  @@index([locationId])
   @@map("employees")
 }
 
@@ -130,6 +133,7 @@ model EmployeeAddress {
   /// D-07: optimistic lock; bumped by trigger hrms_bump_version.
   version Int @default(1)
 
+  @@index([employeeId])
   @@map("employee_addresses")
 }
 
@@ -146,6 +150,7 @@ model EmergencyContact {
   /// D-07: optimistic lock; bumped by trigger hrms_bump_version.
   version Int @default(1)
 
+  @@index([employeeId])
   @@map("emergency_contacts")
 }
 
@@ -181,6 +186,7 @@ model BankAccount {
   version Int @default(1)
 
   @@index([accountBidx])
+  @@index([employeeId])
   @@map("bank_accounts")
 }
 
@@ -209,6 +215,7 @@ model Document {
 
   @@index([employeeId])
   @@index([taxDeclarationId])
+  @@index([expiryDate])
   @@map("documents")
 }
 
@@ -224,5 +231,6 @@ model ProfileChangeRequest {
   employee  Employee          @relation(fields: [employeeId], references: [id], onDelete: Restrict)
   approvals ApprovalRequest[]
 
+  @@index([employeeId])
   @@map("profile_change_requests")
 }

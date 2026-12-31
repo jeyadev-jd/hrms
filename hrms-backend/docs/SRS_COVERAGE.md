@@ -2,7 +2,7 @@
 
 A requirement counts as linked when its ID appears in a code comment. Unlinked does not always mean missing: some requirements are non-functional or covered without citing the ID.
 
-129 of 202 requirement IDs are cited in code.
+158 of 202 requirement IDs are cited in code.
 
 | Requirement | Code |
 |---|---|
@@ -15,61 +15,61 @@ A requirement counts as linked when its ID appears in a code comment. Unlinked d
 | FR-ANO-004: HR shall receive an alert and work flags in a review queue with status Open,         M     | `src/modules/anomaly/anomaly.routes.ts`, `src/modules/anomaly/anomaly.service.ts`, `src/worker.ts` |
 | FR-ANO-005: A flag shall never change attendance or pay automatically; outcome and notes         M     | `src/modules/anomaly/anomaly.routes.ts`, `src/modules/anomaly/anomaly.service.ts` |
 | FR-ANO-006: Anomaly data shall be visible only to HR Admin, Super Admin and Auditor.             M     | `src/modules/anomaly/anomaly.routes.ts`, `src/modules/attendance/attendance.routes.ts` |
-| FR-APR-001: HR shall configure approval chains per request type (leave, regularisation,          M     | `src/modules/approvals/approvals.routes.ts`, `src/pages/admin/Flows.tsx` |
+| FR-APR-001: HR shall configure approval chains per request type (leave, regularisation,          M     | `src/modules/approvals/approvals.routes.ts`, `src/pages/admin/Flows.tsx`, `tests/admin-screens.test.ts` |
 | FR-APR-002: Approvers may be the reporting manager, department head, a role or a named           M     | — |
 | FR-APR-003: Approvers shall not approve their own requests.                                      M     | `src/modules/approvals/approvals.service.ts` |
 | FR-APR-004: Pending approvals older than a configurable time shall send reminders and            S     | `src/worker.ts` |
 | FR-APR-005: Approvers shall delegate approvals for a date range.                                 C     | `src/modules/approvals/approvals.routes.ts`, `src/modules/approvals/approvals.service.ts`, `tests/remaining.test.ts` |
 | FR-APR-006: Each approval action shall store actor, decision, comment and time.                  M     | — |
-| FR-ATT-001: Employees shall check in and check out from the web; each punch shall be             M     | `src/modules/attendance/attendance.service.ts` |
-| FR-ATT-002: Multiple punches per day shall be supported; the daily record shall be               M     | `src/modules/attendance/attendance.service.ts` |
-| FR-ATT-003: HR shall define shifts with start, end, break, grace period and support for          M     | `src/modules/attendance/attendance.routes.ts`, `src/modules/attendance/attendance.service.ts`, `src/pages/admin/Shifts.tsx` |
+| FR-ATT-001: Employees shall check in and check out from the web; each punch shall be             M     | `src/modules/attendance/attendance.service.ts`, `tests/attendance-punch-dates.test.ts`, `tests/rbac-leave.test.ts` |
+| FR-ATT-002: Multiple punches per day shall be supported; the daily record shall be               M     | `src/modules/attendance/attendance.service.ts`, `tests/attendance-punch-dates.test.ts` |
+| FR-ATT-003: HR shall define shifts with start, end, break, grace period and support for          M     | `src/lib/dates.ts`, `src/modules/attendance/attendance.routes.ts`, `src/modules/attendance/attendance.service.ts`, `src/pages/admin/Shifts.tsx` |
 | FR-ATT-004: HR shall assign shifts to employees with effective-from and effective-to dates;      M     | — |
 | FR-ATT-005: The system shall calculate worked minutes, late minutes, early exit and              M     | `src/modules/attendance/attendance.service.ts` |
-| FR-ATT-006: Daily status shall be one of Present, Absent, Half-day, On leave, Holiday,           M     | — |
+| FR-ATT-006: Daily status shall be one of Present, Absent, Half-day, On leave, Holiday,           M     | `src/modules/attendance/attendance.service.ts`, `tests/attendance-punch-dates.test.ts` |
 | FR-ATT-007: HR shall maintain holiday lists per location and year, with optional holidays,       M     | `src/modules/attendance/calendar.service.ts`, `src/modules/org/org.routes.ts` |
 | FR-ATT-008: Employees shall request attendance regularisation with reason; managers              M     | `src/modules/attendance/attendance.routes.ts` |
 | FR-ATT-009: Manual corrections by HR shall require a reason and be audited with old and          M     | `src/modules/attendance/attendance.service.ts` |
-| FR-ATT-010: Attendance for a payroll period shall be locked once payroll is finalised.           M     | `src/modules/attendance/attendance.routes.ts`, `src/modules/attendance/attendance.service.ts`, `src/modules/payroll/payroll.service.ts`, `tests/entities-v2.test.ts` |
+| FR-ATT-010: Attendance for a payroll period shall be locked once payroll is finalised.           M     | `src/modules/attendance/attendance.routes.ts`, `src/modules/attendance/attendance.service.ts`, `src/modules/payroll/payroll.service.ts`, `tests/attendance-punch-dates.test.ts` |
 | FR-ATT-011: Check-in outside the location geo-fence shall be allowed but flagged for             S     | `src/modules/attendance/attendance.service.ts` |
 | FR-ATT-012: Monthly attendance calendars shall be available for self, team and all, per          M     | `src/modules/attendance/attendance.routes.ts` |
-| FR-ATT-013: Biometric device integration through a punch import API.                             C     | — |
-| FR-AUD-001: The system shall record who, what action, which module and record, old and           M     | `src/lib/audit.ts` |
+| FR-ATT-013: Biometric device integration through a punch import API.                             C     | `src/modules/attendance/attendance.routes.ts`, `src/modules/attendance/attendance.service.ts`, `tests/not-built-batch1.test.ts` |
+| FR-AUD-001: The system shall record who, what action, which module and record, old and           M     | `src/lib/audit.ts`, `src/modules/workforce/workforce.routes.ts`, `tests/extras.test.ts` |
 | FR-AUD-002: Audit entries for business changes shall be written in the same transaction as       M     | — |
 | FR-AUD-003: The application database account shall have INSERT and SELECT only on the            M     | — |
 | FR-AUD-004: Passwords, tokens and full ID numbers shall never be written to the audit log.       M     | `src/lib/audit.ts` |
 | FR-AUD-005: Authorised users shall search and filter the audit log by user, module, record,      M     | `src/modules/platform/platform.routes.ts` |
 | FR-AUD-006: Audit data shall be partitioned by month and retained for at least 7 years           S     | — |
 | FR-AUTH-001: The system shall let users sign in with work email and password.                      M    | — |
-| FR-AUTH-002: Passwords shall be hashed with Argon2id; existing bcrypt hashes shall be              M    | `src/modules/auth/passwords.ts` |
-| FR-AUTH-003: Passwords shall be at least 10 characters and checked against a list of               M    | `src/modules/auth/passwords.ts` |
+| FR-AUTH-002: Passwords shall be hashed with Argon2id; existing bcrypt hashes shall be              M    | — |
+| FR-AUTH-003: Passwords shall be at least 10 characters and checked against a list of               M    | — |
 | FR-AUTH-004: After 5 failed attempts an account shall be locked for 15 minutes; counters           M    | `src/modules/auth/auth.service.ts`, `tests/auth.test.ts`, `tests/review-v03.test.ts` |
 | FR-AUTH-005: Super Admin, HR Admin and Payroll Officer accounts shall require TOTP multi-          M    | `src/modules/auth/auth.service.ts`, `src/modules/rbac/catalog.ts`, `tests/auth.test.ts` |
-| FR-AUTH-006: Sessions shall use a short-lived access token held in memory and a rotating           M    | `src/modules/auth/auth.service.ts` |
+| FR-AUTH-006: Sessions shall use a short-lived access token held in memory and a rotating           M    | `src/modules/auth/auth.service.ts`, `tests/auth.test.ts` |
 | FR-AUTH-007: Refresh token reuse shall revoke the whole session family; users shall be able        M    | `src/modules/auth/auth.routes.ts`, `tests/auth.test.ts` |
 | FR-AUTH-008: Password change, role change or deactivation shall end all existing sessions          M    | `src/modules/auth/sessions.ts`, `src/modules/rbac/rbac.routes.ts` |
 | FR-AUTH-009: Users shall reset a forgotten password through a single-use emailed link valid        M    | `src/modules/auth/auth.service.ts` |
 | FR-AUTH-010: New accounts created by HR shall be forced to set a new password at first             M    | `src/middleware/core.ts`, `src/modules/rbac/rbac.routes.ts` |
 | FR-AUTH-011: Idle sessions shall expire after 30 minutes; absolute session life shall be 12        S    | — |
-| FR-AUTH-012: Single sign-on with Google Workspace or Microsoft Entra ID.                           C    | — |
+| FR-AUTH-012: Single sign-on with Google Workspace or Microsoft Entra ID.                           C    | `src/config/env.ts`, `src/modules/auth/auth.routes.ts`, `src/modules/auth/sso.ts`, `src/pages/Login.tsx` |
 | FR-CAP-001: Capacity             Support 1,000 employees and 200 concurrent users on one server; desig | — |
 | FR-DB-001: Database             A connection pool (size per instance, timeout, max lifetime) shall be | — |
 | FR-DB-002: Database             Slow queries over 500 ms shall be logged and reviewed weekly; | `src/lib/prisma.ts` |
 | FR-DB-003: Database             Multi-row transactions shall lock rows in a fixed order and be retrie | `src/lib/prisma.ts` |
 | FR-DB-004: Database             Every migration shall be reviewed, tested on a copy of production sch | — |
 | FR-DIM-001: HR shall import employees, opening leave balances and salary structures from         M     | `src/modules/imports/imports.ts`, `src/pages/Imports.tsx` |
-| FR-DIM-002: Every import shall run in a dry-run mode first, show row-level errors, and           M     | `src/modules/imports/imports.routes.ts`, `src/modules/imports/imports.ts`, `src/pages/Imports.tsx` |
-| FR-DIM-003: Imports and exports shall run as background jobs with progress and a                 M     | `src/modules/imports/imports.ts`, `src/pages/Imports.tsx`, `src/worker.ts` |
-| FR-DIM-004: Every import and export shall be audited with row counts and the user who            M     | `src/modules/imports/imports.ts`, `src/pages/Imports.tsx` |
+| FR-DIM-002: Every import shall run in a dry-run mode first, show row-level errors, and           M     | `src/modules/imports/imports.routes.ts`, `src/modules/imports/imports.ts`, `src/pages/Imports.tsx`, `tests/extras.test.ts` |
+| FR-DIM-003: Imports and exports shall run as background jobs with progress and a                 M     | `src/modules/imports/imports.ts`, `src/pages/Imports.tsx`, `src/worker.ts`, `tests/extras.test.ts` |
+| FR-DIM-004: Every import and export shall be audited with row counts and the user who            M     | `src/modules/imports/imports.ts`, `src/pages/Imports.tsx`, `tests/extras.test.ts` |
 | FR-DLD-001: All list endpoints shall be paginated on the server; page size is validated and         M  | `src/lib/pagination.ts`, `src/modules/employees/employees.routes.ts` |
 | FR-DLD-002: Large or frequently changing lists (audit log, attendance events) shall use             M  | `src/lib/pagination.ts`, `src/modules/attendance/attendance.routes.ts` |
-| FR-DLD-003: Sorting and filtering shall be allowed only on whitelisted, indexed columns with        M  | — |
+| FR-DLD-003: Sorting and filtering shall be allowed only on whitelisted, indexed columns with        M  | `tests/partials.test.ts` |
 | FR-DLD-004: Employee search shall use a trigram index (pg_trgm) instead of full-table               S  | — |
-| FR-DLD-005: Queries shall select only needed columns and load related records in one                M  | — |
-| FR-DLD-006: Exports above 1,000 rows shall be generated by the background worker and                M  | — |
+| FR-DLD-005: Queries shall select only needed columns and load related records in one                M  | `src/modules/talent/talent.routes.ts` |
+| FR-DLD-006: Exports above 1,000 rows shall be generated by the background worker and                M  | `src/config/env.ts`, `src/lib/api.ts`, `src/lib/export.ts`, `src/modules/platform/exports.ts` |
 | FR-DOC-001: HR and employees shall upload documents by type (ID proof, offer letter,             M     | `src/modules/documents/documents.routes.ts` |
 | FR-DOC-002: Allowed types PDF, JPG, PNG, DOCX; maximum 10 MB; type checked by                    M     | `src/lib/storage.ts` |
-| FR-DOC-003: Files shall be stored in private object storage; downloads shall use signed          M     | `src/lib/storage.ts`, `src/modules/documents/documents.routes.ts` |
+| FR-DOC-003: Files shall be stored in private object storage; downloads shall use signed          M     | `src/lib/scan.ts`, `src/lib/storage.ts`, `src/modules/documents/documents.routes.ts`, `tests/storage.test.ts` |
 | FR-DOC-004: Document expiry dates shall trigger reminders to HR and the employee.                S     | `src/modules/documents/documents.routes.ts`, `src/worker.ts` |
 | FR-DOC-005: Every view and download of a sensitive document shall be audited.                    M     | `src/modules/payroll/payroll-files.routes.ts` |
 | FR-DOC-006: The system shall generate letters (appointment, experience) from templates.          C     | `src/modules/documents/documents.routes.ts` |
@@ -81,77 +81,77 @@ A requirement counts as linked when its ID appears in a code comment. Unlinked d
 | FR-DSH-006: The top bar shall include logo, global search, notifications, profile menu,         M      | — |
 | FR-DSH-007: The profile page shall show photo, name, employee code, email, department,          M      | — |
 | FR-DSH-008: Global search shall find employees by name, code or email within the user’s         S      | — |
-| FR-EMP-001: HR shall create, view, update and deactivate employee records; employees            M      | `src/modules/employees/employees.service.ts` |
-| FR-EMP-002: An employee record shall hold personal, contact, job, reporting manager,            M      | — |
-| FR-EMP-003: Addresses and emergency contacts shall be stored as separate records                 M     | `src/modules/employees/employees.routes.ts`, `tests/screens-p123.test.ts` |
+| FR-EMP-001: HR shall create, view, update and deactivate employee records; employees            M      | `src/modules/employees/employees.service.ts`, `tests/employee-validation.test.ts` |
+| FR-EMP-002: An employee record shall hold personal, contact, job, reporting manager,            M      | `src/modules/employees/employees.service.ts`, `tests/employee-validation.test.ts` |
+| FR-EMP-003: Addresses and emergency contacts shall be stored as separate records                 M     | `src/modules/employees/bank-details.ts`, `src/modules/employees/employees.routes.ts`, `tests/packs-uae.test.ts`, `tests/screens-p123.test.ts` |
 | FR-EMP-004: Employee codes shall be unique and generated from a configurable pattern.            M     | `src/modules/employees/employees.service.ts` |
-| FR-EMP-005: Changes to department, designation, manager, location or salary shall create         M     | `src/modules/employees/employees.service.ts`, `src/modules/payroll/payroll.routes.ts` |
-| FR-EMP-006: Employees shall update permitted personal fields; sensitive changes (bank,           M     | `src/modules/employees/employees.routes.ts`, `src/modules/employees/profile-change.routes.ts` |
+| FR-EMP-005: Changes to department, designation, manager, location or salary shall create         M     | `src/modules/employees/employees.service.ts`, `src/modules/payroll/payroll.routes.ts`, `tests/employee-validation.test.ts` |
+| FR-EMP-006: Employees shall update permitted personal fields; sensitive changes (bank,           M     | `src/modules/employees/bank-details.ts`, `src/modules/employees/employees.routes.ts`, `src/modules/employees/profile-change.routes.ts` |
 | FR-EMP-007: Bank account and government ID numbers shall be encrypted at rest and                M     | `src/lib/crypto.ts`, `src/modules/employees/employees.dto.ts` |
 | FR-EMP-008: HR shall import and export employees in bulk via Excel with row-level                S     | — |
-| FR-EMP-009: The system shall show an organisation chart from the manager chain.                  C     | — |
+| FR-EMP-009: The system shall show an organisation chart from the manager chain.                  C     | `src/modules/employees/employees.routes.ts`, `tests/not-built-batch1.test.ts` |
 | FR-EMP-010: The system shall prevent circular manager chains.                                    M     | `tests/rbac-leave.test.ts` |
-| FR-ESS-001: Employees shall view and download their own profile, attendance calendar,           M      | — |
+| FR-ESS-001: Employees shall view and download their own profile, attendance calendar,           M      | `src/modules/payroll/statement.routes.ts`, `src/packs/in/index.ts`, `src/packs/types.ts`, `tests/partials.test.ts` |
 | FR-ESS-002: Employees shall see a live leave balance (allocated, used, pending, available)      M      | `src/modules/leave/leave.routes.ts` |
-| FR-ESS-003: Employees shall track the status of every request they raised (leave,               M      | — |
+| FR-ESS-003: Employees shall track the status of every request they raised (leave,               M      | `src/modules/approvals/approvals.routes.ts`, `src/modules/approvals/approvals.service.ts`, `tests/partials.test.ts` |
 | FR-ESS-004: Managers shall see a “My team” view with today’s attendance, who is on leave        M      | `src/modules/approvals/approvals.service.ts` |
 | FR-ESS-005: Employees shall view the organisation directory (name, designation,                 S      | `src/modules/employees/employees.routes.ts` |
-| FR-ESS-006: Birthdays and work anniversaries shall be shown on the dashboard if the             C      | — |
+| FR-ESS-006: Birthdays and work anniversaries shall be shown on the dashboard if the             C      | `src/modules/dashboard/dashboard.routes.ts`, `tests/partials.test.ts` |
 | FR-INT-001: Integrity            Multi-record changes are atomic; database constraints prevent invalid | — |
 | FR-LET-001: HR shall generate offer, appointment, confirmation, experience and relieving        S      | `prisma/seed.ts`, `src/modules/documents/documents.routes.ts` |
 | FR-LET-002: Generated letters shall be stored in the employee’s document vault and               S     | — |
 | FR-LEV-001: HR shall configure leave types with code, paid/unpaid, annual quota, accrual         M     | `src/modules/leave/leave.routes.ts`, `src/pages/admin/LeaveTypes.tsx` |
 | FR-LEV-002: Every credit, debit, carry-forward and lapse shall be written to an append-only      M     | `src/modules/leave/ledger.ts` |
-| FR-LEV-003: Employees shall apply for full-day or half-day leave with reason and optional        M     | — |
-| FR-LEV-004: Leave days shall be calculated excluding holidays and weekly offs of the             M     | `src/modules/attendance/calendar.service.ts`, `src/modules/leave/leave.service.ts` |
+| FR-LEV-003: Employees shall apply for full-day or half-day leave with reason and optional        M     | `src/pages/Leave.tsx` |
+| FR-LEV-004: Leave days shall be calculated excluding holidays and weekly offs of the             M     | `src/modules/attendance/calendar.service.ts`, `src/modules/leave/leave.service.ts`, `tests/rbac-leave.test.ts` |
 | FR-LEV-005: The system shall reject leave that overlaps an existing pending or approved          M     | `src/modules/leave/leave.service.ts` |
 | FR-LEV-006: Applying shall reserve days as pending; approval shall convert them to used;         M     | `src/modules/leave/leave.service.ts` |
-| FR-LEV-007: Approval shall run in one transaction that locks the balance row, rechecks           M     | `src/modules/leave/leave.service.ts`, `src/modules/leave/ledger.ts` |
-| FR-LEV-008: Employees shall cancel pending leave and request cancellation of approved            M     | `src/modules/leave/leave.service.ts` |
+| FR-LEV-007: Approval shall run in one transaction that locks the balance row, rechecks           M     | `src/modules/leave/comp-off.ts`, `src/modules/leave/leave.service.ts`, `src/modules/leave/ledger.ts` |
+| FR-LEV-008: Employees shall cancel pending leave and request cancellation of approved            M     | `src/modules/attendance/attendance.service.ts`, `src/modules/leave/leave.service.ts` |
 | FR-LEV-009: Every status change shall be kept in leave request history.                          M     | — |
 | FR-LEV-010: A team leave calendar shall be shown to managers and HR.                             S     | `src/modules/leave/leave.routes.ts` |
-| FR-LEV-011: Year-end processing shall carry forward and lapse balances as a reviewed             M     | `src/modules/leave/leave.routes.ts` |
-| FR-LTR-001: Recruitment: job openings, candidates, applications, interview schedules,         C        | — |
-| FR-LTR-002: Onboarding and exit: checklists, document verification, clearance, full-and-      C        | — |
-| FR-LTR-003: Performance: review cycles, goals, KPIs, appraisals, promotions.                  C        | — |
+| FR-LEV-011: Year-end processing shall carry forward and lapse balances as a reviewed             M     | `src/modules/leave/leave.routes.ts`, `tests/screens-p123.test.ts` |
+| FR-LTR-001: Recruitment: job openings, candidates, applications, interview schedules,         C        | `src/modules/rbac/catalog.ts`, `src/modules/talent/talent.routes.ts`, `tests/talent.test.ts` |
+| FR-LTR-002: Onboarding and exit: checklists, document verification, clearance, full-and-      C        | `src/modules/checklists/checklists.ts`, `src/modules/employees/employees.service.ts`, `src/modules/imports/imports.ts`, `src/modules/workforce/workforce.routes.ts` |
+| FR-LTR-003: Performance: review cycles, goals, KPIs, appraisals, promotions.                  C        | `src/modules/talent/talent.routes.ts`, `tests/talent.test.ts` |
 | FR-LTR-004: Expenses and reimbursements with multi-level approval and payroll payout.         C        | — |
-| FR-LTR-005: Assets: inventory and assignment to employees.                                    C        | — |
-| FR-LTR-006: Training: programs, participation, certifications.                                C        | — |
+| FR-LTR-005: Assets: inventory and assignment to employees.                                    C        | `src/modules/talent/talent.routes.ts`, `tests/talent.test.ts` |
+| FR-LTR-006: Training: programs, participation, certifications.                                C        | `src/modules/talent/talent.routes.ts`, `src/worker.ts`, `tests/talent.test.ts` |
 | FR-MNT-001: Maintainability      Modular structure (4.3); linted, typed code; every change reviewed th | — |
 | FR-MNT-002: Maintainability      At least 80% unit test coverage on business rules (leave, attendance, | — |
 | FR-NOT-001: The system shall send in-app and email notifications for approvals, decisions,       M     | — |
 | FR-NOT-002: Emails shall be sent by the background worker after the related transaction          M     | `src/lib/jobs.ts`, `src/lib/mailer.ts`, `src/worker.ts` |
 | FR-NOT-003: Users shall mark notifications read and open the related record from the             M     | `src/modules/platform/platform.routes.ts` |
 | FR-NOT-004: Admins shall edit notification templates.                                            S     | — |
-| FR-NOT-005: Users shall choose email preferences for non-critical notifications.                 C     | — |
-| FR-OBS-001: Observability        Structured logs with request ID; health endpoints; error alerts to th | — |
-| FR-OPS-001: Operations           Containers shall have CPU and memory limits; the API restarts automat | — |
-| FR-OPS-002: Operations           Uptime monitoring every minute with alerts; application, access and d | — |
-| FR-OPS-003: Operations           Security monitoring shall alert on repeated failed logins, permission | — |
-| FR-OPS-004: Operations           Backups shall be encrypted, stored off-server with restricted access, | — |
-| FR-ORG-001: HR shall manage departments with optional parent department and                      M     | `src/modules/org/org.routes.ts` |
+| FR-NOT-005: Users shall choose email preferences for non-critical notifications.                 C     | `src/lib/jobs.ts`, `src/modules/platform/platform.routes.ts`, `tests/not-built-batch1.test.ts` |
+| FR-OBS-001: Observability        Structured logs with request ID; health endpoints; error alerts to th | `src/lib/monitor.ts`, `src/middleware/core.ts`, `tests/partials.test.ts` |
+| FR-OPS-001: Operations           Containers shall have CPU and memory limits; the API restarts automat | `src/lib/monitor.ts` |
+| FR-OPS-002: Operations           Uptime monitoring every minute with alerts; application, access and d | `src/lib/monitor.ts` |
+| FR-OPS-003: Operations           Security monitoring shall alert on repeated failed logins, permission | `src/lib/monitor.ts`, `src/middleware/core.ts`, `src/worker.ts`, `tests/partials.test.ts` |
+| FR-OPS-004: Operations           Backups shall be encrypted, stored off-server with restricted access, | `src/lib/monitor.ts` |
+| FR-ORG-001: HR shall manage departments with optional parent department and                      M     | `src/modules/org/org.routes.ts`, `tests/employee-validation.test.ts` |
 | FR-ORG-002: HR shall manage designations with grade.                                             M     | `src/modules/org/org.routes.ts` |
 | FR-ORG-003: HR shall manage work locations with address, time zone and optional geo-             M     | `src/modules/org/org.routes.ts` |
 | FR-ORG-004: The system shall prevent circular department hierarchies.                            M     | — |
-| FR-ORG-005: Departments, designations and locations in use shall be deactivated, not             M     | — |
+| FR-ORG-005: Departments, designations and locations in use shall be deactivated, not             M     | `tests/partials.test.ts` |
 | FR-OTC-001: Overtime shall be calculated from punches beyond shift end plus a                   M      | `src/modules/attendance/attendance.service.ts`, `src/modules/workforce/workforce.routes.ts` |
 | FR-OTC-002: Work on a holiday or weekly off shall allow the employee to claim                   S      | `src/modules/workforce/workforce.routes.ts` |
-| FR-OTC-003: Compensatory off shall expire after a configurable number of days.                  S      | `src/modules/workforce/workforce.routes.ts`, `src/worker.ts` |
+| FR-OTC-003: Compensatory off shall expire after a configurable number of days.                  S      | `src/modules/leave/comp-off.ts`, `src/modules/leave/leave.routes.ts`, `src/modules/workforce/workforce.routes.ts`, `src/worker.ts` |
 | FR-PAY-001: Payroll Officers shall define salary components (earning or deduction, fixed or      M     | `src/modules/payroll/payroll.routes.ts`, `src/pages/admin/SalaryEditor.tsx` |
 | FR-PAY-002: Each employee shall have a dated salary structure; revisions shall create a          M     | `src/modules/payroll/payroll.routes.ts`, `src/pages/admin/Statutory.tsx` |
-| FR-PAY-003: Statutory settings (PF, ESI, PT by state, income-tax slabs by regime and year)       M     | `src/modules/payroll/payroll.routes.ts` |
+| FR-PAY-003: Statutory settings (PF, ESI, PT by state, income-tax slabs by regime and year)       M     | `src/modules/payroll/payroll.routes.ts`, `src/packs/in/statutory.ts` |
 | FR-PAY-004: A payroll run shall move through Draft, Processing, Review, Finalised, Paid.         M     | `src/modules/payroll/payroll.routes.ts` |
-| FR-PAY-005: Processing shall pull locked attendance, LOP days, overtime and adjustments          M     | `src/modules/payroll/payroll.routes.ts`, `src/modules/payroll/payroll.service.ts` |
+| FR-PAY-005: Processing shall pull locked attendance, LOP days, overtime and adjustments          M     | `src/modules/payroll/payroll.routes.ts`, `src/modules/payroll/payroll.service.ts`, `tests/nk2-leave-lop.test.ts` |
 | FR-PAY-006: Payroll Officers shall add one-time adjustments (bonus, arrears, recovery)           M     | `src/modules/payroll/payroll.routes.ts`, `src/pages/Payroll.tsx` |
 | FR-PAY-007: Finalisation shall require a second approver; finalised runs and payslips shall      M     | `src/modules/payroll/payroll.routes.ts`, `src/modules/payroll/payroll.service.ts` |
 | FR-PAY-008: All amounts shall use fixed-point decimals with defined rounding rules.              M     | — |
 | FR-PAY-009: Payslips shall be generated as PDF, stored privately, and downloadable by the        M     | `src/modules/payroll/payroll.routes.ts` |
-| FR-PAY-010: The system shall produce payroll register, bank transfer file and statutory          S     | `src/modules/payroll/payroll-files.routes.ts`, `src/packs/in/files.ts` |
+| FR-PAY-010: The system shall produce payroll register, bank transfer file and statutory          S     | `src/modules/payroll/payroll-files.routes.ts`, `src/packs/ae/wps.ts`, `src/packs/in/files.ts`, `tests/packs-uae.test.ts` |
 | FR-PAY-011: Employees shall submit tax regime choice and investment declarations.                C     | `src/modules/payroll/declaration.routes.ts`, `src/pages/TaxDeclaration.tsx` |
 | FR-PER-001: Performance          95% of API reads respond within 500 ms and writes within 1 s at the t | — |
 | FR-PER-002: Performance          Pages become interactive within 3 s on a standard broadband connectio | — |
 | FR-PER-003: Performance          Payroll for 1,000 employees completes within 5 minutes. | — |
-| FR-PERF-004: Performance          Frontend: initial JS bundle under 250 KB gzipped via route-level code | — |
+| FR-PERF-004: Performance          Frontend: initial JS bundle under 250 KB gzipped via route-level code | `src/App.tsx` |
 | FR-PERF-005: Performance          Outbound calls (email, storage) shall have timeouts, retries with exp | `src/worker.ts` |
 | FR-PRT-001: Portability          Runs anywhere Docker runs; no vendor-specific managed service is | — |
 | FR-PRV-001: The system shall record employee consent and notice for optional data such              M  | `src/modules/attendance/attendance.service.ts`, `src/modules/employees/employees.routes.ts`, `src/modules/privacy/privacy.routes.ts` |
@@ -176,10 +176,10 @@ A requirement counts as linked when its ID appears in a code comment. Unlinked d
 | FR-RPT-002: Reports shall respect the user’s scope.                                              M     | `src/modules/reports/reports.routes.ts` |
 | FR-RPT-003: Reports shall export to Excel and PDF; large exports run as background jobs;         M     | `src/lib/csv.ts`, `src/modules/payroll/payroll-files.routes.ts`, `src/modules/reports/reports.routes.ts` |
 | FR-RPT-004: Turnover and absenteeism trends shall be shown as charts.                            S     | `src/modules/reports/reports.routes.ts`, `src/pages/Reports.tsx` |
-| FR-SCL-001: Scalability          The API shall be stateless so more instances can run behind a load ba | — |
+| FR-SCL-001: Scalability          The API shall be stateless so more instances can run behind a load ba | `src/config/env.ts`, `src/lib/rate-limit.ts`, `src/lib/rate-store.ts`, `src/lib/storage.ts` |
 | FR-SCL-002: Scalability          Static assets shall be served through a CDN or the reverse proxy cach | — |
-| FR-SCL-003: Scalability          The database design shall allow a read replica for reports when measu | — |
-| FR-SEC-001: Security             Meet OWASP ASVS 4.0 Level 2 for authentication, session, access contr | — |
+| FR-SCL-003: Scalability          The database design shall allow a read replica for reports when measu | `src/config/env.ts`, `src/lib/prisma.ts`, `tests/reports-replica.test.ts` |
+| FR-SEC-001: Security             Meet OWASP ASVS 4.0 Level 2 for authentication, session, access contr | `tests/guard-sweep.test.ts` |
 | FR-SEC-002: Security             TLS 1.2+ in transit; disk encryption at rest; field encryption for ba | — |
 | FR-SEC-003: Security             A user can never read or change a record outside their scope, verifie | `tests/rbac-leave.test.ts` |
 | FR-SEC-004: Security             Pass a vulnerability assessment and penetration test before go-live. | — |
@@ -187,24 +187,24 @@ A requirement counts as linked when its ID appears in a code comment. Unlinked d
 | FR-SEC-006: Security             Security headers on every response: Content-Security-Policy, HSTS, X- | `src/app.ts` |
 | FR-SEC-007: Security             Uploaded files shall be checked by extension, MIME type and magic byt | — |
 | FR-SEC-008: Security             Secrets shall live in a secret manager or protected environment varia | — |
-| FR-SEC-009: Security             Credentials and signing keys shall be rotated at least every 90 days  | — |
+| FR-SEC-009: Security             Credentials and signing keys shall be rotated at least every 90 days  | `tests/key-rotation.test.ts` |
 | FR-SEC-010: Security             Error responses shall never contain stack traces, SQL, file paths or  | `src/middleware/core.ts` |
 | FR-SEP-001: The system shall track probation end dates and remind the manager and HR             M     | `src/modules/workforce/workforce.routes.ts`, `src/worker.ts` |
 | FR-SEP-002: Managers shall confirm, extend or end probation through an approval.                 S     | `src/modules/workforce/workforce.routes.ts` |
 | FR-SEP-003: HR shall record a resignation or termination with last working day; the user         M     | `src/modules/employees/employees.service.ts`, `src/worker.ts` |
 | FR-SEP-004: Leave encashment and pending dues shall flow into the final payroll run.             S     | `src/modules/payroll/payroll.service.ts` |
-| FR-SET-001: Super Admin shall manage company profile, logo, financial year, time zone,           M     | `src/modules/platform/platform.routes.ts`, `src/pages/admin/Settings.tsx` |
+| FR-SET-001: Super Admin shall manage company profile, logo, financial year, time zone,           M     | `src/modules/platform/platform.routes.ts`, `src/pages/admin/Settings.tsx`, `tests/admin-screens.test.ts` |
 | FR-SET-002: HR shall manage attendance, leave and holiday policies; changes take effect          M     | `src/modules/platform/platform.routes.ts`, `src/pages/admin/Settings.tsx` |
 | FR-SET-003: Changes to settings shall be audited.                                                M     | `src/modules/platform/platform.routes.ts`, `src/pages/admin/Settings.tsx` |
-| FR-SET-004: Super Admin shall view backup status and system health.                              S     | — |
+| FR-SET-004: Super Admin shall view backup status and system health.                              S     | `src/config/env.ts`, `src/lib/monitor.ts`, `src/modules/platform/system.routes.ts`, `tests/partials.test.ts` |
 | FR-USA-001: Usability            A new employee can check in and apply for leave without training. | — |
 | FR-USA-002: Usability            Responsive from 360 px; WCAG 2.1 AA. | — |
-| FR-VAL-001: Every request body, query and path parameter shall be validated on the server        M     | — |
+| FR-VAL-001: Every request body, query and path parameter shall be validated on the server        M     | `src/lib/validate.ts`, `tests/calendar-dates.test.ts`, `tests/extras.test.ts` |
 | FR-VAL-002: Schemas shall be strict: unknown fields are rejected, so clients cannot set          M     | `src/modules/employees/employees.routes.ts`, `tests/auth.test.ts` |
 | FR-VAL-003: Cross-field rules shall be checked on the server, for example end date not           M     | — |
 | FR-VAL-004: Boundary values shall be enforced: leave days 0.5–365, amounts 0–                    M     | `src/lib/pagination.ts` |
 | FR-VAL-005: Null, empty string and missing fields shall be normalised consistently; empty        M     | `src/lib/validate.ts` |
 | FR-VAL-006: Responses shall be built from explicit output schemas (DTOs) so that internal           M  | `src/modules/employees/employees.dto.ts` |
-| FR-VAL-007: Create and submit actions shall accept an Idempotency-Key header; a                     M  | `src/middleware/idempotency.ts`, `tests/rbac-leave.test.ts` |
-| FR-VAL-008: Concurrent updates shall be detected with a version column; a stale update              M  | `src/modules/employees/employees.service.ts` |
+| FR-VAL-007: Create and submit actions shall accept an Idempotency-Key header; a                     M  | `src/lib/api.ts`, `src/middleware/idempotency.ts`, `tests/idempotency-hash.test.ts`, `tests/rbac-leave.test.ts` |
+| FR-VAL-008: Concurrent updates shall be detected with a version column; a stale update              M  | `src/lib/version.ts`, `src/modules/employees/employees.service.ts`, `src/modules/rbac/rbac.routes.ts`, `tests/admin-screens.test.ts` |
 | FR-VAL-009: Request bodies shall be limited to 1 MB (JSON) and 10 MB (uploads); database            M  | `src/app.ts` |

@@ -3,7 +3,7 @@
  * SELECT-only role, which proves report queries never write and work over a read-only connection.
  */
 import { vi, afterAll, beforeAll, describe, expect, it } from 'vitest';
-vi.hoisted(() => { process.env.REPORTS_DATABASE_URL = 'postgresql://hrms_ro_test:ro_test_only@127.0.0.1:5544/hrms_test?connection_limit=2'; });
+vi.hoisted(() => { const u = new URL(process.env.DATABASE_URL!); u.username = 'hrms_ro_test'; u.password = 'ro_test_only'; u.search = '?connection_limit=2'; process.env.REPORTS_DATABASE_URL = u.href; });
 import { api, login, type Session } from './helpers';
 import { prisma, reportsDb } from '../src/lib/prisma';
 

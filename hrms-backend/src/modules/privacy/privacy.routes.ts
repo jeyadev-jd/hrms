@@ -6,7 +6,7 @@ import { prisma, withTx, type Tx } from '../../lib/prisma';
 import { parse, idParam, optStr, reqStr } from '../../lib/validate';
 import { meta } from '../../lib/context';
 import { audit } from '../../lib/audit';
-import { notify } from '../../lib/jobs';
+import { notify, notifyOnce } from '../../lib/jobs';
 import { conflict, notFound, unprocessable } from '../../lib/errors';
 import { mask, decrypt } from '../../lib/crypto';
 import { ymd } from '../../lib/dates';
@@ -189,14 +189,21 @@ privacyRouter.get('/privacy/retention', permit('privacy:read'), async (_req, res
 export async function enforceRetention() {
   const r = await retention();
   const geoCut = new Date(Date.now() - r.geoDays * 86_400_000);
-  const geo = await prisma.attendanceEvent.updateMany({ where: { punchedAt: { lt: geoCut }, OR: [{ geoLat: { not: null } }, { ip: { not: null } }] }, data: { geoLat: null, geoLng: null, ip: null } });
+  // AS-8: in batches, so a first run over a large punch log stays inside the statement timeout.
+  let geoCleared = 0;
+  for (let n = 1; n > 0; geoCleared += n)
+    n = await prisma.$executeRaw`UPDATE attendance_events SET geo_lat = NULL, geo_lng = NULL, ip = NULL
+      WHERE id IN (SELECT id FROM attendance_events WHERE punched_at < ${geoCut} AND (geo_lat IS NOT NULL OR ip IS NOT NULL) LIMIT 5000)`;
   const docCut = new Date(Date.now() - r.deletedDocumentDays * 86_400_000);
   const gone = await prisma.document.findMany({ where: { deletedAt: { lt: docCut }, NOT: { storageKey: { startsWith: 'purged/' } } }, select: { id: true, storageKey: true } });
+  let filesPurged = 0;
   for (const d of gone) {
-    await removeObject(d.storageKey).catch(() => undefined);
+    // Keep the key when the file could not be deleted, so the next run tries again.
+    if (!await removeObject(d.storageKey).then(() => true, () => false)) continue;
     await prisma.document.update({ where: { id: d.id }, data: { storageKey: `purged/${d.id}` } });
+    filesPurged++;
   }
-  return { geoCleared: geo.count, filesPurged: gone.length };
+  return { geoCleared, filesPurged };
 }
 
 // ---------- FR-PRV-007 / CR-12: personal-data breach register ----------
@@ -285,7 +292,8 @@ export async function breachReminders() {
   if (!due.length) return { reminded: 0 };
   await withTx(async (tx) => {
     const hr = await tx.userRole.findMany({ where: { role: { name: { in: ['HR Admin', 'Super Admin'] } }, user: { isActive: true } }, select: { userId: true }, distinct: ['userId'] });
-    for (const u of hr) await notify(tx, u.userId, { type: 'privacy', title: `${due.length} data breach notice(s) due within 12 hours or overdue`, link: '/privacy', email: true });
+    // Checked every hour; repeat to the same person at most every 6 hours while it stays open.
+    for (const u of hr) await notifyOnce(tx, u.userId, { type: 'privacy', title: `${due.length} data breach notice(s) due within 12 hours or overdue`, link: '/privacy', email: true }, 6 * 3_600_000);
   });
   return { reminded: due.length };
 }

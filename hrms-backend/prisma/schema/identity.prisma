@@ -71,6 +71,7 @@ model PasswordResetToken {
 
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
 
+  @@index([userId])
   @@map("password_reset_tokens")
 }
 
@@ -125,6 +126,7 @@ model UserRole {
   role Role @relation(fields: [roleId], references: [id], onDelete: Restrict)
 
   @@id([userId, roleId])
+  @@index([roleId])
   @@map("user_roles")
 }
 

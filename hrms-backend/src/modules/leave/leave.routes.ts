@@ -2,7 +2,7 @@ import { grantRemainders } from './comp-off';
 import { Router } from 'express';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
-import { prisma, withTx, type Tx } from '../../lib/prisma';
+import { LONG_TX_MS, prisma, withTx, type Tx } from '../../lib/prisma';
 import { parse, idParam, reqStr, optStr, ymdStr } from '../../lib/validate';
 import { meta, type AuthContext } from '../../lib/context';
 import { audit, diff } from '../../lib/audit';
@@ -11,7 +11,7 @@ import { getSetting } from '../../lib/settings';
 import { getPack } from '../../packs/registry';
 import { defaultEntity, entityIdOf, packCodeFor, regularRunFor } from '../org/entities';
 import { toDate, ymd } from '../../lib/dates';
-import { pageArgs, pageQuery, pageResult } from '../../lib/pagination';
+import { pageArgs, pageQuery, pageResult, listPageQuery } from '../../lib/pagination';
 import { idempotent } from '../../middleware/idempotency';
 import { permit } from '../../middleware/core';
 import { assertEmployeeInScope, employeeScopeWhere, can } from '../rbac/rbac.service';
@@ -154,7 +154,7 @@ leaveRouter.post('/leave/year-end', permit('leave_policies:update'), async (req,
     }
     await audit(tx, req.auth!, meta(req), { action: 'year_end', module: 'leave', entityId: String(b.year), newValue: { rows: plan.length } });
     return plan;
-  }, { serializable: true });
+  }, { serializable: true, timeoutMs: LONG_TX_MS });
   // D-03: no internal ids in responses. Per-type totals cover every row, not just the first 500 shown.
   const summary = Object.values(plan.reduce<Record<string, { code: string; employees: number; carry: number; lapse: number }>>((m, p) => {
     const x = (m[p.code] ??= { code: p.code, employees: 0, carry: 0, lapse: 0 }); x.employees++; x.carry += p.carry; x.lapse += p.lapse; return m;
@@ -246,14 +246,20 @@ for (const decision of ['approve', 'reject'] as const) {
 
 // FR-LEV-010: team leave calendar.
 leaveRouter.get('/leave/calendar', permit('leave_requests:read'), async (req, res) => {
-  const q = parse(z.object({ from: ymdStr, to: ymdStr }).strict(), req.query);
+  const q = parse(z.object({ ...listPageQuery, from: ymdStr, to: ymdStr }).strict(), req.query);
   if (!can(req.auth!, 'leave_requests:read', 'team')) throw forbidden();
   const scope = await employeeScopeWhere(req.auth!, 'leave_requests:read');
+  // Pages are people, not requests, so nobody's month is split over two pages.
+  const inRange = { status: { in: ['approved', 'pending', 'cancel_requested'] }, startDate: { lte: toDate(q.to) }, endDate: { gte: toDate(q.from) } } satisfies Prisma.LeaveRequestWhereInput;
+  const people = { AND: [scope, { leaveRequests: { some: inRange } }] };
+  const [page, total] = await Promise.all([
+    prisma.employee.findMany({ where: people, select: { id: true }, orderBy: { employeeCode: 'asc' }, ...pageArgs(q) }),
+    prisma.employee.count({ where: people }),
+  ]);
   const rows = await prisma.leaveRequest.findMany({
-    where: { employee: scope, status: { in: ['approved', 'pending', 'cancel_requested'] }, startDate: { lte: toDate(q.to) }, endDate: { gte: toDate(q.from) } },
-    include: reqInclude, orderBy: { startDate: 'asc' }, take: 1000,
+    where: { ...inRange, employeeId: { in: page.map((e) => e.id) } }, include: reqInclude, orderBy: [{ employee: { employeeCode: 'asc' } }, { startDate: 'asc' }],
   });
-  res.json({ items: rows.map(reqDto) });
+  res.json(pageResult(rows.map(reqDto), total, q));
 });
 
 /**

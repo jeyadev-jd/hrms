@@ -1,3 +1,4 @@
+import { listPageQuery, pageArgs, pageResult } from '../../lib/pagination';
 import { employeeEntityId } from '../org/entities';
 import { assertClean } from '../../lib/scan';
 import { getPack } from '../../packs/registry';
@@ -116,13 +117,14 @@ documentsRouter.delete('/documents/:id', permit('documents:delete'), async (req,
 
 /** Expiring documents for HR (FR-DOC-004). */
 documentsRouter.get('/documents/expiring', permit('documents:read'), async (req, res) => {
-  const q = parse(z.object({ days: z.coerce.number().int().min(1).max(365).default(30) }).strict(), req.query);
+  const q = parse(z.object({ ...listPageQuery, days: z.coerce.number().int().min(1).max(365).default(30) }).strict(), req.query);
   const scope = await employeeScopeWhere(req.auth!, 'documents:read');
-  const rows = await prisma.document.findMany({
-    where: { deletedAt: null, expiryDate: { lte: new Date(Date.now() + q.days * 86_400_000) }, employee: scope },
-    include: { employee: { select: { publicId: true, firstName: true, lastName: true, employeeCode: true } } }, orderBy: { expiryDate: 'asc' }, take: 500,
-  });
-  res.json({ items: rows.map((d) => ({ ...docDto(d), employee: { id: d.employee.publicId, code: d.employee.employeeCode, name: [d.employee.firstName, d.employee.lastName].filter(Boolean).join(' ') } })) });
+  const where = { deletedAt: null, expiryDate: { lte: new Date(Date.now() + q.days * 86_400_000) }, employee: scope };
+  const [rows, total] = await Promise.all([
+    prisma.document.findMany({ where, include: { employee: { select: { publicId: true, firstName: true, lastName: true, employeeCode: true } } }, orderBy: [{ expiryDate: 'asc' }, { id: 'asc' }], ...pageArgs(q) }),
+    prisma.document.count({ where }),
+  ]);
+  res.json(pageResult(rows.map((d) => ({ ...docDto(d), employee: { id: d.employee.publicId, code: d.employee.employeeCode, name: [d.employee.firstName, d.employee.lastName].filter(Boolean).join(' ') } })), total, q));
 });
 
 /** Token-authenticated file stream (no session needed, link expires in 5 minutes). */

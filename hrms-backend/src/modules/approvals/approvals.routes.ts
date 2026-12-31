@@ -18,9 +18,11 @@ import { expectVersion, versionField } from '../../lib/version';
 export const approvalsRouter = Router();
 
 approvalsRouter.get('/approvals/pending', async (req, res) => {
-  const items = await pendingFor(req.auth!);
+  const LIMIT = 100;
+  const items = await pendingFor(req.auth!, LIMIT + 1);
   res.json({
-    items: items.map((i) => ({ id: i.request.publicId, type: i.request.requestType, level: i.request.currentLevel, title: i.title, link: i.link, createdAt: i.request.createdAt })),
+    hasMore: items.length > LIMIT, // the rest show up as these are decided
+    items: items.slice(0, LIMIT).map((i) => ({ id: i.request.publicId, type: i.request.requestType, level: i.request.currentLevel, title: i.title, link: i.link, createdAt: i.request.createdAt })),
   });
 });
 

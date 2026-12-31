@@ -5,7 +5,7 @@ import { prisma, withTx, type Tx } from '../../lib/prisma';
 import { parse, idParam, optStr, reqStr, ymdStr } from '../../lib/validate';
 import { meta } from '../../lib/context';
 import { audit } from '../../lib/audit';
-import { notify } from '../../lib/jobs';
+import { notify, notifyOnce } from '../../lib/jobs';
 import { conflict, forbidden, notFound, unprocessable } from '../../lib/errors';
 import { toDate, ymd } from '../../lib/dates';
 import { listPageQuery, pageArgs, pageResult } from '../../lib/pagination';
@@ -185,8 +185,13 @@ talentRouter.get('/training-programs/:id/enrollments', permit('training:read'), 
   const p = await prisma.trainingProgram.findUnique({ where: { publicId: id } });
   if (!p) throw notFound('Programme');
   const scope = await employeeScopeWhere(req.auth!, 'training:read');
-  const rows = await prisma.trainingEnrollment.findMany({ where: { programId: p.id, employee: scope }, include: { employee: { select: { publicId: true, employeeCode: true, firstName: true, lastName: true } } }, orderBy: { createdAt: 'asc' }, take: 1000 });
-  res.json({ items: rows.map((r) => ({ id: r.publicId, employee: { id: r.employee.publicId, code: r.employee.employeeCode, name: nameOf(r.employee) }, status: r.status, completedOn: r.completedOn && ymd(r.completedOn), certificateExpires: r.certificateExpires && ymd(r.certificateExpires) })) });
+  const q = parse(z.object(listPageQuery).strict(), req.query);
+  const where = { programId: p.id, employee: scope };
+  const [rows, total] = await Promise.all([
+    prisma.trainingEnrollment.findMany({ where, include: { employee: { select: { publicId: true, employeeCode: true, firstName: true, lastName: true } } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], ...pageArgs(q) }),
+    prisma.trainingEnrollment.count({ where }),
+  ]);
+  res.json(pageResult(rows.map((r) => ({ id: r.publicId, employee: { id: r.employee.publicId, code: r.employee.employeeCode, name: nameOf(r.employee) }, status: r.status, completedOn: r.completedOn && ymd(r.completedOn), certificateExpires: r.certificateExpires && ymd(r.certificateExpires) })), total, q));
 });
 talentRouter.post('/training-enrollments/:id/:action', permit('training:update'), async (req, res) => {
   if (!can(req.auth!, 'training:update', 'all')) throw forbidden();
@@ -222,10 +227,12 @@ talentRouter.get('/me/training', permit('training:read'), async (req, res) => {
 
 /** Daily: tell people whose certificate expires within 30 days (once, on day 30). */
 export async function certificateReminders() {
-  const d = toDate(ymd(new Date(Date.now() + 30 * 86_400_000)));
-  const rows = await prisma.trainingEnrollment.findMany({ where: { status: 'completed', certificateExpires: d }, include: { program: true, employee: { select: { userId: true } } } });
-  if (rows.length) await withTx(async (tx) => { for (const r of rows) await notify(tx, r.employee.userId, { type: 'training', title: `Your ${r.program.title} certificate expires on ${ymd(d)}`, link: '/profile' }); });
-  return { reminded: rows.length };
+  // A range, not one exact day, so a missed run catches up; notifyOnce keeps it to one reminder.
+  const from = toDate(ymd(new Date())), to = toDate(ymd(new Date(Date.now() + 30 * 86_400_000)));
+  const rows = await prisma.trainingEnrollment.findMany({ where: { status: 'completed', certificateExpires: { gte: from, lte: to } }, include: { program: true, employee: { select: { userId: true } } } });
+  let reminded = 0;
+  for (const r of rows) if (await withTx((tx) => notifyOnce(tx, r.employee.userId, { type: 'training', title: `Your ${r.program.title} certificate expires on ${ymd(r.certificateExpires!)}`, link: '/profile' }, 45 * 86_400_000))) reminded++;
+  return { reminded };
 }
 
 // =====================================================================================================
@@ -439,8 +446,13 @@ talentRouter.get('/job-openings/:id/applications', permit('recruitment:read'), a
   const { id } = parse(idParam, req.params);
   const o = await prisma.jobOpening.findUnique({ where: { publicId: id } });
   if (!o) throw notFound('Opening');
-  const rows = await prisma.application.findMany({ where: { openingId: o.id }, include: appInclude, orderBy: { createdAt: 'asc' }, take: 1000 });
-  res.json({ items: rows.map(appOut) });
+  const q = parse(z.object(listPageQuery).strict(), req.query);
+  const where = { openingId: o.id };
+  const [rows, total] = await Promise.all([
+    prisma.application.findMany({ where, include: appInclude, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], ...pageArgs(q) }),
+    prisma.application.count({ where }),
+  ]);
+  res.json(pageResult(rows.map(appOut), total, q));
 });
 talentRouter.post('/job-openings/:id/applications', permit('recruitment:create'), async (req, res) => {
   hrOnly(req, 'create');

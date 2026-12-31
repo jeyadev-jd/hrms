@@ -18,14 +18,30 @@ RUN addgroup -S app && adduser -S app -G app
 USER app
 CMD ["npx", "prisma", "migrate", "deploy"]
 
+# Backup and restore drill: docker build --target backup . (service "backup" in deploy/docker-compose.prod.yml)
+# Based on the Postgres image so that pg_dump and pg_restore are the same major version as the server.
+FROM postgres:16-alpine AS backup
+WORKDIR /app
+RUN apk add --no-cache bash coreutils findutils gnupg nodejs npm tar \
+  && addgroup -S -g 101 app && adduser -S -u 100 -G app app \
+  && mkdir -p /data/storage /data/backups && chown -R app:app /data
+# Same user id as the API image: both use the storage and backup volumes.
+COPY --from=migrate /app ./
+COPY scripts/backup ./scripts/backup
+USER app
+ENTRYPOINT []
+CMD ["scripts/backup/backup.sh"]
+
 FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production
-RUN addgroup -S app && adduser -S app -G app
+RUN addgroup -S -g 101 app && adduser -S -u 100 -G app app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/prisma ./prisma
 COPY package.json ./
+# A new named volume takes over the owner of the folder it is mounted on; without this it would belong to root.
+RUN mkdir -p /data/storage /data/backups && chown -R app:app /data
 USER app
 EXPOSE 4000
 HEALTHCHECK CMD wget -qO- http://127.0.0.1:4000/health || exit 1

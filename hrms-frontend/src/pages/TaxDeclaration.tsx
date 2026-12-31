@@ -26,8 +26,8 @@ export default function TaxDeclaration() {
   return (
     <>
       <PageHeader title={tt("Tax declaration")} sub="Payroll uses approved declarations to calculate TDS." />
-      <MyDeclaration key={year} currentYear={currentYear} year={year} setYear={setYear} />
-      <Proofs key={year} year={year} />
+      <MyDeclaration key={`declaration-${year}`} currentYear={currentYear} year={year} setYear={setYear} />
+      <Proofs key={`proofs-${year}`} year={year} />
       {reviewer && <Review />}
     </>
   );

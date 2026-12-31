@@ -1,6 +1,6 @@
 import { getSetting } from '../../lib/settings';
 import type { AttendanceEvent, DayStatus, Shift } from '@prisma/client';
-import { prisma, withTx, type Tx } from '../../lib/prisma';
+import { LONG_TX_MS, prisma, withTx, type Tx } from '../../lib/prisma';
 import { audit } from '../../lib/audit';
 import { sha256 } from '../../lib/crypto';
 import { notFound, unprocessable } from '../../lib/errors';
@@ -244,6 +244,6 @@ export async function importPunches(ctx: AuthContext, m: RequestMeta, deviceId: 
     }
     for (const d of days.values()) await recomputeDay(tx, d.employeeId, d.date);
     await audit(tx, ctx, m, { action: 'punch_import', module: 'attendance', entityId: deviceHash.slice(0, 16), newValue: { received: punches.length, stored, duplicates, rejected: rejected.length, days: days.size } });
-  });
+  }, { timeoutMs: LONG_TX_MS });
   return { received: punches.length, stored, duplicates, rejected };
 }

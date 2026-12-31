@@ -9,7 +9,7 @@ If a request conflicts with a rule here, **stop and ask the owner**. Do not work
   hrms-backend/    Express 5 + Prisma 6 + PostgreSQL 16 API, worker, tests
   hrms-frontend/   React 19 + Vite + Tailwind v4 web app
   docs/            SRS, design PDFs, change registers, checklists, team docs (generators in docs/source/)
-  deploy/          production compose stack (nginx TLS, migrate step, ClamAV)
+  deploy/          production compose stack (nginx TLS, migrate step, hrms_app role, backup service, ClamAV)
   security/        dependency audit allow-list
 ```
 

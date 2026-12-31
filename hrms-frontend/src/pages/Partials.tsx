@@ -182,10 +182,11 @@ export function ChecklistWorklist() {
   const qc = useQueryClient();
   const [kind, setKind] = useState('');
   type W = Task & { employee: { id: string; code: string; name: string } };
-  const q = useQuery({ queryKey: ['checklist-tasks', kind], queryFn: () => api<{ items: W[] }>(`/checklist-tasks${qs({ kind })}`) });
-  const done = async (t: W) => { try { await api(`/checklist-tasks/${t.id}`, { method: 'POST', body: { done: true } }); toast.ok('Saved'); qc.invalidateQueries({ queryKey: ['checklist-tasks'] }); } catch (e) { toast.err(e); } };
+  const [page, setPage] = useState(1);
+  const q = useQuery({ queryKey: ['checklist-tasks', kind, page], queryFn: () => api<Paged<W>>(`/checklist-tasks${qs({ kind, page })}`) });
+  const done = async (t: W) => { try { await api(`/checklist-tasks/${t.id}`, { method: 'POST', body: { done: true } }); toast.ok('Saved'); if (q.data?.items.length === 1 && page > 1) setPage(page - 1); qc.invalidateQueries({ queryKey: ['checklist-tasks'] }); } catch (e) { toast.err(e); } };
   return (<>
-    <div className="mb-3"><Field label={tt("Checklist")} className="w-48"><Select value={kind} onChange={(e) => setKind(e.target.value)}><option value="">{tt("All")}</option><option value="onboarding">{tt("Onboarding")}</option><option value="exit">{tt("Exit")}</option></Select></Field></div>
+    <div className="mb-3"><Field label={tt("Checklist")} className="w-48"><Select value={kind} onChange={(e) => { setKind(e.target.value); setPage(1); }}><option value="">{tt("All")}</option><option value="onboarding">{tt("Onboarding")}</option><option value="exit">{tt("Exit")}</option></Select></Field></div>
     <Card pad={false}>
       {q.isLoading ? <Table head={['Person', 'Task', 'Owner', 'Due', '']}><SkeletonRows rows={4} cols={5} /></Table> : !q.data?.items.length ? <Empty text="No open tasks." /> : (
         <Table head={['Person', 'Task', 'Owner', 'Due', '']}>
@@ -199,6 +200,7 @@ export function ChecklistWorklist() {
           ))}
         </Table>
       )}
+      {q.data && <Pager page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={setPage} />}
     </Card>
   </>);
 }

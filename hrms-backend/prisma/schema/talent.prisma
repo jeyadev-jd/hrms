@@ -181,6 +181,7 @@ model Application {
   offer      Offer?
 
   @@unique([openingId, candidateId])
+  @@index([candidateId])
   @@map("applications")
 }
 
@@ -197,6 +198,7 @@ model Interview {
   interviewer Employee    @relation(fields: [interviewerId], references: [id], onDelete: Restrict)
 
   @@index([interviewerId, scheduledAt])
+  @@index([applicationId])
   @@map("interviews")
 }
 

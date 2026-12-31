@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { prisma, withTx, type Tx } from '../../lib/prisma';
+import { LONG_TX_MS, prisma, withTx, type Tx } from '../../lib/prisma';
 import { audit } from '../../lib/audit';
 import { notify } from '../../lib/jobs';
 import { conflict, forbidden, notFound, unprocessable } from '../../lib/errors';
@@ -42,25 +42,23 @@ export async function lopDays(tx: Tx, employeeId: bigint, from: string, to: stri
   const last = to < today ? to : today;
   if (last < from) return 0;
   const [days, off, leaves] = await Promise.all([
-    tx.attendanceDay.findMany({ where: { employeeId, date: { gte: toDate(from), lte: toDate(last) } }, select: { date: true, status: true } }),
+    tx.attendanceDay.findMany({ where: { employeeId, date: { gte: toDate(from), lte: toDate(last) } }, select: { date: true, status: true, leaveRequestId: true } }),
     nonWorkingDays(tx, employeeId, from, last),
     tx.leaveRequest.findMany({ where: { employeeId, status: { in: ['approved', 'cancel_requested'] }, startDate: { lte: toDate(last) }, endDate: { gte: toDate(from) } }, select: { startDate: true, endDate: true, isHalfDay: true, leaveType: { select: { isPaid: true } } } }),
   ]);
-  const byDate = new Map(days.map((d) => [ymd(d.date), d.status]));
+  // A half-day leave row without punches only marks the leave. The other half was not worked, so it counts as missing.
+  const byDate = new Map(days.filter((d) => !(d.leaveRequestId && d.status === 'half_day')).map((d) => [ymd(d.date), d.status]));
   let lop = 0;
   for (const d of eachDay(from, last)) {
     const leave = leaves.find((l) => ymd(l.startDate) <= d && ymd(l.endDate) >= d);
     const status = byDate.get(d);
     // NK-2 / FR-PAY-005: approved leave can post after attendance is locked.
-    // Unpaid leave is already a deduction. Paid leave covers only the unworked fraction.
-    if (leave && !leave.leaveType.isPaid && !off.has(d)) {
-      lop += leave.isHalfDay ? 0.5 : 1;
-      continue;
-    }
+    // Paid leave covers only the unworked fraction. Unpaid leave is a deduction even on a worked day, never below the time missed.
     const absent = !off.has(d) && (status === 'absent' || (!status && missingIsLop));
     const missed = status === 'half_day' ? 0.5 : absent ? 1 : 0;
     const paid = leave?.leaveType.isPaid ? (leave.isHalfDay ? 0.5 : 1) : 0;
-    lop += Math.max(0, missed - paid);
+    const unpaid = leave && !leave.leaveType.isPaid && !off.has(d) ? (leave.isHalfDay ? 0.5 : 1) : 0;
+    lop += Math.max(unpaid, missed - paid, 0);
   }
   return lop;
 }
@@ -267,7 +265,7 @@ export async function processRun(ctx: AuthContext, m: RequestMeta, publicId: str
       });
       await audit(tx, ctx, m, { action: 'process', module: 'payroll.run', entityId: publicId, newValue: totals });
       return totals;
-    }, { serializable: false });
+    }, { timeoutMs: LONG_TX_MS }); // AS-8: hundreds of payslips do not fit in 10 s
   } catch (err) {
     await prisma.payrollRun.update({ where: { id: run.id }, data: {
       status: run.status === 'review' ? 'review' : 'draft',
@@ -305,7 +303,7 @@ export async function finaliseRun(ctx: AuthContext, m: RequestMeta, publicId: st
     }
     for (const s of slips) await notify(tx, s.employee.userId, { type: 'payslip', title: `Your payslip for ${ymd(run.period).slice(0, 7)} is ready`, link: `/payslips/${s.publicId}` });
     await audit(tx, ctx, m, { action: 'finalise', module: 'payroll.run', entityId: publicId, oldValue: { status: 'review' }, newValue: { status: 'finalised', payslips: slips.length } });
-  });
+  }, { timeoutMs: LONG_TX_MS });
 }
 
 export async function markPaid(ctx: AuthContext, m: RequestMeta, publicId: string, paymentRef: string, paidOn?: string) {

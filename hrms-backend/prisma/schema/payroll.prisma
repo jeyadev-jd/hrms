@@ -223,6 +223,7 @@ model PayslipLine {
 
   payslip Payslip @relation(fields: [payslipId], references: [id], onDelete: Cascade)
 
+  @@index([payslipId])
   @@map("payslip_lines")
 }
 
@@ -250,6 +251,8 @@ model PayrollAdjustment {
   reimbursement ReimbursementClaim? @relation(fields: [reimbursementId], references: [id], onDelete: Restrict)
 
   @@index([period, employeeId])
+  @@index([employeeId])
+  @@index([runId])
   @@map("payroll_adjustments")
 }
 

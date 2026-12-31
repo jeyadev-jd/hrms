@@ -12,6 +12,9 @@ prisma.$on('query', (e) => {
 prisma.$on('warn', (e) => logger.warn(e.message));
 prisma.$on('error', (e) => logger.error(e.message));
 
+/** AS-8: limit for transactions that touch every employee (payroll run, finalise, year end, device imports). */
+export const LONG_TX_MS = 300_000;
+
 export type Tx = Prisma.TransactionClient;
 
 /**
@@ -28,7 +31,11 @@ const RETRYABLE = new Set(['P2034', '40001', '40P01']);
 export async function withTx<T>(fn: (tx: Tx) => Promise<T>, opts?: { serializable?: boolean; timeoutMs?: number }): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
-      return await prisma.$transaction(fn, {
+      return await prisma.$transaction(async (tx) => {
+        // AS-8: a transaction allowed to run long may also run single statements past the 10 s database default.
+        if (opts?.timeoutMs) await tx.$executeRaw`SELECT set_config('statement_timeout', ${String(Math.min(opts.timeoutMs, 60_000))}, true)`;
+        return fn(tx);
+      }, {
         isolationLevel: opts?.serializable ? Prisma.TransactionIsolationLevel.Serializable : undefined,
         timeout: opts?.timeoutMs ?? 10_000,
       });

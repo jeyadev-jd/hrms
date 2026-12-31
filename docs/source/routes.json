@@ -313,7 +313,7 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "list: { items[] }",
+  "resp": "list: { items[], nextCursor? }",
   "file": "src/modules/attendance/attendance.routes.ts"
  },
  {
@@ -1025,7 +1025,7 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "list: { items[] }",
+  "resp": "list: { items[], nextCursor? }",
   "file": "src/modules/documents/documents.routes.ts"
  },
  {
@@ -1575,24 +1575,14 @@
   "auth": true,
   "body": [
    {
-    "name": "accountNo",
-    "type": "text",
+    "name": "bankInput",
+    "type": "schema",
     "optional": false
-   },
-   {
-    "name": "ifsc",
-    "type": "text",
-    "optional": true
-   },
-   {
-    "name": "isPrimary",
-    "type": "yes/no",
-    "optional": true
    }
   ],
   "query": [],
   "status": "201",
-  "resp": "object { id, accountNo (masked), ifsc, isPrimary }",
+  "resp": "object { id: acc.publicId, accountNo: mask('000",
   "file": "src/modules/employees/employees.routes.ts"
  },
  {
@@ -1870,7 +1860,7 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object {",
+  "resp": "list: { items[] }",
   "file": "src/modules/leave/leave.routes.ts"
  },
  {
@@ -2107,7 +2097,7 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "list: { items[] }",
+  "resp": "list: { items[], nextCursor? }",
   "file": "src/modules/leave/leave.routes.ts"
  },
  {
@@ -2199,16 +2189,16 @@
    {
     "name": "name",
     "type": "text",
-    "optional": false
+    "optional": true
    },
    {
     "name": "pack",
     "type": "text",
-    "optional": false
+    "optional": true
    },
    {
     "name": "packFrom",
-    "type": "text",
+    "type": "date",
     "optional": true
    },
    {
@@ -3157,7 +3147,7 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object { currency, gross, deductions, net, employerCost, lines, statutory }",
+  "resp": "object { currency: pack.currency, gross: r.gros",
   "file": "src/modules/payroll/payroll.routes.ts"
  },
  {
@@ -4203,7 +4193,13 @@
   ],
   "idem": false,
   "auth": true,
-  "body": [],
+  "body": [
+   {
+    "name": "permissions",
+    "type": "text",
+    "optional": false
+   }
+  ],
   "query": [],
   "status": "204",
   "resp": "file / download",
@@ -4727,7 +4723,7 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "list: { items[] }",
+  "resp": "list: { items[], nextCursor? }",
   "file": "src/modules/talent/talent.routes.ts"
  },
  {
@@ -5090,7 +5086,7 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "list: { items[] }",
+  "resp": "list: { items[], nextCursor? }",
   "file": "src/modules/talent/talent.routes.ts"
  },
  {

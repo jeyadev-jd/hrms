@@ -1,9 +1,10 @@
 import { Router } from 'express';
+import { listPageQuery, pageArgs, pageResult } from '../../lib/pagination';
 import { z } from 'zod';
 import { prisma, withTx, type Tx } from '../../lib/prisma';
 import { audit } from '../../lib/audit';
 import { meta } from '../../lib/context';
-import { notify } from '../../lib/jobs';
+import { notifyOnce } from '../../lib/jobs';
 import { parse, idParam, optStr, reqStr } from '../../lib/validate';
 import { conflict, forbidden, notFound } from '../../lib/errors';
 import { ymd } from '../../lib/dates';
@@ -49,12 +50,13 @@ checklistsRouter.get('/employees/:id/checklists', permit('employees:read'), asyn
 
 // HR worklist: open tasks across the people in scope.
 checklistsRouter.get('/checklist-tasks', permit('employees:update'), async (req, res) => {
-  const q = parse(z.object({ kind: z.enum(['onboarding', 'exit']).optional(), owner: z.enum(['hr', 'it', 'manager', 'finance', 'employee']).optional() }).strict(), req.query);
-  const tasks = await prisma.checklistTask.findMany({
-    where: { doneAt: null, employee: await employeeScopeWhere(req.auth!, 'employees:update'), ...(q.kind ? { kind: q.kind } : {}), ...(q.owner ? { ownerRole: q.owner } : {}) },
-    include: { employee: { select: { publicId: true, employeeCode: true, firstName: true, lastName: true } } }, orderBy: [{ dueOn: 'asc' }, { sortOrder: 'asc' }], take: 100,
-  });
-  res.json({ items: tasks.map((t) => ({ ...taskOut(t), employee: { id: t.employee.publicId, code: t.employee.employeeCode, name: `${t.employee.firstName} ${t.employee.lastName ?? ''}`.trim() } })) });
+  const q = parse(z.object({ ...listPageQuery, kind: z.enum(['onboarding', 'exit']).optional(), owner: z.enum(['hr', 'it', 'manager', 'finance', 'employee']).optional() }).strict(), req.query);
+  const where = { doneAt: null, employee: await employeeScopeWhere(req.auth!, 'employees:update'), ...(q.kind ? { kind: q.kind } : {}), ...(q.owner ? { ownerRole: q.owner } : {}) };
+  const [tasks, total] = await Promise.all([
+    prisma.checklistTask.findMany({ where, include: { employee: { select: { publicId: true, employeeCode: true, firstName: true, lastName: true } } }, orderBy: [{ dueOn: 'asc' }, { sortOrder: 'asc' }, { id: 'asc' }], ...pageArgs(q) }),
+    prisma.checklistTask.count({ where }),
+  ]);
+  res.json(pageResult(tasks.map((t) => ({ ...taskOut(t), employee: { id: t.employee.publicId, code: t.employee.employeeCode, name: `${t.employee.firstName} ${t.employee.lastName ?? ''}`.trim() } })), total, q));
 });
 
 // Mark a task done (or reopen). HR / dept-scope editors can tick any task; a manager their reports' manager tasks; the employee their own.
@@ -116,15 +118,15 @@ export async function checklistReminders() {
   const due = await prisma.checklistTask.findMany({ where: { doneAt: null, dueOn: today }, include: { employee: { select: { userId: true, managerId: true, firstName: true } } } });
   if (!due.length) return { reminded: 0 };
   const hr = await prisma.user.findMany({ where: { isActive: true, roles: { some: { role: { name: 'HR Admin' } } } }, select: { id: true } });
-  await withTx(async (tx) => {
-    for (const t of due) {
+  for (const t of due) {
+    await withTx(async (tx) => {
       const title = `Due today: ${t.title} (${t.employee.firstName})`;
-      if (t.ownerRole === 'employee') await notify(tx, t.employee.userId, { type: 'checklist', title, link: '/profile', email: false });
+      if (t.ownerRole === 'employee') await notifyOnce(tx, t.employee.userId, { type: 'checklist', title, link: '/profile', email: false }, 2 * 86_400_000);
       else if (t.ownerRole === 'manager' && t.employee.managerId) {
         const m = await tx.employee.findUnique({ where: { id: t.employee.managerId }, select: { userId: true } });
-        await notify(tx, m?.userId, { type: 'checklist', title, link: '/hr-requests', email: false });
-      } else for (const u of hr) await notify(tx, u.id, { type: 'checklist', title, link: '/hr-requests', email: false });
-    }
-  });
+        await notifyOnce(tx, m?.userId, { type: 'checklist', title, link: '/hr-requests', email: false }, 2 * 86_400_000);
+      } else for (const u of hr) await notifyOnce(tx, u.id, { type: 'checklist', title, link: '/hr-requests', email: false }, 2 * 86_400_000);
+    });
+  }
   return { reminded: due.length };
 }

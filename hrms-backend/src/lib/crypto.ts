@@ -25,7 +25,9 @@ function keyringSources(): string[] {
 }
 
 function loadKeys(): Map<string, Buffer> {
-  const keys = new Map<string, Buffer>([['k1', Buffer.from(env.FIELD_ENCRYPTION_KEY, 'base64')]]);
+  // A k1 in the keyring wins over FIELD_ENCRYPTION_KEY, which is optional when the keyring has every key.
+  const keys = new Map<string, Buffer>();
+  if (env.FIELD_ENCRYPTION_KEY) keys.set('k1', Buffer.from(env.FIELD_ENCRYPTION_KEY, 'base64'));
   for (const part of keyringSources().join(',').split(/[,\n]/).map((x) => x.trim()).filter(Boolean)) {
     const i = part.indexOf(':');
     const kid = part.slice(0, i), key = Buffer.from(part.slice(i + 1), 'base64');
@@ -61,6 +63,7 @@ export function decrypt(blob: string): string {
 /** Key id a stored value was written with (for the rotation script). */
 export const keyIdOf = (blob: string) => (blob.startsWith('v2.') ? blob.split('.')[1] : 'k1');
 
+if (!env.BLIND_INDEX_KEY && !KEYS.has('k1')) throw new Error('Set BLIND_INDEX_KEY: it can only be derived from key k1, which is not loaded');
 const BIDX_KEY = env.BLIND_INDEX_KEY
   ? Buffer.from(env.BLIND_INDEX_KEY, 'base64')
   : Buffer.from(crypto.hkdfSync('sha256', KEYS.get('k1')!, Buffer.alloc(0), 'hrms-blind-index-v1', 32));

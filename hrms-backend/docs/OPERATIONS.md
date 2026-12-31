@@ -7,18 +7,20 @@ Production-readiness controls added from the security checklist. Each section: w
 | | |
 |---|---|
 | Back up | `npm run backup` → `backups/hrms-<UTC>.dump` (pg_dump custom format) + `.files.tar.gz` (local storage) + `.sha256` |
-| Verify | `npm run backup:verify` restores the newest dump into a throwaway `hrms_restore_test`, compares row counts with live, checks migrations, drops the copy |
-| Encrypt | set `BACKUP_GPG_RECIPIENT` (public key on the server, private key offline) |
+| Verify | `npm run backup:verify` restores the newest dump into a throwaway `hrms_restore_test`, compares row counts and `hrms_app` grants with live, checks the files archive and migrations, drops the copy |
+| Encrypt | set `BACKUP_GPG_KEY_FILE` (an exported public key) or `BACKUP_GPG_RECIPIENT` (a key in the keyring). Public key on the server, private key offline. The drill for an encrypted dump needs the private key (`GNUPGHOME`), so run it on the machine that holds it |
 | Off-site | set `BACKUP_UPLOAD_CMD`, e.g. `aws s3 cp --sse AES256 <file> s3://hrms-backups/` style wrapper script |
 | Keep | `BACKUP_KEEP_DAYS` (default 30) local copies |
-| Production | `PG_DUMP=host` and run from a backup host; files on S3: turn on bucket versioning + cross-region replication |
+| Production | the `backup` service in `deploy/docker-compose.prod.yml` (below), or `PG_DUMP=host` with `BACKUP_DATABASE_URL` (the owner, not `hrms_app`) on a backup host; files on S3: turn on bucket versioning + cross-region replication |
 
-Schedule (cron on the backup host):
+A failed dump, encryption or upload ends with a non-zero exit and leaves no half-written backup.
+
+Schedule (cron on the server; the dump goes to the `hrms-backups` volume, so also set an off-site copy):
 ```
-15 1 * * *  cd /srv/hrms/hrms-backend && npm run backup && npm run backup:verify || <alert command>
+15 1 * * *  cd /srv/hrms/deploy && C="docker compose -f docker-compose.prod.yml --env-file .env.prod run --rm backup" && $C && $C scripts/backup/restore-test.sh || <alert command>
 ```
 Target: RPO 24 h (daily dump; add WAL archiving / managed point-in-time recovery for less), RTO under 1 h.
-Restore for real: create an empty database, `pg_restore --no-owner -d <db> hrms-….dump`, point `DATABASE_URL` at it, `npm run db:migrate`.
+Restore for real: on a new server first `CREATE ROLE hrms_app NOLOGIN;` (roles are not part of a dump). Create an empty database, `pg_restore --no-owner -d <db> hrms-….dump`, run `npm run db:migrate` against it, set the `hrms_app` password (`deploy/app-role.sh`), then point `DATABASE_URL` at it. Dumps made before 31 Dec 2026 hold no grants: `hrms_app` cannot use a copy restored from one until they are given again.
 
 ## 2. Shared file storage (S3-compatible)
 
@@ -44,6 +46,9 @@ Restore for real: create an empty database, `pg_restore --no-owner -d <db> hrms-
 | `GET /metrics` | the same as Prometheus text (`hrms_check_ok{check=…}`, `hrms_check_value`, `hrms_up`) |
 
 Checks: database, worker heartbeat (stale after 120 s), job backlog (>10 min), failed jobs (24 h), maintenance-task errors, storage, virus scanner, disk (<10 % free).
+- The worker beats every 15 s on its own timer, also during a long job. One job or task running over 30 minutes is reported.
+- Maintenance tasks are claimed in `system_heartbeats` (`task:<name>`), so several workers or a restart do not repeat them. A failed task runs again after 15 minutes.
+- nginx answers 404 for `/metrics` and `/health/details`. Point Prometheus at `http://api:4000/metrics` on the Docker network.
 - Watchdog in the API checks every minute and alerts `ALERT_EMAIL` and/or `ALERT_WEBHOOK_URL` once per new problem and once on recovery. Alerts go direct, not via the job queue, so a dead worker is still reported. Only one API instance alerts per minute.
 - The watchdog cannot report its own API being down: add an external uptime check on `/ready` (any uptime service) and, if you run Prometheus, alert on `hrms_up < 1` for 5 minutes.
 
@@ -58,7 +63,7 @@ New and reset passwords are checked against Have I Been Pwned (k-anonymity: only
 
 ## 7. Production deployment (one server)
 
-`deploy/` at the repo root holds the stack: `docker-compose.prod.yml` (db, one-shot migrate, api, worker, ClamAV, nginx), `nginx.conf` + `security-headers.conf` (TLS 1.2/1.3 only, HSTS, `/assets` cached a year, `index.html` no-cache, `/api` proxy with a rate limit), `web.Dockerfile`, `db-init.sql` (pg_stat_statements), `env.prod.example`.
+`deploy/` at the repo root holds the stack: `docker-compose.prod.yml` (db, one-shot migrate and app-role, api, worker, ClamAV, nginx, backup on demand), `nginx.conf` + `security-headers.conf` (TLS 1.2/1.3 only, HSTS, `/assets` cached a year, `index.html` no-cache, `/api` proxy with a rate limit), `web.Dockerfile`, `db-init.sql` (pg_stat_statements), `env.prod.example`.
 
 ```
 cd deploy
@@ -66,6 +71,10 @@ cp env.prod.example .env.prod        # real secrets; never commit (.gitignore co
 mkdir certs && cp fullchain.pem privkey.pem certs/
 docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 ```
+- `SERVER_NAME` is the public host name. Requests for any other name are dropped.
+- **Database accounts.** Migrations and backups use the owner `hrms` (`DB_PASSWORD`). The API and worker use `hrms_app` (`APP_DB_PASSWORD`): data rights only, no schema changes, no edits to append-only tables. `app-role` sets its password on every `up`. A migration that adds an append-only table must `REVOKE UPDATE, DELETE` on it from `hrms_app`.
+- **Upgrading a stack from before 31 Dec 2026:** add `SERVER_NAME` and `APP_DB_PASSWORD` to `.env.prod`. Its storage volume may belong to root; fix it once: `docker compose -f docker-compose.prod.yml --env-file .env.prod run --rm --no-deps -u root api chown -R app:app /data/storage`, and the same with `backup` for `/data/backups`.
+- **Field keys.** `FIELD_ENCRYPTION_KEY` may be left out when `FIELD_KEYS_FILE`, `FIELD_KEYS_COMMAND` or `FIELD_ENCRYPTION_KEYS` supplies the keys. Without a `k1` key, `BLIND_INDEX_KEY` is required. On an existing database set it to the value in use, or duplicate checks and lookups on encrypted numbers stop matching.
 - Migrations run in the `migrate` container before the API starts (forward only). Take a backup first; `npm run backup:verify` also applies pending migrations to a restored copy (NFR-DB-004).
 - Every container: CPU/memory limit, `restart: unless-stopped`, logs rotated (50 MB × 20). Keep 90 days of logs by shipping them to the hosting log service (NFR-OPS-002).
 - Postgres logs statements over 500 ms; review `pg_stat_statements` weekly (NFR-DB-002).

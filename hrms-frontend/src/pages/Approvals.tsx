@@ -33,7 +33,7 @@ export default function Approvals() {
 
   return (
     <>
-      <PageHeader title={tt("Approvals")} sub={data ? `${data.items.length} pending` : undefined} />
+      <PageHeader title={tt("Approvals")} sub={data ? `${data.items.length}${data.hasMore ? '+' : ''} pending` : undefined} />
       {types.length > 1 && (
         <Tabs value={activeFilter} onChange={setFilter} items={['', ...types].map((t) => [t, t ? titleCase(t) : 'All requests'])} />
       )}

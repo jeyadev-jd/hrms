@@ -17,6 +17,13 @@ export const OPTIONAL_TYPES: Record<string, string> = {
   training: 'Training', performance: 'Performance reviews', interview: 'Interviews', asset: 'Assets issued', export: 'Export ready', checklist: 'Checklist tasks',
 };
 
+/** AS-7: like notify, but skips a notice this user already got within the window. For periodic reminders. */
+export async function notifyOnce(db: Tx, userId: bigint | null | undefined, n: Parameters<typeof notify>[2], windowMs: number) {
+  if (!userId || await db.notification.findFirst({ where: { userId, type: n.type, title: n.title, createdAt: { gt: new Date(Date.now() - windowMs) } }, select: { id: true } })) return false;
+  await notify(db, userId, n);
+  return true;
+}
+
 export async function notify(
   db: Tx,
   userId: bigint | null | undefined,

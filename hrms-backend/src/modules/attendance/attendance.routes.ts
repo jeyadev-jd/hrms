@@ -52,13 +52,16 @@ attendanceRouter.get('/attendance/days', permit('attendance:read'), async (req, 
 
 /** Team / all view for one date (dashboard "who is in today"). */
 attendanceRouter.get('/attendance/daily', permit('attendance:read'), async (req, res) => {
-  const q = parse(z.object({ date: ymdStr, status: z.enum(['present', 'absent', 'half_day', 'on_leave', 'holiday', 'weekly_off', 'on_duty']).optional() }).strict(), req.query);
+  const q = parse(z.object({ ...listPageQuery, date: ymdStr, status: z.enum(['present', 'absent', 'half_day', 'on_leave', 'holiday', 'weekly_off', 'on_duty']).optional() }).strict(), req.query);
   const scope = await employeeScopeWhere(req.auth!, 'attendance:read');
-  const rows = await prisma.attendanceDay.findMany({
-    where: { date: toDate(q.date), status: q.status, employee: scope },
-    include: { employee: { select: { publicId: true, firstName: true, lastName: true, employeeCode: true } } }, take: 1000,
-  });
-  res.json({ items: rows.map((d) => ({ employee: { id: d.employee.publicId, code: d.employee.employeeCode, name: [d.employee.firstName, d.employee.lastName].filter(Boolean).join(' ') }, ...dayDto(d) })) });
+  const where = { date: toDate(q.date), status: q.status, employee: scope };
+  const [rows, groups] = await Promise.all([
+    prisma.attendanceDay.findMany({ where, include: { employee: { select: { publicId: true, firstName: true, lastName: true, employeeCode: true } } }, orderBy: { employee: { employeeCode: 'asc' } }, ...pageArgs(q) }),
+    prisma.attendanceDay.groupBy({ by: ['status'], where, _count: true }),
+  ]);
+  const items = rows.map((d) => ({ employee: { id: d.employee.publicId, code: d.employee.employeeCode, name: [d.employee.firstName, d.employee.lastName].filter(Boolean).join(' ') }, ...dayDto(d) }));
+  // Counts cover every matching row, not only this page.
+  res.json({ ...pageResult(items, groups.reduce((n, g) => n + g._count, 0), q), counts: Object.fromEntries(groups.map((g) => [g.status, g._count])) });
 });
 
 // FR-DLD-002: keyset pagination over the raw punch log.

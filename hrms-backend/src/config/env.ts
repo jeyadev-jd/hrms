@@ -6,7 +6,8 @@ const schema = z.object({
   PORT: z.coerce.number().int().default(4000),
   DATABASE_URL: z.string().url(),
   ACCESS_TOKEN_SECRET: z.string().min(32),
-  FIELD_ENCRYPTION_KEY: z.string().refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes base64'),
+  // Optional when the keys come from FIELD_ENCRYPTION_KEYS, FIELD_KEYS_FILE or FIELD_KEYS_COMMAND (AS-5).
+  FIELD_ENCRYPTION_KEY: z.string().refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes base64').optional(),
   // D-08 key rotation. FIELD_ENCRYPTION_KEYS = "kid:base64,kid:base64" (older keys stay for decryption);
   // FIELD_ENCRYPTION_KEY_ID picks the key new values are written with. Without them, FIELD_ENCRYPTION_KEY is key "k1".
   // In production the values come from the key-management service via the deployment, never from a committed file.
@@ -64,6 +65,9 @@ const schema = z.object({
   EXPORT_SYNC_MAX: z.coerce.number().int().min(1).default(1000),
   ALERT_EMAIL: z.string().email().optional(),
   ALERT_WEBHOOK_URL: z.string().url().optional(),
+}).superRefine((v, ctx) => {
+  if (!v.FIELD_ENCRYPTION_KEY && !v.FIELD_ENCRYPTION_KEYS && !v.FIELD_KEYS_FILE && !v.FIELD_KEYS_COMMAND)
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['FIELD_ENCRYPTION_KEY'], message: 'no field encryption key source is set' });
 });
 
 // A blank line like `METRICS_TOKEN=` in .env means "not set", not an invalid value.

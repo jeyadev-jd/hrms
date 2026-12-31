@@ -138,7 +138,8 @@ export function Training() {
   const [page, setPage] = useState(1);
   const [sel, setSel] = useState<Prog | null>(null);
   const q = useQuery({ queryKey: ['programs', page], queryFn: () => api<Paged<Prog>>(`/training-programs${qs({ page })}`) });
-  const e = useQuery({ queryKey: ['enrollments', sel?.id], queryFn: () => api<{ items: Enr[] }>(`/training-programs/${sel!.id}/enrollments`), enabled: !!sel });
+  const [enrPage, setEnrPage] = useState(1);
+  const e = useQuery({ queryKey: ['enrollments', sel?.id, enrPage], queryFn: () => api<Paged<Enr>>(`/training-programs/${sel!.id}/enrollments${qs({ page: enrPage })}`), enabled: !!sel });
   const add = useForm<{ title: string; provider: string; startsOn: string; endsOn: string; mandatory: boolean; months: string }>();
   const enrol = useForm<{ employeeId: string }>();
   const refresh = () => { qc.invalidateQueries({ queryKey: ['programs'] }); qc.invalidateQueries({ queryKey: ['enrollments'] }); };
@@ -151,7 +152,7 @@ export function Training() {
           {q.isLoading ? <Table head={['Programme', 'Dates', 'Enrolled']}><SkeletonRows rows={4} cols={3} /></Table> : !q.data?.items.length ? <Empty text="No programmes." /> : (<>
             <Table head={['Programme', 'Dates', 'Enrolled']}>
               {q.data.items.map((p) => (
-                <tr key={p.id} className={sel?.id === p.id ? 'bg-brand-50' : 'cursor-pointer'} onClick={() => setSel(p)}>
+                <tr key={p.id} className={sel?.id === p.id ? 'bg-brand-50' : 'cursor-pointer'} onClick={() => { setSel(p); setEnrPage(1); }}>
                   <td className="font-semibold">{p.title}{p.mandatory && <span className="ms-2"><Badge>{tt("Mandatory")}</Badge></span>}<div className="text-xs font-normal text-muted">{[p.provider, p.certificateValidMonths && `${tt('certificate')} ${p.certificateValidMonths} ${tt('months')}`].filter(Boolean).join(' · ')}</div></td>
                   <td className="whitespace-nowrap">{date(p.startsOn)}{p.endsOn !== p.startsOn && ` – ${date(p.endsOn)}`}</td>
                   <td>{p.enrolled}</td>
@@ -162,7 +163,7 @@ export function Training() {
           </>)}
         </Card>
         <Card pad={false} title={sel ? sel.title : tt("Pick a programme")} action={sel && hr && <Button size="sm" onClick={() => enrol.open({ employeeId: '' })}><Plus className="size-3.5" />{tt("Enrol")}</Button>}>
-          {!sel ? <Empty text="Pick a programme to see who is enrolled." /> : e.isLoading ? <Table head={['Person', 'Status', 'Certificate', '']}><SkeletonRows rows={3} cols={4} /></Table> : !e.data?.items.length ? <Empty text="No one enrolled." /> : (
+          {!sel ? <Empty text="Pick a programme to see who is enrolled." /> : e.isLoading ? <Table head={['Person', 'Status', 'Certificate', '']}><SkeletonRows rows={3} cols={4} /></Table> : !e.data?.items.length ? <Empty text="No one enrolled." /> : (<>
             <Table head={['Person', 'Status', 'Certificate', '']}>
               {e.data.items.map((x) => (
                 <tr key={x.id}>
@@ -173,7 +174,8 @@ export function Training() {
                 </tr>
               ))}
             </Table>
-          )}
+            <Pager page={e.data.page} pageSize={e.data.pageSize} total={e.data.total} onPage={setEnrPage} />
+          </>)}
         </Card>
       </div>
       <Modal open={!!add.form} onClose={() => add.setForm(null)} title={tt("Add programme")} width="max-w-lg">
@@ -336,7 +338,8 @@ export function Recruitment() {
   const [page, setPage] = useState(1);
   const [sel, setSel] = useState<Opening | null>(null);
   const q = useQuery({ queryKey: ['openings', status, page], queryFn: () => api<Paged<Opening>>(`/job-openings${qs({ status, page })}`) });
-  const apps = useQuery({ queryKey: ['apps', sel?.id], queryFn: () => api<{ items: App[] }>(`/job-openings/${sel!.id}/applications`), enabled: !!sel });
+  const [appPage, setAppPage] = useState(1);
+  const apps = useQuery({ queryKey: ['apps', sel?.id, appPage], queryFn: () => api<Paged<App>>(`/job-openings/${sel!.id}/applications${qs({ page: appPage })}`), enabled: !!sel });
   const op = useForm<{ title: string; openings: string; description: string }>();
   const cand = useForm<{ name: string; email: string; phone: string; source: string }>();
   const iv = useForm<{ app: App; when: string; interviewerId: string }>();
@@ -344,7 +347,7 @@ export function Recruitment() {
   const refresh = () => { qc.invalidateQueries({ queryKey: ['openings'] }); qc.invalidateQueries({ queryKey: ['apps'] }); };
   const stage = async (a: App, s: string) => { try { await api(`/applications/${a.id}/stage`, { method: 'POST', body: { stage: s, version: a.version } }); toast.ok('Saved'); refresh(); } catch (e) { toast.err(e); } };
   const offerStatus = async (a: App, s: string) => { try { await api(`/offers/${a.offer!.id}/status`, { method: 'POST', body: { status: s } }); toast.ok('Saved'); refresh(); } catch (e) { toast.err(e); } };
-  const setOpening = async (o: Opening, s: string) => { try { await api(`/job-openings/${o.id}`, { method: 'PATCH', body: { version: o.version, status: s } }); toast.ok('Saved'); refresh(); setSel({ ...o, status: s }); } catch (e) { toast.err(e); } };
+  const setOpening = async (o: Opening, s: string) => { try { const saved = await api<Opening>(`/job-openings/${o.id}`, { method: 'PATCH', body: { version: o.version, status: s } }); toast.ok('Saved'); refresh(); setSel(saved); } catch (e) { toast.err(e); } };
   return (
     <>
       <PageHeader title={tt("Recruitment")} actions={<Button variant="primary" onClick={() => op.open({ title: '', openings: '1', description: '' })}><Plus className="size-3.5" />{tt("New opening")}</Button>} />
@@ -354,7 +357,7 @@ export function Recruitment() {
           {q.isLoading ? <Table head={['Opening', 'Applicants']}><SkeletonRows rows={4} cols={2} /></Table> : !q.data?.items.length ? <Empty text="No openings." /> : (<>
             <Table head={['Opening', 'Applicants']}>
               {q.data.items.map((o) => (
-                <tr key={o.id} className={sel?.id === o.id ? 'bg-brand-50' : 'cursor-pointer'} onClick={() => setSel(o)}>
+                <tr key={o.id} className={sel?.id === o.id ? 'bg-brand-50' : 'cursor-pointer'} onClick={() => { setSel(o); setAppPage(1); }}>
                   <td className="font-semibold">{o.title}<div className="text-xs font-normal text-muted">{[o.department, o.location, `${o.openings} ${tt('to hire')}`].filter(Boolean).join(' · ')}</div></td>
                   <td>{o.applications}</td>
                 </tr>
@@ -370,7 +373,7 @@ export function Recruitment() {
             {sel.status !== 'closed' && <Button size="sm" variant="ghost" onClick={() => setOpening(sel, 'closed')}>{tt("Close")}</Button>}
           </div>}>
           {!sel ? <Empty text="Pick an opening to see its candidates." /> : apps.isLoading ? <div className="p-4"><Skeleton className="h-24" /></div> : !apps.data?.items.length ? <Empty text="No candidates yet." /> : (
-            <ul className="divide-y divide-line">
+            <><ul className="divide-y divide-line">
               {apps.data.items.map((a) => (
                 <li key={a.id} className="grid gap-2 p-4">
                   <div className="flex flex-wrap items-center gap-2">
@@ -390,6 +393,7 @@ export function Recruitment() {
                 </li>
               ))}
             </ul>
+            <Pager page={apps.data.page} pageSize={apps.data.pageSize} total={apps.data.total} onPage={setAppPage} /></>
           )}
         </Card>
       </div>

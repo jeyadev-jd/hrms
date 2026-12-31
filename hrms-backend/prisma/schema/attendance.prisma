@@ -58,6 +58,7 @@ model EmployeeShift {
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
   shift    Shift    @relation(fields: [shiftId], references: [id], onDelete: Restrict)
 
+  @@index([shiftId])
   @@map("employee_shifts")
 }
 
@@ -110,6 +111,7 @@ model AttendanceDay {
 
   @@unique([employeeId, date])
   @@index([date, status])
+  @@index([shiftId])
   @@map("attendance_days")
 }
 
@@ -127,6 +129,7 @@ model AttendanceRegularisation {
   employee  Employee          @relation(fields: [employeeId], references: [id], onDelete: Restrict)
   approvals ApprovalRequest[]
 
+  @@index([employeeId])
   @@map("attendance_regularisations")
 }
 
@@ -172,5 +175,6 @@ model AttendanceAnomaly {
 
   @@index([status, createdAt])
   @@index([employeeId])
+  @@index([eventId])
   @@map("attendance_anomalies")
 }

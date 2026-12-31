@@ -2,44 +2,63 @@
 # Database + file backup (security checklist: backups with tested restore; NFR-REL-002).
 #   scripts/backup/backup.sh            -> $BACKUP_DIR/hrms-<UTC time>.dump (+ .files.tar.gz for local storage) + .sha256
 # - pg_dump custom format (compressed, restorable table by table). Runs pg_dump inside the db container in dev,
-#   or the host pg_dump when PG_DUMP=host (production: run from a backup host with network access to Postgres).
-# - Encrypted at rest when BACKUP_GPG_RECIPIENT is set (public key only on the server; private key kept offline).
+#   or the host pg_dump when PG_DUMP=host (production: the "backup" service, or a backup host that can reach Postgres).
+# - Grants are kept: the application signs in as hrms_app and could not read a restored copy without them.
+# - Encrypted at rest when BACKUP_GPG_RECIPIENT (a key in the keyring) or BACKUP_GPG_KEY_FILE (an exported public key)
+#   is set. Only the public key belongs on the server; keep the private key offline.
 # - Keeps BACKUP_KEEP_DAYS (default 30, NFR-REL-002) of local copies. Copy off-site with BACKUP_UPLOAD_CMD (e.g. aws s3 cp).
+# - Any failed step, including encryption or upload, ends with a non-zero exit and leaves no half-written backup.
 # Never touches the live database: read-only dump.
 set -euo pipefail
-BE="$(cd "$(dirname "$0")/../.." && pwd)"
-cd "$BE"
-# Read only the variables we need from .env (it is not a shell script: values may contain < > or spaces).
-envget() { [ -f .env ] && grep -E "^$1=" .env | tail -1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//'; }
-for v in DATABASE_URL STORAGE_DRIVER STORAGE_DIR; do [ -n "${!v:-}" ] || export "$v=$(envget $v)"; done
-: "${DATABASE_URL:?DATABASE_URL not set}"
-BACKUP_DIR="${BACKUP_DIR:-$BE/backups}"; KEEP="${BACKUP_KEEP_DAYS:-30}"
-mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
-STAMP="$(date -u +%Y%m%dT%H%M%SZ)"; OUT="$BACKUP_DIR/hrms-$STAMP"
-DBURL="${DATABASE_URL%%\?*}"   # drop ?schema=... (Prisma-only parameter)
+. "$(dirname "$0")/lib.sh"
+umask 077
+KEEP="${BACKUP_KEEP_DAYS:-30}"
+mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR" 2>/dev/null || true
+BACKUP_DIR="$(cd "$BACKUP_DIR" && pwd)"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"; NAME="hrms-$STAMP"
+WORK="$(mktemp -d "$BACKUP_DIR/.partial-XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
 
-if [ "${PG_DUMP:-container}" = host ]; then
-  pg_dump --format=custom --no-owner --no-privileges --dbname="$DBURL" --file="$OUT.dump"
-else
-  DBNAME="${DBURL##*/}"
-  docker compose exec -T db pg_dump --format=custom --no-owner --no-privileges -U hrms "$DBNAME" > "$OUT.dump"
-fi
-[ -s "$OUT.dump" ] || { echo "backup failed: empty dump" >&2; exit 1; }
+pg pg_dump --format=custom --no-owner "$PGDATABASE" > "$WORK/$NAME.dump"
+[ -s "$WORK/$NAME.dump" ] || { echo "backup failed: empty dump" >&2; exit 1; }
 
-FILES=()
-if [ "${STORAGE_DRIVER:-local}" = local ] && [ -d "${STORAGE_DIR:-./storage}" ]; then
-  tar -czf "$OUT.files.tar.gz" -C "$(dirname "${STORAGE_DIR:-./storage}")" "$(basename "${STORAGE_DIR:-./storage}")"
-  FILES+=("$OUT.files.tar.gz")
+FILES=false
+if [ "${STORAGE_DRIVER:-local}" = local ] || [ -z "${STORAGE_DRIVER:-}" ]; then
+  SRC="${STORAGE_DIR:-./storage}"
+  if [ -d "$SRC" ]; then
+    SRC="$(cd "$SRC" && pwd)"
+    tar -czf "$WORK/$NAME.files.tar.gz" -C "$(dirname "$SRC")" "$(basename "$SRC")"
+    FILES=true
+  else echo "WARNING: storage folder $SRC not found: uploaded files are NOT in this backup" >&2; fi
 fi   # s3 driver: rely on bucket versioning + replication (see docs/OPERATIONS.md)
 
-for f in "$OUT.dump" "${FILES[@]}"; do
-  if [ -n "${BACKUP_GPG_RECIPIENT:-}" ]; then gpg --batch --yes --trust-model always -r "$BACKUP_GPG_RECIPIENT" -o "$f.gpg" -e "$f" && rm -f "$f"; f="$f.gpg"; fi
-  chmod 600 "$f"; sha256sum "$f" > "$f.sha256"
-  [ -n "${BACKUP_UPLOAD_CMD:-}" ] && $BACKUP_UPLOAD_CMD "$f" && $BACKUP_UPLOAD_CMD "$f.sha256"
-  echo "wrote $f ($(du -h "$f" | cut -f1))"
+ENCRYPTED=false
+if [ -n "${BACKUP_GPG_KEY_FILE:-}${BACKUP_GPG_RECIPIENT:-}" ]; then
+  ENCRYPTED=true
+  if [ -n "${BACKUP_GPG_KEY_FILE:-}" ]; then
+    export GNUPGHOME="$WORK/.gnupg"; mkdir -m 700 "$GNUPGHOME"
+    TO=(--recipient-file "$BACKUP_GPG_KEY_FILE")
+  else TO=(--recipient "$BACKUP_GPG_RECIPIENT"); fi
+  for f in "$WORK/$NAME".*; do
+    gpg --batch --yes --quiet --trust-model always "${TO[@]}" --output "$f.gpg" --encrypt "$f"
+    rm -f "$f"
+  done
+fi
+
+BYTES=0
+for f in "$WORK/$NAME".*; do
+  b="$(basename "$f")"
+  ( cd "$WORK" && sha256sum "$b" > "$b.sha256" )   # name only, so the checksum also works on a copy elsewhere
+  case "$b" in *.dump|*.dump.gpg) BYTES="$(stat -c %s "$f")"; MAIN="$b" ;; esac
+  mv "$f" "$f.sha256" "$BACKUP_DIR/"
+  if [ -n "${BACKUP_UPLOAD_CMD:-}" ]; then
+    # Word splitting is intended: the setting is a command with its options.
+    $BACKUP_UPLOAD_CMD "$BACKUP_DIR/$b"
+    $BACKUP_UPLOAD_CMD "$BACKUP_DIR/$b.sha256"
+  fi
+  echo "wrote $BACKUP_DIR/$b ($(du -h "$BACKUP_DIR/$b" | cut -f1))"
 done
 find "$BACKUP_DIR" -maxdepth 1 -name 'hrms-*' -mtime +"$KEEP" -type f -delete
 # FR-SET-004: status for the Super Admin health screen (no secrets, sizes only).
-printf '{"at":"%s","file":"%s","bytes":%s,"encrypted":%s,"offsite":%s,"keepDays":%s}\n' "$(date -u +%FT%TZ)" "$(basename "$OUT.dump")" \
-  "$(stat -c %s "$OUT.dump"* 2>/dev/null | head -1)" "$([ -n "${BACKUP_GPG_RECIPIENT:-}" ] && echo true || echo false)" \
-  "$([ -n "${BACKUP_UPLOAD_CMD:-}" ] && echo true || echo false)" "$KEEP" > "$BACKUP_DIR/last-backup.json"
+printf '{"at":"%s","file":"%s","bytes":%s,"files":%s,"encrypted":%s,"offsite":%s,"keepDays":%s}\n' "$(date -u +%FT%TZ)" "$MAIN" \
+  "$BYTES" "$FILES" "$ENCRYPTED" "$([ -n "${BACKUP_UPLOAD_CMD:-}" ] && echo true || echo false)" "$KEEP" > "$BACKUP_DIR/last-backup.json"

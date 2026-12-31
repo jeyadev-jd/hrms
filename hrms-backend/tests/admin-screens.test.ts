@@ -9,32 +9,37 @@ beforeAll(async () => {
 
 describe('configuration screens', () => {
   // FR-SET-001 / D-06: omitted fields survive partial saves and revision snapshots.
-  it('combines concurrent comp-off edits and rejects invalid patches without a revision', async () => {
+  // FR-VAL-008 (NK-8): every save sends the version it read, so of two concurrent saves the later one must reload.
+  it('combines comp-off edits, refuses a stale concurrent one, and rejects invalid patches without a revision', async () => {
     const url = '/settings/attendance.compOff';
-    const edits = await Promise.all([
-      api(admin).put(url, { value: { claimWithinDays: 24 } }),
-      api(admin).put(url, { value: { expiryDays: 81 } }),
-    ]);
-    expect(edits.map(r => r.status)).toEqual([204, 204]);
+    const put = async (value: object) => api(admin).put(url, { version: await settingVersion('attendance.compOff'), value });
+    const version = await settingVersion('attendance.compOff');
+    const patches = [{ claimWithinDays: 24 }, { expiryDays: 81 }];
+    const edits = await Promise.all(patches.map((value) => api(admin).put(url, { version, value })));
+    expect(edits.map(r => r.status).sort()).toEqual([204, 409]);
+    const refused = edits.findIndex(r => r.status === 409);
+    expect(edits[refused].body.code).toBe('STALE_VERSION');
+    expect((await put(patches[refused])).status).toBe(204);
     const revisions = async () => (await api(admin).get(`${url}/revisions`)).body.items;
     const saved = await revisions();
     expect(saved[0].value).toEqual({ claimWithinDays: 24, expiryDays: 81 });
-    expect((await api(admin).put(url, { value: { expiryDays: 0 } })).status).toBe(400);
-    expect((await api(admin).put(url, { value: { typo: 12 } })).status).toBe(400);
+    expect((await put({ expiryDays: 0 })).status).toBe(400);
+    expect((await put({ typo: 12 })).status).toBe(400);
     expect(await revisions()).toEqual(saved);
     const current = (await api(admin).get('/settings')).body.items.find((s: { key: string }) => s.key === 'attendance.compOff');
     expect(current.saved).toEqual(saved[0].value);
     expect(current.value).toEqual(saved[0].value);
-    expect((await api(admin).put(url, { value: { claimWithinDays: 30, expiryDays: 90 } })).status).toBe(204);
+    expect((await put({ claimWithinDays: 30, expiryDays: 90 })).status).toBe(204);
   });
 
   it('validates a partial employee code pattern with its saved required fields', async () => {
     const url = '/settings/employee.codePattern';
-    expect((await api(admin).put(url, { value: { width: 6 } })).status).toBe(204);
+    const put = async (value: object) => api(admin).put(url, { version: await settingVersion('employee.codePattern'), value });
+    expect((await put({ width: 6 })).status).toBe(204);
     const history = await api(admin).get(`${url}/revisions`);
     expect(history.body.items[0].value).toEqual({ prefix: 'EMP', width: 6 });
-    expect((await api(admin).put(url, { value: { prefix: '123' } })).status).toBe(400);
-    expect((await api(admin).put(url, { value: { width: 5 } })).status).toBe(204);
+    expect((await put({ prefix: '123' })).status).toBe(400);
+    expect((await put({ width: 5 })).status).toBe(204);
   });
 
   it('leave types: create and edit', async () => {

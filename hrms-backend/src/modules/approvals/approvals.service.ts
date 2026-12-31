@@ -190,13 +190,17 @@ export async function decide(ctx: AuthContext, m: RequestMeta, publicId: string,
 
 /** FR-DSH-005 / FR-ESS-004: pending items the caller can act on now. */
 export async function pendingFor(ctx: AuthContext, limit = 50) {
-  const rows = await prisma.approvalRequest.findMany({ where: { status: 'pending' }, orderBy: { createdAt: 'asc' }, take: 500 });
   const mine: { request: ApprovalRequest; title: string; link: string }[] = [];
-  for (const r of rows) {
-    if (mine.length >= limit) break;
-    if (await canAct(ctx, r)) mine.push({ request: r, ...(await handlers.get(r.requestType)!.describe(r)) });
+  // Oldest first. Read on until the list is full: requests for other approvers must not hide the caller's own.
+  for (let after = 0n; ;) {
+    const rows = await prisma.approvalRequest.findMany({ where: { status: 'pending', id: { gt: after } }, orderBy: { id: 'asc' }, take: 200 });
+    for (const r of rows) {
+      if (mine.length >= limit) return mine;
+      if (await canAct(ctx, r)) mine.push({ request: r, ...(await handlers.get(r.requestType)!.describe(r)) });
+    }
+    if (rows.length < 200) return mine;
+    after = rows[rows.length - 1].id;
   }
-  return mine;
 }
 
 /** FR-ESS-003: every request the employee raised, newest first, with its current status and step. */

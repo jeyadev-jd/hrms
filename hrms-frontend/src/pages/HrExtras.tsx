@@ -385,7 +385,8 @@ export function TeamAttendance() {
   const qc = useQueryClient();
   const [day, setDay] = useState(today());
   const [status, setStatus] = useState('');
-  const q = useQuery({ queryKey: ['daily', day, status], queryFn: () => api<{ items: DayRow[] }>(`/attendance/daily${qs({ date: day, status })}`) });
+  const [page, setPage] = useState(1);
+  const q = useQuery({ queryKey: ['daily', day, status, page], queryFn: () => api<Paged<DayRow> & { counts: Record<string, number> }>(`/attendance/daily${qs({ date: day, status, page })}`) });
   const [edit, setEdit] = useState<DayRow | null>(null);
   const [f, setF] = useState({ status: '' as DayStatus | '', firstIn: '', lastOut: '', reason: '' });
   const [lock, setLock] = useState(false);
@@ -413,13 +414,13 @@ export function TeamAttendance() {
       toast.ok(`${r.locked} days locked`); qc.invalidateQueries({ queryKey: ['daily'] }); setLock(false);
     });
   };
-  const counts = (q.data?.items ?? []).reduce<Record<string, number>>((m, d) => { m[d.status] = (m[d.status] ?? 0) + 1; return m; }, {});
+  const counts = q.data?.counts ?? {};
   return (
     <>
       <PageHeader title={tt("Team attendance")} actions={hr && <div className="flex gap-2"><DevicePunchImport /><Button onClick={() => { setLock(true); s.reset(); }}>{tt("Lock period")}</Button></div>} />
       <Toolbar>
-        <Field label={tt("Date")} className="w-44"><Input type="date" max={today()} value={day} onChange={(e) => setDay(e.target.value)} /></Field>
-        <Field label={tt("Status")} className="w-44"><Select value={status} onChange={(e) => setStatus(e.target.value)}><option value="">{tt("All")}</option>{DAY_STATUSES.map((x) => <option key={x} value={x}>{titleCase(x)}</option>)}</Select></Field>
+        <Field label={tt("Date")} className="w-44"><Input type="date" max={today()} value={day} onChange={(e) => { setDay(e.target.value); setPage(1); }} /></Field>
+        <Field label={tt("Status")} className="w-44"><Select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}><option value="">{tt("All")}</option>{DAY_STATUSES.map((x) => <option key={x} value={x}>{titleCase(x)}</option>)}</Select></Field>
         <div className="flex flex-wrap items-end gap-2 pb-1">{Object.entries(counts).map(([k, n]) => <Badge key={k}>{titleCase(k)} {n}</Badge>)}</div>
       </Toolbar>
       <Card pad={false}>
@@ -434,6 +435,7 @@ export function TeamAttendance() {
             </tr>
           ))}
         </Table>
+        {q.data && <Pager page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={setPage} />}
       </Card>
       <Modal open={!!edit && !editLocked} onClose={() => setEdit(null)} title={`Correct ${edit?.employee.name ?? ''} · ${edit ? date(edit.date) : ''}`}>
         <form onSubmit={save} className="space-y-3">
@@ -480,7 +482,7 @@ export function HrRequests() {
   const [page, setPage] = useState(1);
   const pc = useQuery({ queryKey: ['hr-pcr', status, page], enabled: tab === 'profile', queryFn: () => api<Paged<{ id: string; field: PcField; status: string; createdAt: string; employee: EmpRef }>>(`/profile-change-requests${qs({ status, page })}`) });
   const sep = useQuery({ queryKey: ['hr-sep', status, page], enabled: tab === 'exits', queryFn: () => api<Paged<{ id: string; status: string; lastWorkingDate: string; reason: string; createdAt: string; employee: EmpRef }>>(`/separation-requests${qs({ status, page })}`) });
-  const exp = useQuery({ queryKey: ['hr-exp', days], enabled: tab === 'expiring', queryFn: () => api<{ items: { id: string; docType: string; fileName: string; expiryDate: string; employee: EmpRef }[] }>(`/documents/expiring${qs({ days })}`) });
+  const exp = useQuery({ queryKey: ['hr-exp', days, page], enabled: tab === 'expiring', queryFn: () => api<Paged<{ id: string; docType: string; fileName: string; expiryDate: string; employee: EmpRef }>>(`/documents/expiring${qs({ days, page })}`) });
   if (!tabs.length) return <Card>{tt("No access.")}</Card>;
   const who = (e: EmpRef) => <td><Link to={`/employees/${e.id}`} className="font-semibold hover:underline">{e.name}</Link><div className="text-xs text-muted">{e.code}</div></td>;
   const statusFilter = <Field label={tt("Status")} className="w-40"><Select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>{['pending', 'approved', 'rejected', 'cancelled'].map((x) => <option key={x} value={x}>{titleCase(x)}</option>)}</Select></Field>;
@@ -498,10 +500,10 @@ export function HrRequests() {
           {sep.data?.items.map((r) => <tr key={r.id}>{who(r.employee)}<td className="whitespace-nowrap">{date(r.lastWorkingDate)}</td><td className="max-w-xs truncate text-muted">{r.reason}</td><td>{date(r.createdAt)}</td><td><Status value={r.status} /></td></tr>)}
         </Table>{sep.data && <Pager page={sep.data.page} pageSize={sep.data.pageSize} total={sep.data.total} onPage={setPage} />}</Card></>}
       {tab === 'checklists' && <ChecklistWorklist />}
-      {tab === 'expiring' && <><Toolbar><Field label={tt("Expiring within")} className="w-40"><Select value={days} onChange={(e) => setDays(Number(e.target.value))}>{[7, 30, 60, 90].map((d) => <option key={d} value={d}>{d} days</option>)}</Select></Field></Toolbar><Card pad={false}>
+      {tab === 'expiring' && <><Toolbar><Field label={tt("Expiring within")} className="w-40"><Select value={days} onChange={(e) => { setDays(Number(e.target.value)); setPage(1); }}>{[7, 30, 60, 90].map((d) => <option key={d} value={d}>{d} days</option>)}</Select></Field></Toolbar><Card pad={false}>
         <Table head={['Employee', 'Document', 'File', 'Expires']} emptyText="Nothing expiring in this window." empty={exp.data?.items.length === 0}>
           {exp.data?.items.map((d) => <tr key={d.id}>{who(d.employee)}<td className="font-semibold">{titleCase(d.docType)}</td><td className="max-w-xs truncate text-muted">{d.fileName}</td><td>{soon(d.expiryDate) < 0 ? <Badge tone="red">{tt("Expired")} {date(d.expiryDate)}</Badge> : soon(d.expiryDate) < 15 ? <Badge tone="amber">{date(d.expiryDate)}</Badge> : date(d.expiryDate)}</td></tr>)}
-        </Table></Card></>}
+        </Table>{exp.data && <Pager page={exp.data.page} pageSize={exp.data.pageSize} total={exp.data.total} onPage={setPage} />}</Card></>}
     </>
   );
 }
@@ -514,7 +516,8 @@ export function TeamLeaveCalendar() {
   const [y, m] = month.split('-').map(Number);
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const from = `${month}-01`, to = `${month}-${String(last).padStart(2, '0')}`;
-  const q = useQuery({ queryKey: ['leave-cal', month], queryFn: () => api<{ items: LeaveRow[] }>(`/leave/calendar${qs({ from, to })}`) });
+  const [page, setPage] = useState(1);
+  const q = useQuery({ queryKey: ['leave-cal', month, page], queryFn: () => api<Paged<LeaveRow>>(`/leave/calendar${qs({ from, to, page })}`) });
   const people = [...new Map((q.data?.items ?? []).map((r) => [r.employee.code, r.employee.name])).entries()];
   const days = Array.from({ length: last }, (_, i) => i + 1);
   const cell = (code: string, d: number) => {
@@ -523,7 +526,7 @@ export function TeamLeaveCalendar() {
   };
   const wk = (d: number) => [0, 6].includes(new Date(Date.UTC(y, m - 1, d)).getUTCDay());
   return (
-    <Card pad={false} className="mt-5" title={tt("Team leave calendar")} action={<Input type="month" className="w-44" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />}>
+    <Card pad={false} className="mt-5" title={tt("Team leave calendar")} action={<Input type="month" className="w-44" value={month} onChange={(e) => { if (e.target.value) { setMonth(e.target.value); setPage(1); } }} />}>
       {q.isLoading ? <p className="p-4 text-muted">{tt("Loading…")}</p> : !people.length ? <Empty text="No team leave this month." /> : (
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-xs">
@@ -539,6 +542,7 @@ export function TeamLeaveCalendar() {
           <p className="px-3 py-2 text-xs text-muted"><span className="me-1 inline-block size-2.5 rounded-sm bg-brand" />{tt("Approved")} <span className="ms-3 me-1 inline-block size-2.5 rounded-sm bg-amber-500" />{tt("Pending")}</p>
         </div>
       )}
+      {q.data && <Pager page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={setPage} />}
     </Card>
   );
 }

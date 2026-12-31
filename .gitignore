@@ -14,3 +14,7 @@ storage-test/
 docs/srs/.srs.html
 .DS_Store
 docs/source/node/node_modules/
+__pycache__/
+*.pyc
+deploy/certs/
+backups/

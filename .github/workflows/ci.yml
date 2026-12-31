@@ -63,5 +63,38 @@ jobs:
       - run: npm ci
       - run: npm run audit:check
       - run: npm run check:api   # generated client matches docs/api/openapi.json (S-06)
-      - run: npx tsc -b
-      - run: npx vite build
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build   # type check + production bundle
+
+  # AS-12: the production images, proxy settings and scripts are checked before a release, not during one.
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: deploy
+    steps:
+      - uses: actions/checkout@v5
+      - name: Throwaway settings and certificate
+        run: |
+          sed -e "s|^ACCESS_TOKEN_SECRET=.*|ACCESS_TOKEN_SECRET=$(openssl rand -hex 32)|" \
+              -e "s|^FIELD_ENCRYPTION_KEY=.*|FIELD_ENCRYPTION_KEY=$(openssl rand -base64 32)|" env.prod.example > .env.prod
+          mkdir certs
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=hrms.example.com -keyout certs/privkey.pem -out certs/fullchain.pem
+      - run: shellcheck -x -S warning app-role.sh ../hrms-backend/scripts/backup/backup.sh ../hrms-backend/scripts/backup/restore-test.sh
+      - run: docker compose -f docker-compose.prod.yml --env-file .env.prod --profile backup build
+      - name: Start without ClamAV (its signature download is slow and unrelated)
+        run: docker compose -f docker-compose.prod.yml --env-file .env.prod up -d db migrate app-role api worker web
+      - name: The API answers through nginx and private endpoints stay private
+        run: |
+          get() { curl -sk --resolve hrms.example.com:443:127.0.0.1 -o /dev/null -w '%{http_code}' "https://hrms.example.com$1"; }
+          for i in $(seq 1 30); do [ "$(get /ready)" = 200 ] && break; sleep 2; done
+          for want in /=200 /ready=200 /metrics=404 /health/details=404 /api/v1/me=401; do
+            got="$(get "${want%=*}")"; echo "${want%=*} $got"; [ "$got" = "${want#*=}" ]
+          done
+      - name: Backup and restore drill
+        run: |
+          docker compose -f docker-compose.prod.yml --env-file .env.prod run --rm backup
+          docker compose -f docker-compose.prod.yml --env-file .env.prod run --rm backup scripts/backup/restore-test.sh
+      - if: failure()
+        run: docker compose -f docker-compose.prod.yml --env-file .env.prod logs --tail 50

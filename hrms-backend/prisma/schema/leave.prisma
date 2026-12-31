@@ -67,6 +67,8 @@ model LeaveRequest {
   approvals ApprovalRequest[]
 
   @@index([status, employeeId])
+  @@index([employeeId])
+  @@index([leaveTypeId])
   @@map("leave_requests")
 }
 
@@ -81,6 +83,7 @@ model LeaveRequestHistory {
 
   leaveRequest LeaveRequest @relation(fields: [leaveRequestId], references: [id], onDelete: Restrict)
 
+  @@index([leaveRequestId])
   @@map("leave_request_history")
 }
 
@@ -121,5 +124,6 @@ model LeaveLedger {
   leaveRequest LeaveRequest? @relation(fields: [leaveRequestId], references: [id], onDelete: Restrict)
 
   @@index([employeeId, leaveTypeId, year])
+  @@index([leaveRequestId])
   @@map("leave_ledger")
 }

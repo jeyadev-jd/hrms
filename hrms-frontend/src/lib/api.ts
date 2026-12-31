@@ -5,11 +5,14 @@ export class ApiError extends Error {
   status: number;
   code: string;
   fields?: { path: string; message: string }[];
-  constructor(status: number, code: string, message: string, fields?: { path: string; message: string }[]) {
+  /** The server repeated a stored answer for this Idempotency-Key; the request did not run again. */
+  replayed: boolean;
+  constructor(status: number, code: string, message: string, fields?: { path: string; message: string }[], replayed = false) {
     super(message);
     this.status = status;
     this.code = code;
     this.fields = fields;
+    this.replayed = replayed;
   }
 }
 
@@ -102,7 +105,8 @@ export async function api<T = unknown>(path: string, opts: Opts = {}): Promise<T
     forget();
     return result as T;
   } catch (error) {
-    if (error instanceof ApiError && error.status < 500 && error.code !== 'IDEMPOTENCY_IN_PROGRESS'
+    // A replayed error is final for this key. Drop the key, or every retry would get the same old answer for 24 h.
+    if (error instanceof ApiError && (error.status < 500 || error.replayed) && error.code !== 'IDEMPOTENCY_IN_PROGRESS'
       && error.status !== 408 && error.status !== 429) forget();
     throw error;
   } finally {
@@ -125,7 +129,7 @@ async function send<T>(path: string, opts: Opts, body: string | undefined, key?:
     : path.startsWith('/auth/') ? await request(state().token) : await authenticatedRequest(request);
   if (!res.ok) {
     const b = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, b.code ?? 'ERROR', b.code === 'STALE_VERSION' ? tt('Someone else saved changes. Open this record in another tab to compare before reloading.') : b.message ?? (res.status === 500 ? `Something went wrong (ref ${b.requestId ?? '-'})` : 'Request failed'), b.fields);
+    throw new ApiError(res.status, b.code ?? 'ERROR', b.code === 'STALE_VERSION' ? tt('Someone else saved changes. Open this record in another tab to compare before reloading.') : b.message ?? (res.status === 500 ? `Something went wrong (ref ${b.requestId ?? '-'})` : 'Request failed'), b.fields, res.headers.get('Idempotent-Replay') === 'true');
   }
   if (opts.raw) return res as unknown as T;
   if (res.status === 204) return undefined as T;

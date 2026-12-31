@@ -20,6 +20,7 @@ import { pingStorage, storageDriverName } from './storage';
 import { clamdPing } from './scan';
 
 export const WORKER_STALE_SEC = 120;
+const WORKER_BUSY_MIN = 30;
 const BACKLOG_STALE_MIN = 10;
 
 export async function beat(component: string, info: Record<string, unknown> = {}) {
@@ -41,7 +42,11 @@ export async function healthDetails() {
   if (dbUp) {
     const w = await prisma.systemHeartbeat.findUnique({ where: { component: 'worker' } });
     const age = w ? Math.round((Date.now() - w.beatAt.getTime()) / 1000) : -1;
-    checks.push({ name: 'worker', ok: age >= 0 && age <= WORKER_STALE_SEC, detail: age < 0 ? 'never seen' : `last heartbeat ${age}s ago`, value: age });
+    // AS-7: the heartbeat has its own timer, so also flag one piece of work that never ends.
+    const busy = (w?.info as { current?: { what: string; since: string } | null } | null)?.current;
+    const busyMin = busy ? Math.round((Date.now() - Date.parse(busy.since)) / 60_000) : 0;
+    const hung = busyMin > WORKER_BUSY_MIN;
+    checks.push({ name: 'worker', ok: age >= 0 && age <= WORKER_STALE_SEC && !hung, detail: age < 0 ? 'never seen' : hung ? `running ${busy!.what} for ${busyMin} min` : `last heartbeat ${age}s ago`, value: age });
     const old = new Date(Date.now() - BACKLOG_STALE_MIN * 60_000);
     const [queued, stale, failed] = await Promise.all([
       prisma.job.count({ where: { status: 'queued' } }),

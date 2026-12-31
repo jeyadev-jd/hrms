@@ -2,11 +2,12 @@
  * Background worker (SRS 4.1). Runs outbox jobs after their transaction commits, with retry and backoff,
  * plus periodic maintenance. Uses FOR UPDATE SKIP LOCKED so several workers can run safely.
  */
+import { Prisma } from '@prisma/client';
 import { beat } from './lib/monitor';
 import { prisma, withTx } from './lib/prisma';
 import { logger } from './lib/logger';
 import { audit } from './lib/audit';
-import { notify } from './lib/jobs';
+import { notify, notifyOnce } from './lib/jobs';
 import { localDate, toDate, ymd } from './lib/dates';
 import { ledgerMismatches, lockBalance, post } from './modules/leave/ledger';
 import { recomputeDay } from './modules/attendance/attendance.service';
@@ -19,15 +20,28 @@ import { lapseCompOffs } from './modules/workforce/workforce.routes';
 import { securityScan } from './lib/monitor';
 import { purgeRateLimits } from './lib/rate-store';
 import { checklistReminders } from './modules/checklists/checklists';
-import { purgeExports, renderExport } from './modules/platform/exports';
+import { failExport, purgeExports, renderExport } from './modules/platform/exports';
 import { certificateReminders } from './modules/talent/talent.routes';
 import { breachReminders, enforceRetention } from './modules/privacy/privacy.routes';
 
-type Handler = (payload: Record<string, unknown>) => Promise<void>;
+const MAX_ATTEMPTS = 5;
+/** `final`: the last attempt, after which the job is not retried. */
+type Handler = (payload: Record<string, unknown>, run: { final: boolean }) => Promise<void>;
+
+let stopping = false;
+let current: { what: string; since: number } | null = null;
+
+/** Notify many people in batches. A retry after a partial run skips those already told. */
+async function fanout(userIds: bigint[], n: { type: string; title: string; link: string }, since: Date) {
+  const told = new Set((await prisma.notification.findMany({ where: { ...n, createdAt: { gte: since } }, select: { userId: true } })).map((x) => x.userId));
+  const todo = userIds.filter((id) => !told.has(id));
+  for (let i = 0; i < todo.length; i += 200)
+    await prisma.notification.createMany({ data: todo.slice(i, i + 200).map((userId) => ({ userId, ...n })) });
+}
 
 const handlers: Record<string, Handler> = {
   /** FR-DLD-006: render a large report export. */
-  async 'export.render'(p) { await renderExport(p); },
+  async 'export.render'(p, { final }) { await renderExport(p, final); },
   /** FR-NOT-002: send through SMTP (lib/mailer). Failures throw so the job is retried by the outbox. */
   async 'email.send'(p) {
     const user = await prisma.user.findUnique({ where: { id: BigInt(p.userId as string) }, select: { email: true, isActive: true } });
@@ -50,16 +64,14 @@ const handlers: Record<string, Handler> = {
       where: { deletedAt: null, status: { in: ['active', 'on_notice'] }, userId: { not: null }, ...(a.departmentIds.length ? { departmentId: { in: a.departmentIds } } : {}) },
       select: { userId: true },
     });
-    for (let i = 0; i < users.length; i += 200)
-      await prisma.notification.createMany({ data: users.slice(i, i + 200).map((u) => ({ userId: u.userId!, type: 'announcement', title: a.title, link: '/announcements' })) });
+    await fanout(users.map((u) => u.userId!), { type: 'announcement', title: a.title, link: '/announcements' }, a.createdAt);
   },
   /** FR-ANN-002: ask everyone to acknowledge a new policy version. */
   async 'policy.fanout'(p) {
     const pol = await prisma.policy.findUnique({ where: { id: BigInt(p.policyId as string) } });
     if (!pol) return;
     const users = await prisma.employee.findMany({ where: { deletedAt: null, status: { in: ['active', 'on_notice'] }, userId: { not: null } }, select: { userId: true } });
-    for (let i = 0; i < users.length; i += 200)
-      await prisma.notification.createMany({ data: users.slice(i, i + 200).map((u) => ({ userId: u.userId!, type: 'policy', title: `Please read and acknowledge: ${pol.title} (v${pol.version})`, link: '/announcements' })) });
+    await fanout(users.map((u) => u.userId!), { type: 'policy', title: `Please read and acknowledge: ${pol.title} (v${pol.version})`, link: '/announcements' }, pol.createdAt);
   },
   /** FR-ANO-004: alert HR Admins about a new flag. */
   async 'anomaly.alert'(p) {
@@ -70,48 +82,71 @@ const handlers: Record<string, Handler> = {
   },
 };
 
-async function runJobs(): Promise<number> {
+/** AS-7: claimed jobs not finished yet (id -> attempt). The heartbeat renews them, so stuckJobs leaves them alone. */
+const inHand = new Map<bigint, number>();
+
+export async function runJobs(): Promise<number> {
   const jobs = await prisma.$queryRaw<{ id: bigint; name: string; payload: Record<string, unknown>; attempts: number }[]>`
     UPDATE jobs SET status = 'running', attempts = attempts + 1, run_at = now()
     WHERE id IN (SELECT id FROM jobs WHERE status = 'queued' AND run_at <= now() ORDER BY id LIMIT 20 FOR UPDATE SKIP LOCKED)
     RETURNING id, name, payload, attempts`;
+  for (const j of jobs) inHand.set(j.id, j.attempts);
   for (const j of jobs) {
+    // The attempt number fences the row: a worker that lost the job to another one must not write its result.
+    const mine = { id: j.id, attempts: j.attempts, status: 'running' as const };
+    if (stopping) {
+      await prisma.job.updateMany({ where: mine, data: { status: 'queued', attempts: j.attempts - 1 } });
+      inHand.delete(j.id);
+      continue;
+    }
+    const final = j.attempts >= MAX_ATTEMPTS;
+    current = { what: j.name, since: Date.now() };
     try {
       const h = handlers[j.name];
       if (!h) throw new Error(`no handler for ${j.name}`);
-      await h(j.payload);
-      await prisma.job.update({ where: { id: j.id }, data: { status: 'done' } });
+      await h(j.payload, { final });
+      await prisma.job.updateMany({ where: mine, data: { status: 'done' } });
     } catch (err) {
-      const failed = j.attempts >= 5;
       // NFR-PERF-005: exponential backoff.
-      await prisma.job.update({ where: { id: j.id }, data: { status: failed ? 'failed' : 'queued', lastError: String((err as Error).message).slice(0, 500), runAt: new Date(Date.now() + 2 ** j.attempts * 30_000) } });
-      logger.warn({ jobId: j.id.toString(), name: j.name, attempt: j.attempts, failed }, 'job failed');
+      await prisma.job.updateMany({ where: mine, data: { status: final ? 'failed' : 'queued', lastError: String((err as Error).message).slice(0, 500), runAt: new Date(Date.now() + 2 ** j.attempts * 30_000) } });
+      logger.warn({ jobId: j.id.toString(), name: j.name, attempt: j.attempts, failed: final }, 'job failed');
+    } finally {
+      inHand.delete(j.id);
+      current = null;
     }
   }
   return jobs.length;
 }
 
+/** AS-8: delete in batches, so a large backlog cannot exceed the 10 s statement timeout. Table names are literals below. */
+async function deleteInBatches(table: 'sessions' | 'password_reset_tokens' | 'notifications' | 'idempotency_keys' | 'jobs', where: Prisma.Sql) {
+  const t = Prisma.raw(`"${table}"`);
+  while (await prisma.$executeRaw(Prisma.sql`DELETE FROM ${t} WHERE ctid = ANY(ARRAY(SELECT ctid FROM ${t} WHERE ${where} LIMIT 5000))`));
+}
+
 /** Periodic, idempotent maintenance. */
-const maintenance: Record<string, () => Promise<void>> = {
+export const maintenance: Record<string, () => Promise<void>> = {
   async auditPartitions() {
     await prisma.$executeRaw`SELECT hrms_ensure_audit_partition((date_trunc('month', now()) + make_interval(months => m))::date) FROM generate_series(0, 3) m`;
   },
   async cleanup() {
     const cutoff = new Date(Date.now() - 30 * 86_400_000);
-    await prisma.session.deleteMany({ where: { expiresAt: { lt: cutoff } } });
-    await prisma.passwordResetToken.deleteMany({ where: { expiresAt: { lt: cutoff } } });
-    await prisma.notification.deleteMany({ where: { readAt: { lt: new Date(Date.now() - 180 * 86_400_000) } } });
-    await prisma.idempotencyKey.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 86_400_000) } } });
-    await prisma.job.deleteMany({ where: { status: 'done', createdAt: { lt: cutoff } } });
+    await deleteInBatches('sessions', Prisma.sql`expires_at < ${cutoff}`);
+    await deleteInBatches('password_reset_tokens', Prisma.sql`expires_at < ${cutoff}`);
+    await deleteInBatches('notifications', Prisma.sql`read_at < ${new Date(Date.now() - 180 * 86_400_000)}`);
+    await deleteInBatches('idempotency_keys', Prisma.sql`created_at < ${new Date(Date.now() - 86_400_000)}`);
+    await deleteInBatches('jobs', Prisma.sql`status = 'done' AND created_at < ${cutoff}`);
   },
   /**
-   * W-05: a worker that died mid-job leaves it "running". After 15 minutes it goes back to the queue, or to
+   * W-05: a worker that died mid-job leaves it "running". A live worker renews run_at (heartbeat), so after
+   * 15 minutes without a renewal the job is abandoned: it goes back to the queue, or to
    * "failed" (dead letter, kept with its last error for review) once it has used its 5 attempts.
    */
   async stuckJobs() {
     const stale = new Date(Date.now() - 15 * 60_000);
     await recoverStaleImports(stale);
-    await prisma.job.updateMany({ where: { status: 'running', runAt: { lt: stale }, attempts: { gte: 5 } }, data: { status: 'failed', lastError: 'worker stopped while running (dead letter)' } });
+    const dead = await prisma.job.updateManyAndReturn({ where: { status: 'running', runAt: { lt: stale }, attempts: { gte: MAX_ATTEMPTS } }, data: { status: 'failed', lastError: 'worker stopped while running (dead letter)' } });
+    for (const j of dead) if (j.name === 'export.render') await failExport(j.payload as Record<string, unknown>, 'worker stopped while running');
     await prisma.job.updateMany({ where: { status: 'running', runAt: { lt: stale } }, data: { status: 'queued', runAt: new Date() } });
   },
   /**
@@ -192,22 +227,24 @@ const maintenance: Record<string, () => Promise<void>> = {
       });
     }
   },
-  /** FR-SEP-001: remind manager and HR 15 days before probation ends (once, on that day). */
+  /** FR-SEP-001: remind manager and HR once, from 15 days before probation ends. A range, so a missed run catches up. */
   async probationReminders() {
-    const target = toDate(ymd(new Date(Date.now() + 15 * 86_400_000)));
-    const due = await prisma.employee.findMany({ where: { probationEndDate: target, status: 'active' }, select: { firstName: true, employeeCode: true, manager: { select: { userId: true } } } });
-    const hr = await prisma.userRole.findMany({ where: { role: { name: 'HR Admin' } }, select: { userId: true } });
-    await withTx(async (tx) => {
-      for (const e of due)
-        for (const uid of [e.manager?.userId, ...hr.map((h) => h.userId)])
-          await notify(tx, uid, { type: 'probation', title: `Probation of ${e.firstName} (${e.employeeCode}) ends on ${ymd(target)}` });
+    const due = await prisma.employee.findMany({
+      where: { probationEndDate: { gte: toDate(ymd(new Date())), lte: toDate(ymd(new Date(Date.now() + 15 * 86_400_000))) }, status: 'active', deletedAt: null },
+      select: { firstName: true, employeeCode: true, probationEndDate: true, manager: { select: { userId: true } } },
+    });
+    const hr = await prisma.userRole.findMany({ where: { role: { name: 'HR Admin' }, user: { isActive: true } }, select: { userId: true } });
+    for (const e of due) await withTx(async (tx) => {
+      for (const uid of new Set([e.manager?.userId, ...hr.map((h) => h.userId)]))
+        await notifyOnce(tx, uid, { type: 'probation', title: `Probation of ${e.firstName} (${e.employeeCode}) ends on ${ymd(e.probationEndDate!)}` }, 30 * 86_400_000);
     });
   },
   /** FR-DOC-004: documents expiring in 30 days → remind the employee and HR once. */
   async documentExpiry() {
+    // Every document in the window; each one is marked in its own transaction, so a retry continues where it stopped.
     const soon = await prisma.document.findMany({
       where: { deletedAt: null, reminderAt: null, expiryDate: { lte: new Date(Date.now() + 30 * 86_400_000) } },
-      include: { employee: { select: { userId: true, firstName: true, employeeCode: true } } }, take: 500,
+      include: { employee: { select: { userId: true, firstName: true, employeeCode: true } } },
     });
     const hr = await prisma.userRole.findMany({ where: { role: { name: 'HR Admin' }, user: { isActive: true } }, select: { userId: true } });
     for (const d of soon) {
@@ -246,53 +283,106 @@ const maintenance: Record<string, () => Promise<void>> = {
   },
   /** FR-APR-004: remind approvers of requests waiting longer than the step's escalate_after_h. */
   async approvalReminders() {
-    const pending = await prisma.approvalRequest.findMany({ where: { status: 'pending' }, include: { flow: { include: { steps: true } } }, take: 500 });
-    await withTx(async (tx) => {
-      for (const r of pending) {
-        const step = r.flow?.steps.find((s) => s.level === r.currentLevel);
-        const hours = step?.escalateAfterH ?? 48;
-        const age = (Date.now() - r.updatedAt.getTime()) / 3_600_000;
-        if (age < hours || age >= hours + 1) continue; // fire once, in the hour after the threshold
-        for (const uid of await approversNow(tx, r))
-          await notify(tx, uid, { type: 'approval_reminder', title: `Reminder: a ${r.requestType} request is waiting for you`, link: '/approvals' });
+    let after = 0n;
+    for (;;) {
+      const page = await prisma.approvalRequest.findMany({ where: { status: 'pending', id: { gt: after } }, include: { flow: { include: { steps: true } } }, orderBy: { id: 'asc' }, take: 200 });
+      if (!page.length) return;
+      after = page[page.length - 1].id;
+      for (const r of page) {
+        if (r.lastRemindedAt && r.lastRemindedAt >= r.updatedAt) continue; // this step already had its reminder
+        const hours = r.flow?.steps.find((s) => s.level === r.currentLevel)?.escalateAfterH ?? 48;
+        if (Date.now() - r.updatedAt.getTime() < hours * HOUR) continue;
+        await withTx(async (tx) => {
+          // Raw SQL: a Prisma update would also move updated_at, which is when the current step started.
+          const claimed = await tx.$executeRaw`UPDATE approval_requests SET last_reminded_at = now()
+            WHERE id = ${r.id} AND status = 'pending' AND current_level = ${r.currentLevel} AND (last_reminded_at IS NULL OR last_reminded_at < updated_at)`;
+          if (!claimed) return;
+          for (const uid of await approversNow(tx, r))
+            await notify(tx, uid, { type: 'approval_reminder', title: `Reminder: a ${r.requestType} request is waiting for you`, link: '/approvals' });
+        });
       }
-    });
+    }
   },
 };
 
-const lastRun = new Map<string, number>();
+const HOUR = 3_600_000;
 const EVERY_MS: Record<string, number> = {
-  auditPartitions: 24 * 3_600_000, cleanup: 24 * 3_600_000, ledgerCheck: 24 * 3_600_000, separations: 3_600_000,
-  probationReminders: 24 * 3_600_000, approvalReminders: 3_600_000,
-  documentExpiry: 24 * 3_600_000, compOffExpiry: 24 * 3_600_000, retention: 24 * 3_600_000, breachReminders: 3_600_000, certificateReminders: 24 * 3_600_000, purgeExports: 6 * 3_600_000, checklistReminders: 24 * 3_600_000, securityScan: 5 * 60_000,
-  stuckJobs: 5 * 60_000, attendanceDays: 24 * 3_600_000, leaveAccrual: 6 * 3_600_000,
+  auditPartitions: 24 * HOUR, cleanup: 24 * HOUR, ledgerCheck: 24 * HOUR, separations: HOUR,
+  probationReminders: 12 * HOUR, approvalReminders: HOUR,
+  documentExpiry: 24 * HOUR, compOffExpiry: 24 * HOUR, retention: 24 * HOUR, breachReminders: HOUR, certificateReminders: 12 * HOUR, purgeExports: 6 * HOUR, checklistReminders: 12 * HOUR, securityScan: 5 * 60_000,
+  // Twice a day: a 24 h interval slips a little each run and would one day skip a calendar date.
+  stuckJobs: 5 * 60_000, attendanceDays: 12 * HOUR, leaveAccrual: 6 * HOUR,
 };
+const TASK_LEASE = '5 minutes';
+const RETRY_MS = 15 * 60_000;
 
-// Monitoring: heartbeat every 15 s with the last result of each maintenance task (lib/monitor.ts).
-const taskState: Record<string, { lastRun: string; lastError: string | null }> = {};
-let lastBeat = 0;
-let stopping = false;
+/**
+ * AS-7: one worker runs a task per interval. The row in system_heartbeats is both the lock and the last-run time,
+ * so two workers do not repeat a task and neither does a restart. A worker that dies mid-task stops renewing the
+ * row, and another one takes the task over after the lease.
+ */
+export async function claimTask(name: string, everyMs: number) {
+  return await prisma.$executeRaw`
+    INSERT INTO system_heartbeats (component, beat_at, info) VALUES (${`task:${name}`}, now(), '{"state":"running"}')
+    ON CONFLICT (component) DO UPDATE SET beat_at = now(), info = COALESCE(system_heartbeats.info, '{}') || '{"state":"running"}'
+    WHERE CASE WHEN system_heartbeats.info->>'state' = 'running' THEN system_heartbeats.beat_at < now() - ${TASK_LEASE}::interval
+               ELSE system_heartbeats.beat_at < now() - make_interval(secs => ${everyMs / 1000}::float8) END` === 1;
+}
+
+/** A failed task is due again after 15 minutes instead of a whole interval. */
+export async function finishTask(name: string, everyMs: number, error: string | null) {
+  const beatAt = new Date(Date.now() - (error ? Math.max(0, everyMs - RETRY_MS) : 0));
+  await prisma.systemHeartbeat.update({ where: { component: `task:${name}` }, data: { beatAt, info: { state: 'done', lastRun: new Date().toISOString(), lastError: error } } });
+}
+
+async function runMaintenance() {
+  for (const [name, fn] of Object.entries(maintenance)) {
+    if (stopping) return;
+    if (!await claimTask(name, EVERY_MS[name])) continue;
+    current = { what: `task:${name}`, since: Date.now() };
+    let error: string | null = null;
+    try { await fn(); } catch (err) {
+      error = String((err as Error)?.message ?? err).slice(0, 300);
+      logger.error({ err, task: name }, 'maintenance failed');
+    }
+    current = null;
+    await finishTask(name, EVERY_MS[name], error);
+  }
+}
+
+/** Monitoring: runs on its own timer, so a long job does not look like a dead worker; also renews what is in hand. */
+export async function heartbeat() {
+  if (inHand.size) await prisma.job.updateMany({ where: { status: 'running', OR: [...inHand].map(([id, attempts]) => ({ id, attempts })) }, data: { runAt: new Date() } });
+  if (current?.what.startsWith('task:')) await prisma.$executeRaw`UPDATE system_heartbeats SET beat_at = now() WHERE component = ${current.what} AND info->>'state' = 'running'`;
+  const rows = await prisma.systemHeartbeat.findMany({ where: { component: { startsWith: 'task:' } } });
+  const tasks = Object.fromEntries(rows.map((r) => {
+    const info = (r.info ?? {}) as { lastRun?: string; lastError?: string | null };
+    return [r.component.slice(5), { lastRun: info.lastRun ?? null, lastError: info.lastError ?? null }];
+  }).filter(([name]) => (name as string) in maintenance));
+  await beat('worker', { pid: process.pid, tasks, current: current && { what: current.what, since: new Date(current.since).toISOString() } });
+}
+
 async function loop() {
+  let lastSweep = 0;
   while (!stopping) {
     try {
       const n = await runJobs();
-      for (const [name, fn] of Object.entries(maintenance)) {
-        if (Date.now() - (lastRun.get(name) ?? 0) < EVERY_MS[name]) continue;
-        lastRun.set(name, Date.now());
-        await fn().then(() => { taskState[name] = { lastRun: new Date().toISOString(), lastError: null }; })
-          .catch((err) => { taskState[name] = { lastRun: new Date().toISOString(), lastError: String((err as Error)?.message ?? err).slice(0, 300) }; logger.error({ err, task: name }, 'maintenance failed'); });
-      }
-      if (Date.now() - lastBeat > 15_000) { lastBeat = Date.now(); await beat('worker', { pid: process.pid, tasks: taskState }).catch((err) => logger.error({ err }, 'heartbeat failed')); }
-      if (!n) await new Promise((r) => setTimeout(r, 2000));
+      if (Date.now() - lastSweep > 30_000) { lastSweep = Date.now(); await runMaintenance(); }
+      if (!n && !stopping) await new Promise((r) => setTimeout(r, 2000));
     } catch (err) {
       logger.error({ err }, 'worker loop error');
       await new Promise((r) => setTimeout(r, 5000));
     }
   }
-  await prisma.$disconnect();
 }
 
-process.on('SIGTERM', () => { stopping = true; });
-process.on('SIGINT', () => { stopping = true; });
-logger.info('HRMS worker started');
-void loop();
+// Tests import the functions above without starting the loop.
+if (process.env.NODE_ENV !== 'test') {
+  process.on('SIGTERM', () => { stopping = true; });
+  process.on('SIGINT', () => { stopping = true; });
+  const beatSafely = () => void heartbeat().catch((err) => logger.error({ err }, 'heartbeat failed'));
+  logger.info('HRMS worker started');
+  beatSafely();
+  const timer = setInterval(beatSafely, 15_000);
+  void loop().finally(async () => { clearInterval(timer); await prisma.$disconnect(); });
+}

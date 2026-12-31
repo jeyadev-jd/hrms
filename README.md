@@ -16,7 +16,7 @@ Human resource management system for GM IT Solutions clients. One country-neutra
 | `hrms-backend/` | API and worker: Node 22, Express 5, TypeScript, Prisma 6, PostgreSQL 16 |
 | `hrms-frontend/` | Web app: React 19, Vite, Tailwind CSS v4, TanStack Query |
 | `docs/` | Requirements, design and API docs, checklists, team guides, sign-off sheets |
-| `deploy/` | Production stack: nginx with TLS, migrate step, API, worker, ClamAV |
+| `deploy/` | Production stack: nginx with TLS, migrate step, limited database role, API, worker, ClamAV, backups |
 | `security/` | Dependency audit allow-list |
 
 ## Before you change anything
@@ -72,10 +72,10 @@ Change every password and secret before any real deployment.
 | backend | `npm test` | pass |
 | backend | `npm run contract:check` | report no breaking API change |
 | backend | `npm run audit:check` | report no unapproved advisory |
-| frontend | `npx tsc -b && npm run build` | succeed |
+| frontend | `npm run lint && npm test && npm run build` | succeed |
 | both | `hrms-backend/scripts/project-graph.sh` | print no `STALE` |
 
-CI runs the same checks on every push.
+CI runs these on every pull request and on `main`, except the graph. It also builds the production stack and runs a backup and restore drill.
 
 ## Production
 
