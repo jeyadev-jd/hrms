@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
+import { bankDetails, bankInput } from './bank-details';
 import { prisma, withTx } from '../../lib/prisma';
 import { parse, idParam, reqStr, optStr, ymdStr, phone } from '../../lib/validate';
 import { meta } from '../../lib/context';
@@ -274,16 +275,17 @@ employeesRouter.patch('/employees/:id/emergency-contacts/:itemId', permit('emplo
 employeesRouter.post('/employees/:id/bank-accounts', permit('employee_sensitive:update'), async (req, res) => {
   const { id } = parse(idParam, req.params);
   if (!can(req.auth!, 'employee_sensitive:update', 'all')) throw forbidden();
-  const b = parse(z.object({ accountNo: z.string().regex(/^\d{9,18}$/), ifsc: z.string().toUpperCase().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/), isPrimary: z.boolean().default(true) }).strict(), req.body);
+  const input = parse(bankInput.extend({ isPrimary: z.boolean().default(true) }), req.body);
   const e = await prisma.employee.findUnique({ where: { publicId: id }, select: { id: true } });
   if (!e) throw notFound('Employee');
   const acc = await withTx(async (tx) => {
+    const b = { ...await bankDetails(tx, e.id, input), isPrimary: input.isPrimary };
     if (b.isPrimary) await tx.bankAccount.updateMany({ where: { employeeId: e.id }, data: { isPrimary: false } });
     const row = await tx.bankAccount.create({ data: { employeeId: e.id, accountNo: encrypt(b.accountNo), accountBidx: blindIndex('bank_account', b.accountNo), last4: b.accountNo.slice(-4), ifsc: b.ifsc, isPrimary: b.isPrimary } });
     await audit(tx, req.auth!, meta(req), { action: 'create', module: 'employees.bank', entityId: row.publicId, newValue: { last4: row.last4, ifsc: b.ifsc, isPrimary: b.isPrimary } });
     return row;
   });
-  res.status(201).json({ id: acc.publicId, accountNo: mask(b.accountNo), ifsc: acc.ifsc, isPrimary: acc.isPrimary });
+  res.status(201).json({ id: acc.publicId, accountNo: mask('0000' + acc.last4), ifsc: acc.ifsc, isPrimary: acc.isPrimary });
 });
 
 // N-04: HR changes IFSC / primary flag on a bank account; a new account number means a new account row (history kept).
@@ -298,6 +300,7 @@ employeesRouter.patch('/employees/:id/bank-accounts/:itemId', permit('employee_s
     const row = await tx.bankAccount.findFirst({ where: { publicId: p.itemId, employeeId: e.id } });
     if (!row) throw notFound('Bank account');
     await expectVersion(tx, 'bank_accounts', Prisma.sql`id = ${row.id}`, version);
+    if (b.ifsc) await bankDetails(tx, e.id, { accountNo: decrypt(row.accountNo), ifsc: b.ifsc });
     if (b.isPrimary) await tx.bankAccount.updateMany({ where: { employeeId: e.id, id: { not: row.id } }, data: { isPrimary: false } });
     const u = await tx.bankAccount.update({ where: { id: row.id }, data: b });
     await audit(tx, req.auth!, meta(req), { action: 'update', module: 'employees.bank', entityId: row.publicId, oldValue: { ifsc: row.ifsc, isPrimary: row.isPrimary }, newValue: b });

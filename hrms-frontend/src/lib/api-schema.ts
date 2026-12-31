@@ -1224,7 +1224,7 @@ export interface ApiPaths {
       query: Record<string, never>;
       body: {
         accountNo: string;
-        ifsc: string;
+        ifsc?: string;
         isPrimary?: boolean;
       };
       response: {
@@ -2842,7 +2842,7 @@ export interface ApiPaths {
         field: "bankAccount";
         value: {
           accountNo: string;
-          ifsc: string;
+          ifsc?: string;
         };
       } | {
         field: "legalName";

@@ -46,6 +46,11 @@ const monthlyWages = async (lines: ComponentLine[]) => {
 
 export const INDIA: JurisdictionPack = {
   code: 'IN', name: 'India', country: 'IN', currency: 'INR', locale: 'en-IN', version: '1.0.0', defaultWeekend: [0],
+  overtime: { setting: 'attendance.overtime', wageClass: 'pf' },
+  bankDetails(accountNo, routing) {
+    const ifsc = routing.toUpperCase();
+    return /^\d{9,18}$/.test(accountNo) && /^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc) ? { accountNo, ifsc } : null;
+  },
   settings: IN_SETTINGS,
   componentClasses: (c) => [...(c.isPfWage ? ['pf'] : []), ...(c.isEsiWage ? ['esi'] : []), ...(['BASIC', 'DA'].includes(c.code) ? ['basic'] : [])],
   async prepare({ period }) {

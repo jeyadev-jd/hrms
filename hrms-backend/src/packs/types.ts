@@ -101,6 +101,9 @@ export interface JurisdictionPack {
   settings: SettingDecl[];
   /** Map a salary component to wage classes the calculators use. */
   componentClasses(c: { code: string; isPfWage: boolean; isEsiWage: boolean }): string[];
+  /** NK-3: bank identifiers and overtime basis belong to the employee's pack. */
+  bankDetails(account: string, routing: string): { accountNo: string; ifsc: string } | null;
+  overtime: { setting: string; wageClass: string };
   /** Gather inputs for a period (rates, slabs, settings). Runs once per run, not per employee. */
   prepare(p: { period: string; month: number; year: number }): Promise<Record<string, unknown>>;
   /**

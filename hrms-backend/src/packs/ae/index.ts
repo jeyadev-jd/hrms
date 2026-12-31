@@ -46,6 +46,14 @@ export async function uaeEmployeeInputs(tx: Tx, a: Parameters<JurisdictionPack['
 
 export const UAE: JurisdictionPack = {
   code: 'AE', name: 'UAE mainland', country: 'AE', currency: 'AED', locale: 'en-AE', version: '0.1.0', defaultWeekend: [0, 6],
+  overtime: { setting: 'ae.overtime', wageClass: 'basic' },
+  bankDetails(account, routing) {
+    const accountNo = account.replace(/ /g, '').toUpperCase();
+    if (routing || !/^AE\d{21}$/.test(accountNo)) return null;
+    // IBAN mod 97: move AE and the check digits to the end (A=10, E=14).
+    const digits = accountNo.slice(4) + '1014' + accountNo.slice(2, 4);
+    return BigInt(digits) % 97n === 1n ? { accountNo, ifsc: '' } : null;
+  },
   settings: AE_SETTINGS,
   componentClasses: (c) => (c.code === 'BASIC' ? ['basic'] : []),
   prepare: uaeBase,

@@ -1,4 +1,6 @@
 import { getSetting } from '../../lib/settings';
+import { employeeEntityId, packCodeFor } from '../org/entities';
+import { getPack } from '../../packs/registry';
 import { Router } from 'express';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
@@ -76,15 +78,18 @@ workforceRouter.post('/overtime-requests/:id/cancel', permit('overtime:create'),
   res.status(204).end();
 });
 
-/** Overtime pay at twice the ordinary hourly rate (Factories Act s.59): (Basic+DA)/26/8 per hour. */
+/** FR-OTC-001 / NK-3: use the wage basis in force when the overtime was worked. */
 export async function overtimeAmount(tx: Tx, employeeId: bigint, date: Date, minutes: number) {
   const s = await tx.salaryStructure.findFirst({
     where: { employeeId, effectiveFrom: { lte: date }, OR: [{ effectiveTo: null }, { effectiveTo: { gte: date } }] },
     include: { lines: { include: { component: true } } },
   });
   if (!s) return 0;
-  const ordinary = s.lines.filter((l) => l.component.isPfWage).reduce((a, l) => a + Number(l.monthlyAmount), 0);
-  const policy = await settingOf('attendance.overtime', { rateMultiplier: 2, hoursPerDay: 8, daysPerMonth: 26 });
+  const entity = await tx.legalEntity.findUniqueOrThrow({ where: { id: await employeeEntityId(tx, employeeId) } });
+  const pack = getPack(packCodeFor(entity, date));
+  const ordinary = s.lines.filter(l => pack.componentClasses(l.component).includes(pack.overtime.wageClass))
+    .reduce((a, l) => a + Number(l.monthlyAmount), 0);
+  const policy = await getSetting<{ daysPerMonth: number; hoursPerDay: number; rateMultiplier: number }>(pack.overtime.setting, tx);
   return Math.round((ordinary / policy.daysPerMonth / policy.hoursPerDay) * policy.rateMultiplier * (minutes / 60) * 100) / 100;
 }
 
