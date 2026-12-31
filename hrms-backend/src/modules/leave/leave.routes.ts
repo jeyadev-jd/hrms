@@ -1,3 +1,4 @@
+import { grantRemainders } from './comp-off';
 import { Router } from 'express';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
@@ -76,13 +77,32 @@ leaveRouter.patch('/leave-types/:id', permit('leave_policies:update'), async (re
 leaveRouter.get('/leave/balances', permit('leave_requests:read'), async (req, res) => {
   const q = parse(z.object({ employeeId: z.string().uuid().optional(), year: z.coerce.number().int().min(2000).max(2100).default(new Date().getFullYear()) }).strict(), req.query);
   const employeeId = await targetEmployee(req.auth!, 'leave_requests:read', q.employeeId);
-  const rows = await prisma.leaveBalance.findMany({ where: { employeeId, year: q.year }, include: { leaveType: true } });
-  res.json({
-    items: rows.map((b) => {
-      const n = { allocated: Number(b.allocated), used: Number(b.used), pending: Number(b.pending) };
-      return { leaveType: { id: b.leaveType.publicId, code: b.leaveType.code, name: b.leaveType.name }, year: b.year, ...n, available: n.allocated - n.used - n.pending };
-    }),
+  const rows = await prisma.leaveBalance.findMany({
+    where: { employeeId, OR: [{ year: q.year }, { year: q.year - 1, leaveType: { code: 'CO' } }] },
+    include: { leaveType: true },
   });
+  // FR-OTC-003: show eligible opening credit without duplicating it in the ledger.
+  const items = rows.filter((b) => b.year === q.year).map((b) => {
+    const n = { allocated: Number(b.allocated), used: Number(b.used), pending: Number(b.pending) };
+    return { leaveType: { id: b.leaveType.publicId, code: b.leaveType.code, name: b.leaveType.name }, year: b.year, ...n, available: n.allocated - n.used - n.pending };
+  });
+  const today = ymd(new Date());
+  const asOf = today.slice(0, 4) === String(q.year) ? today : `${q.year}-01-01`;
+  for (const b of rows.filter((row) => row.leaveType.code === 'CO')) {
+    const grants = await grantRemainders(prisma, b, Number(b.allocated) - Number(b.used) - Number(b.pending));
+    const free = grants.filter((g) => !g.end || g.end >= asOf).reduce((sum, g) => sum + g.days, 0);
+    let item = items.find((x) => x.leaveType.code === 'CO');
+    if (!item && free > 0) {
+      item = { leaveType: { id: b.leaveType.publicId, code: b.leaveType.code, name: b.leaveType.name }, year: q.year, allocated: 0, used: 0, pending: 0, available: 0 };
+      items.push(item);
+    }
+    if (item) {
+      const delta = b.year === q.year ? free - (Number(b.allocated) - Number(b.used) - Number(b.pending)) : free;
+      item.available += delta;
+      item.allocated += delta;
+    }
+  }
+  res.json({ items });
 });
 
 leaveRouter.get('/leave/ledger', permit('leave_requests:read'), async (req, res) => {
@@ -105,7 +125,7 @@ leaveRouter.post('/leave/adjustments', permit('leave_policies:update'), idempote
 /** FR-LEV-011: year-end carry-forward and lapse. dryRun (default) returns the preview for review. */
 leaveRouter.post('/leave/year-end', permit('leave_policies:update'), async (req, res) => {
   const b = parse(z.object({ year: z.number().int().min(2000).max(2100), dryRun: z.boolean().default(true) }).strict(), req.body);
-  const balances = await prisma.leaveBalance.findMany({ where: { year: b.year }, include: { leaveType: true } });
+  const balances = await prisma.leaveBalance.findMany({ where: { year: b.year, leaveType: { code: { not: 'CO' } } }, include: { leaveType: true } });
   const plan = balances.map((x) => {
     const available = Number(x.allocated) - Number(x.used) - Number(x.pending);
     const carry = Math.max(0, Math.min(available, Number(x.leaveType.carryForwardLimit)));

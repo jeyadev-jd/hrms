@@ -30,9 +30,9 @@ export async function lockBalance(tx: Tx, k: BalanceKey) {
 /** Append a ledger row and apply it to the cached balance in the same transaction. */
 export async function post(
   tx: Tx, k: BalanceKey, entryType: LedgerEntryType, days: number,
-  extra: { leaveRequestId?: bigint; note?: string; createdBy?: bigint | null } = {},
+  extra: { compOffId?: bigint; leaveRequestId?: bigint; note?: string; createdBy?: bigint | null } = {},
 ) {
-  await tx.leaveLedger.create({ data: { ...k, entryType, days, leaveRequestId: extra.leaveRequestId, note: extra.note, createdBy: extra.createdBy ?? null } });
+  await tx.leaveLedger.create({ data: { ...k, entryType, days, compOffId: extra.compOffId, leaveRequestId: extra.leaveRequestId, note: extra.note, createdBy: extra.createdBy ?? null } });
   const e = EFFECT[entryType];
   await tx.leaveBalance.update({
     where: { employeeId_leaveTypeId_year: k },

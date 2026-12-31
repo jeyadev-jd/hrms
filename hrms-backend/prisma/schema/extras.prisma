@@ -133,6 +133,7 @@ model OvertimeRequest {
 }
 
 model CompOffRequest {
+  ledger LeaveLedger[]
   id         BigInt        @id @default(autoincrement())
   publicId   String        @unique @default(uuid()) @map("public_id") @db.Uuid
   employeeId BigInt        @map("employee_id")
