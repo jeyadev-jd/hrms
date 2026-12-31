@@ -143,6 +143,37 @@ export async function periodLocked(tx: Tx, date: string, employeeId: bigint) {
   return !!run && run.status !== 'draft';
 }
 
+// FR-ATT-003/008: the request date identifies the shift, not necessarily the checkout date.
+export async function regularisationTimes(tx: Tx, employeeId: bigint, date: string, tz: string, inTime?: string, outTime?: string) {
+  const requestedIn = inTime ? zonedInstant(date, inTime, tz) : null;
+  let requestedOut = outTime ? zonedInstant(date, outTime, tz) : null;
+  if (outTime && requestedOut) {
+    const shift = await shiftOn(tx, employeeId, date);
+    const overnight = shift && (shift.crossesMidnight || shift.endTime <= shift.startTime);
+    const day = requestedIn ? null : await tx.attendanceDay.findUnique({
+      where: { employeeId_date: { employeeId, date: toDate(date) } }, select: { firstIn: true },
+    });
+    const start = requestedIn ?? day?.firstIn;
+    if (overnight && (start ? requestedOut < start : outTime < shift.startTime))
+      requestedOut = zonedInstant(nextDate(date), outTime, tz);
+    if (start && requestedOut <= start)
+      throw unprocessable('Checkout must follow check-in for the assigned shift', 'INVALID_PUNCH_ORDER');
+  }
+  return { requestedIn, requestedOut };
+}
+
+// FR-ATT-010: payroll may have closed since submission. Hold existing day rows until commit.
+export async function checkRegularisationLocks(tx: Tx, employeeId: bigint, date: string, tz: string, requestedOut: Date | null) {
+  const dates = new Set([date]);
+  if (requestedOut) dates.add(localDate(requestedOut, tz));
+  for (const d of [...dates].sort()) {
+    const [day] = await tx.$queryRaw<{ is_locked: boolean }[]>`
+      SELECT is_locked FROM attendance_days WHERE employee_id = ${employeeId} AND date = ${toDate(d)}::date FOR UPDATE`;
+    if (day?.is_locked || await periodLocked(tx, d, employeeId))
+      throw unprocessable('Attendance for this date is locked', 'LOCKED');
+  }
+}
+
 /** FR-ATT-009: HR manual correction with reason, audited old -> new. */
 export async function correctDay(ctx: AuthContext, m: RequestMeta, employeeId: bigint, date: string, patch: { status?: DayStatus; firstIn?: Date; lastOut?: Date }, reason: string, version?: number) {
   return withTx(async (tx) => {

@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { toDate, ymd, zonedInstant } from '../src/lib/dates';
-import { prisma } from '../src/lib/prisma';
+import { employeeEntityId } from '../src/modules/org/entities';
+import { prisma, withTx } from '../src/lib/prisma';
 import { api, login, type Session } from './helpers';
 
 const employeeCode = 'EMP00004';
@@ -89,5 +90,71 @@ describe('attendance punch dates', () => {
       punches: [{ employeeCode, at: at(date, '04:00').toISOString(), type: 'in' }],
     });
     expect(device.body).toMatchObject({ stored: 0, rejected: [{ employeeCode, reason: 'LOCKED' }] });
+  });
+});
+
+// NK-12 / FR-ATT-003,008,010: a correction belongs to the shift start date.
+describe('regularisation approval', () => {
+  let manager: Session;
+  beforeAll(async () => { manager = await login('manager@example.com'); });
+
+  async function requestCorrection(date: string, times: { inTime?: string; outTime?: string }) {
+    const result = await api(employee).post('/attendance/regularisations', { date, ...times, reason: 'Missed punch' }).expect(201);
+    const row = await prisma.attendanceRegularisation.findUniqueOrThrow({ where: { publicId: result.body.id } });
+    const approval = await prisma.approvalRequest.findFirstOrThrow({ where: { regularisationId: row.id } });
+    return { row, approval, approve: () => api(manager).post(`/approvals/${approval.publicId}/approve`, { comment: 'Checked' }) };
+  }
+
+  async function expectLocked(request: Awaited<ReturnType<typeof requestCorrection>>) {
+    const response = await request.approve();
+    expect(response.status).toBe(422);
+    expect(response.body.code).toBe('LOCKED');
+    expect(await prisma.attendanceEvent.count({ where: { deviceHash: `regularisation:${request.row.publicId}` } })).toBe(0);
+    expect((await prisma.attendanceRegularisation.findUniqueOrThrow({ where: { id: request.row.id } })).status).toBe('pending');
+    expect((await prisma.approvalRequest.findUniqueOrThrow({ where: { id: request.approval.id } })).status).toBe('pending');
+  }
+
+  it('pairs overnight corrections, including out-only requests, and checks the next payroll month', async () => {
+    const night = await withTx((tx) => tx.shift.create({ data: { name: 'NK12 overnight', startTime: '22:00', endTime: '06:00', crossesMidnight: true } }));
+    const assign = (shiftId: bigint) => withTx((tx) => tx.employeeShift.update({ where: { id: assignment.id }, data: { shiftId } }));
+    await assign(night.id);
+    try {
+      const pair = await requestCorrection(dateAt(11), { inTime: '22:00', outTime: '06:00' });
+      expect(pair.row.requestedOut).toEqual(at(dateAt(12), '06:00'));
+      await pair.approve().expect(200);
+      expect(await prisma.attendanceDay.findUniqueOrThrow({ where: dayKey(dateAt(11)) })).toMatchObject({
+        workedMinutes: 480, firstIn: at(dateAt(11), '22:00'), lastOut: at(dateAt(12), '06:00'),
+      });
+      await withTx((tx) => tx.attendanceEvent.create({ data: { employeeId, type: 'in', punchedAt: at(dateAt(14), '22:00') } }));
+      const out = await requestCorrection(dateAt(14), { outTime: '05:30' });
+      expect(out.row.requestedOut).toEqual(at(dateAt(15), '05:30'));
+      await out.approve().expect(200);
+      expect((await prisma.attendanceDay.findUniqueOrThrow({ where: dayKey(dateAt(14)) })).workedMinutes).toBe(450);
+
+      const monthEnd = dateAt(29); // seed assignment starts on 1 April
+      const crossing = await requestCorrection(monthEnd, { inTime: '22:00', outTime: '06:00' });
+      const legalEntityId = await employeeEntityId(prisma, employeeId);
+      await withTx((tx) => tx.payrollRun.create({ data: { period: toDate(dateAt(30)), legalEntityId, status: 'review' } }));
+      await expectLocked(crossing);
+      await api(employee).post('/attendance/regularisations', { date: monthEnd, outTime: '06:15', reason: 'Missed clock out' }).expect(422);
+    } finally {
+      await assign(assignment.shiftId);
+    }
+  });
+
+  it('keeps daytime checkout on the same day and blocks an intervening attendance lock', async () => {
+    const date = dateAt(18);
+    const correction = await requestCorrection(date, { inTime: '09:30', outTime: '18:30' });
+    expect(correction.row.requestedOut).toEqual(at(date, '18:30'));
+    await withTx((tx) => tx.attendanceDay.create({ data: { employeeId, date: toDate(date), isLocked: true } }));
+    await expectLocked(correction);
+    const pending = await requestCorrection(dateAt(65), { inTime: '09:30', outTime: '18:30' });
+    const legalEntityId = await employeeEntityId(prisma, employeeId);
+    const period = toDate(dateAt(65).slice(0, 7) + '-01');
+    await withTx((tx) => tx.payrollRun.create({ data: { period, legalEntityId, status: 'review' } }));
+    await expectLocked(pending);
+    await api(employee).post('/attendance/regularisations', {
+      date: dateAt(19), inTime: '10:00', outTime: '09:00', reason: 'Invalid order',
+    }).expect(422);
   });
 });

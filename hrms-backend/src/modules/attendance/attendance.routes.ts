@@ -7,7 +7,7 @@ import { meta, type AuthContext } from '../../lib/context';
 import { audit } from '../../lib/audit';
 import { notify } from '../../lib/jobs';
 import { badRequest, forbidden, notFound, unprocessable } from '../../lib/errors';
-import { toDate, ymd, zonedInstant } from '../../lib/dates';
+import { localDate, toDate, ymd } from '../../lib/dates';
 import { cursorQuery, encodeCursor, listPageQuery, pageArgs, pageResult } from '../../lib/pagination';
 import { permit } from '../../middleware/core';
 import { idempotent } from '../../middleware/idempotency';
@@ -114,16 +114,16 @@ attendanceRouter.post('/attendance/lock', permit('attendance:update'), async (re
 attendanceRouter.post('/attendance/regularisations', permit('attendance:create'), idempotent, async (req, res) => {
   const b = parse(z.object({ date: ymdStr, inTime: hhmm.optional(), outTime: hhmm.optional(), reason: reqStr(1000, 5) }).strict()
     .refine((x) => x.inTime || x.outTime, 'inTime or outTime is required'), req.body);
-  if (b.date > ymd(new Date())) throw badRequest('Cannot regularise a future date');
   const employeeId = req.auth!.employeeId;
   if (!employeeId) throw notFound('Employee record');
   const r = await withTx(async (tx) => {
     const emp = await tx.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { locationId: true, location: { select: { timeZone: true } } } });
-    const day = await tx.attendanceDay.findUnique({ where: { employeeId_date: { employeeId, date: toDate(b.date) } } });
-    if (day?.isLocked || (await svc.periodLocked(tx, b.date, employeeId))) throw unprocessable('Attendance for this date is locked', 'LOCKED');
     const tz = emp.location?.timeZone ?? 'Asia/Kolkata';
+    if (b.date > localDate(new Date(), tz)) throw badRequest('Cannot regularise a future date');
+    const times = await svc.regularisationTimes(tx, employeeId, b.date, tz, b.inTime, b.outTime);
+    await svc.checkRegularisationLocks(tx, employeeId, b.date, tz, times.requestedOut);
     const row = await tx.attendanceRegularisation.create({
-      data: { employeeId, date: toDate(b.date), reason: b.reason, requestedIn: b.inTime ? zonedInstant(b.date, b.inTime, tz) : null, requestedOut: b.outTime ? zonedInstant(b.date, b.outTime, tz) : null },
+      data: { employeeId, date: toDate(b.date), reason: b.reason, ...times },
     });
     await startApproval(tx, 'regularisation', employeeId, { regularisationId: row.id });
     await evaluateRegularisation(tx, employeeId, emp.locationId);
@@ -151,7 +151,14 @@ registerApprovalHandler('regularisation', {
     return { title: `${r?.employee.firstName}: attendance regularisation for ${r ? ymd(r.date) : ''}`, link: '/attendance/regularisations' };
   },
   async onApproved(tx, a, ctx, m) {
-    const r = await tx.attendanceRegularisation.findUniqueOrThrow({ where: { id: a.regularisationId! } });
+    const r = await tx.attendanceRegularisation.findUniqueOrThrow({
+      where: { id: a.regularisationId! },
+      include: { employee: { select: { userId: true, location: { select: { timeZone: true } } } } },
+    });
+    const tz = r.employee.location?.timeZone ?? 'Asia/Kolkata';
+    await svc.checkRegularisationLocks(tx, r.employeeId, ymd(r.date), tz, r.requestedOut);
+    if (r.requestedIn && r.requestedOut && r.requestedOut <= r.requestedIn)
+      throw unprocessable('Invalid punch order. Resubmit this correction for the assigned shift.', 'INVALID_PUNCH_ORDER');
     const events: Prisma.AttendanceEventCreateManyInput[] = [];
     if (r.requestedIn) events.push({ employeeId: r.employeeId, punchedAt: r.requestedIn, type: 'in', source: 'web', ip: 'regularisation', deviceHash: `regularisation:${r.publicId}` });
     if (r.requestedOut) events.push({ employeeId: r.employeeId, punchedAt: r.requestedOut, type: 'out', source: 'web', ip: 'regularisation', deviceHash: `regularisation:${r.publicId}` });
@@ -159,8 +166,7 @@ registerApprovalHandler('regularisation', {
     await tx.attendanceRegularisation.update({ where: { id: r.id }, data: { status: 'approved' } });
     const day = await svc.recomputeDay(tx, r.employeeId, ymd(r.date));
     await audit(tx, ctx, m, { action: 'apply', module: 'attendance.regularisation', entityId: r.publicId, newValue: { status: day.status, workedMinutes: day.workedMinutes } });
-    const u = await tx.employee.findUnique({ where: { id: r.employeeId }, select: { userId: true } });
-    await notify(tx, u?.userId, { type: 'regularisation', title: `Regularisation for ${ymd(r.date)} approved` });
+    await notify(tx, r.employee.userId, { type: 'regularisation', title: `Regularisation for ${ymd(r.date)} approved` });
   },
   async onRejected(tx, a, ctx, m, comment) {
     const r = await tx.attendanceRegularisation.update({ where: { id: a.regularisationId! }, data: { status: 'rejected' } });

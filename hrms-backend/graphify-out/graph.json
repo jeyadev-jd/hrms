@@ -19919,7 +19919,7 @@
       "label": "onRejected()",
       "file_type": "code",
       "source_file": "src/modules/attendance/attendance.routes.ts",
-      "source_location": "L165",
+      "source_location": "L171",
       "_origin": "ast",
       "id": "attendance_attendance_routes_onrejected",
       "community": 25,
@@ -19929,7 +19929,7 @@
       "label": "shiftBody",
       "file_type": "code",
       "source_file": "src/modules/attendance/attendance.routes.ts",
-      "source_location": "L174",
+      "source_location": "L180",
       "_origin": "ast",
       "id": "attendance_attendance_routes_shiftbody",
       "community": 25,
@@ -19939,7 +19939,7 @@
       "label": "shiftDto()",
       "file_type": "code",
       "source_file": "src/modules/attendance/attendance.routes.ts",
-      "source_location": "L178",
+      "source_location": "L184",
       "_origin": "ast",
       "id": "attendance_attendance_routes_shiftdto",
       "community": 25,
@@ -19949,7 +19949,7 @@
       "label": "assignBody",
       "file_type": "code",
       "source_file": "src/modules/attendance/attendance.routes.ts",
-      "source_location": "L193",
+      "source_location": "L199",
       "_origin": "ast",
       "id": "attendance_attendance_routes_assignbody",
       "community": 25,
@@ -19959,7 +19959,7 @@
       "label": "assignShift()",
       "file_type": "code",
       "source_file": "src/modules/attendance/attendance.routes.ts",
-      "source_location": "L195",
+      "source_location": "L201",
       "_origin": "ast",
       "id": "attendance_attendance_routes_assignshift",
       "community": 25,
@@ -19979,7 +19979,7 @@
       "label": "shiftWindow()",
       "file_type": "code",
       "source_file": "src/modules/attendance/attendance.service.ts",
-      "source_location": "L16",
+      "source_location": "L22",
       "_origin": "ast",
       "id": "src_modules_attendance_attendance_service_shiftwindow",
       "community": 26,
@@ -19989,7 +19989,7 @@
       "label": "workedFromPunches()",
       "file_type": "code",
       "source_file": "src/modules/attendance/attendance.service.ts",
-      "source_location": "L25",
+      "source_location": "L38",
       "_origin": "ast",
       "id": "src_modules_attendance_attendance_service_workedfrompunches",
       "community": 26,
@@ -19999,7 +19999,7 @@
       "label": "recomputeDay()",
       "file_type": "code",
       "source_file": "src/modules/attendance/attendance.service.ts",
-      "source_location": "L38",
+      "source_location": "L51",
       "_origin": "ast",
       "id": "src_modules_attendance_attendance_service_recomputeday",
       "community": 26,
@@ -20009,7 +20009,7 @@
       "label": "PunchInput",
       "file_type": "code",
       "source_file": "src/modules/attendance/attendance.service.ts",
-      "source_location": "L73",
+      "source_location": "L101",
       "_origin": "ast",
       "id": "src_modules_attendance_attendance_service_punchinput",
       "community": 26,
@@ -20019,7 +20019,7 @@
       "label": "punch()",
       "file_type": "code",
       "source_file": "src/modules/attendance/attendance.service.ts",
-      "source_location": "L76",
+      "source_location": "L104",
       "_origin": "ast",
       "id": "src_modules_attendance_attendance_service_punch",
       "community": 26,
@@ -20029,7 +20029,7 @@
       "label": "periodLocked()",
       "file_type": "code",
       "source_file": "src/modules/attendance/attendance.service.ts",
-      "source_location": "L115",
+      "source_location": "L141",
       "_origin": "ast",
       "id": "src_modules_attendance_attendance_service_periodlocked",
       "community": 26,
@@ -20039,7 +20039,7 @@
       "label": "correctDay()",
       "file_type": "code",
       "source_file": "src/modules/attendance/attendance.service.ts",
-      "source_location": "L121",
+      "source_location": "L178",
       "_origin": "ast",
       "id": "src_modules_attendance_attendance_service_correctday",
       "community": 26,
@@ -20049,7 +20049,7 @@
       "label": "lockPeriod()",
       "file_type": "code",
       "source_file": "src/modules/attendance/attendance.service.ts",
-      "source_location": "L136",
+      "source_location": "L193",
       "_origin": "ast",
       "id": "src_modules_attendance_attendance_service_lockperiod",
       "community": 24,
@@ -20059,7 +20059,7 @@
       "label": "DevicePunch",
       "file_type": "code",
       "source_file": "src/modules/attendance/attendance.service.ts",
-      "source_location": "L146",
+      "source_location": "L203",
       "_origin": "ast",
       "id": "attendance_attendance_service_devicepunch",
       "community": 26,
@@ -20069,7 +20069,7 @@
       "label": "importPunches()",
       "file_type": "code",
       "source_file": "src/modules/attendance/attendance.service.ts",
-      "source_location": "L152",
+      "source_location": "L209",
       "_origin": "ast",
       "id": "attendance_attendance_service_importpunches",
       "community": 26,
@@ -22544,6 +22544,118 @@
       "id": "modules_manifest_mountedrouters",
       "community": 76,
       "norm_label": "mountedrouters()"
+    },
+    {
+      "id": "src_modules_attendance_attendance_service_regularisationtimes",
+      "label": "regularisationTimes()",
+      "file_type": "code",
+      "source_file": "src/modules/attendance/attendance.service.ts",
+      "source_location": "L147",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 26,
+      "norm_label": "regularisationtimes()"
+    },
+    {
+      "id": "src_modules_attendance_attendance_service_checkregularisationlocks",
+      "label": "checkRegularisationLocks()",
+      "file_type": "code",
+      "source_file": "src/modules/attendance/attendance.service.ts",
+      "source_location": "L166",
+      "_callable": true,
+      "metadata": {
+        "unresolved_calls": [
+          {
+            "callee": "$queryRaw",
+            "receiver_type": "Tx",
+            "lang": "typescript",
+            "line": "L170",
+            "file": "src\\modules\\attendance\\attendance.service.ts"
+          }
+        ]
+      },
+      "_origin": "ast",
+      "community": 26,
+      "norm_label": "checkregularisationlocks()"
+    },
+    {
+      "id": "tests_attendance_punch_dates_test",
+      "label": "attendance-punch-dates.test.ts",
+      "file_type": "code",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "community": 26,
+      "norm_label": "attendance-punch-dates.test.ts"
+    },
+    {
+      "id": "tests_attendance_punch_dates_test_dateat",
+      "label": "dateAt()",
+      "file_type": "code",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "source_location": "L14",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 26,
+      "norm_label": "dateat()"
+    },
+    {
+      "id": "tests_attendance_punch_dates_test_at",
+      "label": "at()",
+      "file_type": "code",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "source_location": "L15",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 26,
+      "norm_label": "at()"
+    },
+    {
+      "id": "tests_attendance_punch_dates_test_daykey",
+      "label": "dayKey()",
+      "file_type": "code",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "source_location": "L16",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 26,
+      "norm_label": "daykey()"
+    },
+    {
+      "id": "tests_attendance_punch_dates_test_requestcorrection",
+      "label": "requestCorrection()",
+      "file_type": "code",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "source_location": "L101",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 26,
+      "norm_label": "requestcorrection()"
+    },
+    {
+      "id": "tests_attendance_punch_dates_test_requestcorrection_approve_02caabb60cce",
+      "label": ".approve()",
+      "file_type": "code",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "source_location": "L105",
+      "metadata": {
+        "kind": "ts_scoped_callable"
+      },
+      "_callable": true,
+      "_origin": "ast",
+      "community": 26,
+      "norm_label": ".approve()"
+    },
+    {
+      "id": "tests_attendance_punch_dates_test_expectlocked",
+      "label": "expectLocked()",
+      "file_type": "code",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "source_location": "L108",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 26,
+      "norm_label": "expectlocked()"
     }
   ],
   "links": [
@@ -73813,6 +73925,267 @@
       "source": "modules_manifest",
       "target": "modules_manifest_mountedrouters",
       "confidence_score": 1.0
+    },
+    {
+      "source": "src_modules_attendance_attendance_service",
+      "target": "src_modules_attendance_attendance_service_regularisationtimes",
+      "relation": "contains",
+      "source_file": "src/modules/attendance/attendance.service.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "src_modules_attendance_attendance_service",
+      "target": "src_modules_attendance_attendance_service_checkregularisationlocks",
+      "relation": "contains",
+      "source_file": "src/modules/attendance/attendance.service.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "src_modules_attendance_attendance_service_checkregularisationlocks",
+      "target": "src_modules_attendance_attendance_service_periodlocked",
+      "relation": "calls",
+      "source_file": "src/modules/attendance/attendance.service.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_attendance_punch_dates_test",
+      "target": "src_lib_dates",
+      "relation": "imports_from",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_attendance_punch_dates_test",
+      "target": "src_lib_dates_todate",
+      "relation": "imports",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_attendance_punch_dates_test",
+      "target": "src_lib_dates_ymd",
+      "relation": "imports",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_attendance_punch_dates_test",
+      "target": "src_lib_dates_zonedinstant",
+      "relation": "imports",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_attendance_punch_dates_test",
+      "target": "src_modules_org_entities",
+      "relation": "imports_from",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_attendance_punch_dates_test",
+      "target": "src_modules_org_entities_employeeentityid",
+      "relation": "imports",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_attendance_punch_dates_test",
+      "target": "src_lib_prisma",
+      "relation": "imports_from",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_attendance_punch_dates_test",
+      "target": "src_lib_prisma_prisma",
+      "relation": "imports",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_attendance_punch_dates_test",
+      "target": "src_lib_prisma_withtx",
+      "relation": "imports",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_attendance_punch_dates_test",
+      "target": "tests_helpers",
+      "relation": "imports_from",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_attendance_punch_dates_test",
+      "target": "tests_helpers_api",
+      "relation": "imports",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_attendance_punch_dates_test",
+      "target": "tests_helpers_login",
+      "relation": "imports",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_attendance_punch_dates_test",
+      "target": "tests_helpers_session",
+      "relation": "imports",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_attendance_punch_dates_test",
+      "target": "tests_attendance_punch_dates_test_dateat",
+      "relation": "contains",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_attendance_punch_dates_test",
+      "target": "tests_attendance_punch_dates_test_at",
+      "relation": "contains",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_attendance_punch_dates_test",
+      "target": "tests_attendance_punch_dates_test_daykey",
+      "relation": "contains",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_attendance_punch_dates_test",
+      "target": "tests_attendance_punch_dates_test_requestcorrection",
+      "relation": "contains",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_attendance_punch_dates_test_requestcorrection",
+      "target": "tests_attendance_punch_dates_test_requestcorrection_approve_02caabb60cce",
+      "relation": "method",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_attendance_punch_dates_test",
+      "target": "tests_attendance_punch_dates_test_expectlocked",
+      "relation": "contains",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "srs_fr_att_003",
+      "target": "src_modules_attendance_attendance_service_regularisationtimes",
+      "relation": "implemented_by",
+      "source_file": "src/modules/attendance/attendance.service.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "srs_fr_att_008",
+      "target": "src_modules_attendance_attendance_service_regularisationtimes",
+      "relation": "implemented_by",
+      "source_file": "src/modules/attendance/attendance.service.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "attendance_attendance_routes",
+      "target": "src_modules_attendance_attendance_service_regularisationtimes",
+      "relation": "calls",
+      "source_file": "src/modules/attendance/attendance.routes.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "srs_fr_att_010",
+      "target": "src_modules_attendance_attendance_service_checkregularisationlocks",
+      "relation": "implemented_by",
+      "source_file": "src/modules/attendance/attendance.service.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "srs_fr_att_008",
+      "target": "src_modules_attendance_attendance_service_checkregularisationlocks",
+      "relation": "implemented_by",
+      "source_file": "src/modules/attendance/attendance.service.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "attendance_attendance_routes",
+      "target": "src_modules_attendance_attendance_service_checkregularisationlocks",
+      "relation": "calls",
+      "source_file": "src/modules/attendance/attendance.routes.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "srs_fr_att_008",
+      "target": "tests_attendance_punch_dates_test",
+      "relation": "tested_by",
+      "source_file": "tests/attendance-punch-dates.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
     }
   ],
   "hyperedges": [
