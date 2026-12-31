@@ -7756,7 +7756,7 @@
       "label": "separate()",
       "file_type": "code",
       "source_file": "src/modules/employees/employees.service.ts",
-      "source_location": "L107",
+      "source_location": "L125",
       "_origin": "ast",
       "norm_label": "separate()",
       "community": 15,
@@ -9686,7 +9686,7 @@
       "label": "desigDto()",
       "file_type": "code",
       "source_file": "src/modules/org/org.routes.ts",
-      "source_location": "L83",
+      "source_location": "L85",
       "_origin": "ast",
       "community": 30,
       "norm_label": "desigdto()",
@@ -9696,7 +9696,7 @@
       "label": "desigBody",
       "file_type": "code",
       "source_file": "src/modules/org/org.routes.ts",
-      "source_location": "L84",
+      "source_location": "L86",
       "_origin": "ast",
       "community": 30,
       "norm_label": "desigbody",
@@ -9706,7 +9706,7 @@
       "label": "Loc",
       "file_type": "code",
       "source_file": "src/modules/org/org.routes.ts",
-      "source_location": "L113",
+      "source_location": "L115",
       "_origin": "ast",
       "community": 30,
       "norm_label": "loc",
@@ -9716,7 +9716,7 @@
       "label": "locDto()",
       "file_type": "code",
       "source_file": "src/modules/org/org.routes.ts",
-      "source_location": "L114",
+      "source_location": "L116",
       "_origin": "ast",
       "community": 30,
       "norm_label": "locdto()",
@@ -9726,7 +9726,7 @@
       "label": "tz",
       "file_type": "code",
       "source_file": "src/modules/org/org.routes.ts",
-      "source_location": "L119",
+      "source_location": "L121",
       "_origin": "ast",
       "community": 30,
       "norm_label": "tz",
@@ -9736,7 +9736,7 @@
       "label": "locBody",
       "file_type": "code",
       "source_file": "src/modules/org/org.routes.ts",
-      "source_location": "L120",
+      "source_location": "L122",
       "_origin": "ast",
       "community": 30,
       "norm_label": "locbody",
@@ -9746,7 +9746,7 @@
       "label": "geoData()",
       "file_type": "code",
       "source_file": "src/modules/org/org.routes.ts",
-      "source_location": "L124",
+      "source_location": "L126",
       "_origin": "ast",
       "community": 30,
       "norm_label": "geodata()",
@@ -9756,7 +9756,7 @@
       "label": "recalcHoliday()",
       "file_type": "code",
       "source_file": "src/modules/org/org.routes.ts",
-      "source_location": "L227",
+      "source_location": "L229",
       "_origin": "ast",
       "community": 28,
       "norm_label": "recalcholiday()",
@@ -10931,6 +10931,49 @@
       "community": 52,
       "norm_label": "mountedrouters()",
       "id": "modules_manifest_mountedrouters"
+    },
+    {
+      "id": "src_modules_employees_employees_service_recordexitstatus",
+      "label": "recordExitStatus()",
+      "file_type": "code",
+      "source_file": "src/modules/employees/employees.service.ts",
+      "source_location": "L110",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 15,
+      "norm_label": "recordexitstatus()"
+    },
+    {
+      "id": "tests_employee_validation_test",
+      "label": "employee-validation.test.ts",
+      "file_type": "code",
+      "source_file": "tests/employee-validation.test.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "community": 15,
+      "norm_label": "employee-validation.test.ts"
+    },
+    {
+      "id": "tests_employee_validation_test_employee",
+      "label": "employee()",
+      "file_type": "code",
+      "source_file": "tests/employee-validation.test.ts",
+      "source_location": "L9",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 15,
+      "norm_label": "employee()"
+    },
+    {
+      "id": "tests_employee_validation_test_exit",
+      "label": "exit()",
+      "file_type": "code",
+      "source_file": "tests/employee-validation.test.ts",
+      "source_location": "L16",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 15,
+      "norm_label": "exit()"
     }
   ],
   "links": [
@@ -38443,6 +38486,105 @@
       "confidence_score": 1.0,
       "source": "modules_manifest",
       "target": "modules_manifest_mountedrouters"
+    },
+    {
+      "source": "tests_employee_validation_test",
+      "target": "src_lib_prisma",
+      "relation": "imports_from",
+      "source_file": "tests/employee-validation.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_employee_validation_test",
+      "target": "src_lib_prisma_prisma",
+      "relation": "imports",
+      "source_file": "tests/employee-validation.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_employee_validation_test",
+      "target": "tests_helpers",
+      "relation": "imports_from",
+      "source_file": "tests/employee-validation.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_employee_validation_test",
+      "target": "tests_helpers_api",
+      "relation": "imports",
+      "source_file": "tests/employee-validation.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_employee_validation_test",
+      "target": "tests_helpers_futureweekday",
+      "relation": "imports",
+      "source_file": "tests/employee-validation.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_employee_validation_test",
+      "target": "tests_helpers_login",
+      "relation": "imports",
+      "source_file": "tests/employee-validation.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_employee_validation_test",
+      "target": "tests_helpers_session",
+      "relation": "imports",
+      "source_file": "tests/employee-validation.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_employee_validation_test",
+      "target": "tests_employee_validation_test_employee",
+      "relation": "contains",
+      "source_file": "tests/employee-validation.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_employee_validation_test",
+      "target": "tests_employee_validation_test_exit",
+      "relation": "contains",
+      "source_file": "tests/employee-validation.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "workforce_workforce_routes",
+      "target": "src_modules_employees_employees_service_recordexitstatus",
+      "relation": "calls",
+      "source_file": "src/modules/workforce/workforce.routes.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "employees_employees_service_separate",
+      "target": "src_modules_employees_employees_service_recordexitstatus",
+      "relation": "calls",
+      "source_file": "src/modules/employees/employees.service.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
     }
   ],
   "hyperedges": [

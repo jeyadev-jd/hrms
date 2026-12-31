@@ -245,7 +245,7 @@ registerApprovalHandler('probation', {
       await tx.employmentHistory.create({ data: { employeeId: e.id, field: 'probation', oldValue: e.probationEndDate ? ymd(e.probationEndDate) : null, newValue: ymd(r.newEndDate!), effectiveFrom: today, changedBy: ctx.userId } });
     } else {
       const lwd = r.newEndDate ?? e.probationEndDate ?? today;
-      await tx.employee.update({ where: { id: e.id }, data: { status: 'on_notice', lastWorkingDate: lwd, version: { increment: 1 } } });
+      await recordExitStatus(tx, e, 'on_notice', lwd);
       await tx.employmentHistory.create({ data: { employeeId: e.id, field: 'status', oldValue: e.status, newValue: 'on_notice (probation ended)', effectiveFrom: lwd, changedBy: ctx.userId } });
     }
     await audit(tx, ctx, m, { action: `probation_${r.outcome}`, module: 'employees', entityId: e.publicId, newValue: { newEndDate: r.newEndDate ? ymd(r.newEndDate) : null } });
@@ -313,6 +313,7 @@ workforceRouter.get('/separation-requests', permit('employees:update'), async (r
   res.json(pageResult(rows.map((r) => ({ ...sepOut(r), employee: { id: r.employee.publicId, code: r.employee.employeeCode, name: [r.employee.firstName, r.employee.lastName].filter(Boolean).join(' ') } })), total, q));
 });
 
+import { recordExitStatus } from '../employees/employees.service';
 import { createChecklist } from '../checklists/checklists';
 registerApprovalHandler('separation', {
   permission: 'employees:update',
@@ -323,7 +324,7 @@ registerApprovalHandler('separation', {
   async onApproved(tx, a, ctx, m) {
     const r = await tx.separationRequest.update({ where: { id: a.separationRequestId! }, data: { status: 'approved' } });
     const e = await tx.employee.findUniqueOrThrow({ where: { id: r.employeeId } });
-    await tx.employee.update({ where: { id: e.id }, data: { status: 'on_notice', lastWorkingDate: r.lastWorkingDate, version: { increment: 1 } } });
+    await recordExitStatus(tx, e, 'on_notice', r.lastWorkingDate);
     await createChecklist(tx, e.id, 'exit', r.lastWorkingDate); // FR-LTR-002
     await tx.employmentHistory.create({ data: { employeeId: e.id, field: 'status', oldValue: e.status, newValue: 'on_notice (resigned)', effectiveFrom: r.lastWorkingDate, changedBy: ctx.userId } });
     await audit(tx, ctx, m, { action: 'separate', module: 'employees', entityId: e.publicId, oldValue: { status: e.status }, newValue: { status: 'on_notice', lastWorkingDate: ymd(r.lastWorkingDate), via: r.publicId } });
