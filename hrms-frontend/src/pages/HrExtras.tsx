@@ -360,8 +360,9 @@ export function SalaryPreviewButton({ structureId }: { structureId: string }) {
 }
 
 /* ======================= Team attendance (HR / manager) ======================= */
-type DayRow = { employee: { id: string; code: string; name: string }; date: string; status: string; firstIn: string | null; lastOut: string | null; workedMinutes?: number; locked?: boolean };
-const DAY_STATUSES = ['present', 'absent', 'half_day', 'on_leave', 'holiday', 'weekly_off', 'on_duty'];
+const DAY_STATUSES = ['present', 'absent', 'half_day', 'on_leave', 'holiday', 'weekly_off', 'on_duty'] as const;
+type DayStatus = typeof DAY_STATUSES[number];
+type DayRow = { employee: { id: string; code: string; name: string }; date: string; status: DayStatus; firstIn: string | null; lastOut: string | null; workedMinutes: number; isLocked: boolean; version: number };
 
 /** FR-ATT-010/012: daily team view, HR correction, period lock. */
 export function TeamAttendance() {
@@ -371,17 +372,22 @@ export function TeamAttendance() {
   const [status, setStatus] = useState('');
   const q = useQuery({ queryKey: ['daily', day, status], queryFn: () => api<{ items: DayRow[] }>(`/attendance/daily${qs({ date: day, status })}`) });
   const [edit, setEdit] = useState<DayRow | null>(null);
-  const [f, setF] = useState({ status: '', firstIn: '', lastOut: '', reason: '' });
+  const [f, setF] = useState({ status: '' as DayStatus | '', firstIn: '', lastOut: '', reason: '' });
   const [lock, setLock] = useState(false);
   const [range, setRange] = useState({ from: '', to: '' });
   const s = useSubmit();
   const hr = can('attendance:update', 'all');
+  const editLocked = edit && (edit.isLocked || q.data?.items.some((d) => d.employee.id === edit.employee.id && d.date === edit.date && d.isLocked));
   const iso = (d: string, hhmm: string) => hhmm ? new Date(`${d}T${hhmm}:00`).toISOString() : undefined;
   const hhmmOf = (v: string | null) => v ? new Date(v).toTimeString().slice(0, 5) : '';
   const save = (e: React.FormEvent) => {
-    e.preventDefault(); if (!edit) return;
+    e.preventDefault();
+    if (!edit || editLocked) return;
     s.run(async () => {
-      await api(`/attendance/days/${edit.employee.id}/${edit.date}`, { method: 'PATCH', body: { reason: f.reason, ...(f.status && f.status !== edit.status && { status: f.status }), ...(f.firstIn && { firstIn: iso(edit.date, f.firstIn) }), ...(f.lastOut && { lastOut: iso(edit.date, f.lastOut) }) } });
+      await call('/attendance/days/{employeeId}/{date}', 'patch', {
+        path: { employeeId: edit.employee.id, date: edit.date },
+        body: { reason: f.reason, version: edit.version, ...(f.status && f.status !== edit.status && { status: f.status }), ...(f.firstIn && { firstIn: iso(edit.date, f.firstIn) }), ...(f.lastOut && { lastOut: iso(edit.date, f.lastOut) }) },
+      });
       toast.ok('Day corrected'); qc.invalidateQueries({ queryKey: ['daily'] }); setEdit(null);
     });
   };
@@ -409,14 +415,14 @@ export function TeamAttendance() {
               <td><Status value={d.status} /></td>
               <td className="num">{d.firstIn ? time(d.firstIn) : '—'}</td>
               <td className="num">{d.lastOut ? time(d.lastOut) : '—'}</td>
-              <td className="text-end">{hr && !d.locked && <Button size="sm" variant="ghost" onClick={() => { setEdit(d); s.reset(); setF({ status: d.status, firstIn: hhmmOf(d.firstIn), lastOut: hhmmOf(d.lastOut), reason: '' }); }}>{tt("Correct")}</Button>}{d.locked && <Badge>{tt("Locked")}</Badge>}</td>
+              <td className="text-end">{hr && !d.isLocked && <Button size="sm" variant="ghost" onClick={() => { setEdit(d); s.reset(); setF({ status: d.status, firstIn: hhmmOf(d.firstIn), lastOut: hhmmOf(d.lastOut), reason: '' }); }}>{tt("Correct")}</Button>}{d.isLocked && <Badge>{tt("Locked")}</Badge>}</td>
             </tr>
           ))}
         </Table>
       </Card>
-      <Modal open={!!edit} onClose={() => setEdit(null)} title={`Correct ${edit?.employee.name ?? ''} · ${edit ? date(edit.date) : ''}`}>
+      <Modal open={!!edit && !editLocked} onClose={() => setEdit(null)} title={`Correct ${edit?.employee.name ?? ''} · ${edit ? date(edit.date) : ''}`}>
         <form onSubmit={save} className="space-y-3">
-          <Field label={tt("Status")}><Select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>{DAY_STATUSES.map((x) => <option key={x} value={x}>{titleCase(x)}</option>)}</Select></Field>
+          <Field label={tt("Status")}><Select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as DayStatus })}>{DAY_STATUSES.map((x) => <option key={x} value={x}>{titleCase(x)}</option>)}</Select></Field>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={tt("First in")}><Input type="time" value={f.firstIn} onChange={(e) => setF({ ...f, firstIn: e.target.value })} /></Field>
             <Field label={tt("Last out")}><Input type="time" value={f.lastOut} onChange={(e) => setF({ ...f, lastOut: e.target.value })} /></Field>
