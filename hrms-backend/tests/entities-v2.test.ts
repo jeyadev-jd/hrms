@@ -12,10 +12,10 @@ beforeAll(async () => { hr = await login('hr@example.com'); });
 describe('jurisdiction changes and entity scope', () => {
   it('FR-JUR-003: a pack switch starts on the 1st, after the current pack, and keeps history', async () => {
     const e = await api(hr).post('/legal-entities', { code: 'SW-1', name: 'Switch Co', pack: 'IN', packFrom: '2026-01-01' });
-    expect((await api(hr).patch(`/legal-entities/${e.body.id}`, { pack: 'AE' })).status).toBe(422);
-    expect((await api(hr).patch(`/legal-entities/${e.body.id}`, { pack: 'AE', packFrom: '2027-04-15' })).status).toBe(422);
-    expect((await api(hr).patch(`/legal-entities/${e.body.id}`, { pack: 'AE', packFrom: '2025-04-01' })).status).toBe(422);
-    const ok = await api(hr).patch(`/legal-entities/${e.body.id}`, { pack: 'AE', packFrom: '2027-04-01' });
+    expect((await api(hr).patch(`/legal-entities/${e.body.id}`, { version: e.body.version, pack: 'AE' })).status).toBe(422);
+    expect((await api(hr).patch(`/legal-entities/${e.body.id}`, { version: e.body.version, pack: 'AE', packFrom: '2027-04-15' })).status).toBe(422);
+    expect((await api(hr).patch(`/legal-entities/${e.body.id}`, { version: e.body.version, pack: 'AE', packFrom: '2025-04-01' })).status).toBe(422);
+    const ok = await api(hr).patch(`/legal-entities/${e.body.id}`, { version: e.body.version, pack: 'AE', packFrom: '2027-04-01' });
     expect(ok.status).toBe(200);
     expect(ok.body).toMatchObject({ pack: 'AE', country: 'AE', packHistory: [{ pack: 'IN', from: '2026-01-01', to: '2027-03-31' }] });
     const row = await prisma.legalEntity.findUniqueOrThrow({ where: { publicId: e.body.id } });

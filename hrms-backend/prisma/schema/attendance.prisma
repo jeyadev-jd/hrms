@@ -27,6 +27,7 @@ enum AnomalyStatus {
 }
 
 model Shift {
+  version Int @default(1)
   id              BigInt  @id @default(autoincrement())
   publicId        String  @unique @default(uuid()) @map("public_id") @db.Uuid
   name            String  @unique @db.VarChar(60)

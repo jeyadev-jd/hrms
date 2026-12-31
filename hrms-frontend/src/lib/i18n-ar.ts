@@ -1,5 +1,8 @@
 /** Arabic UI text (FR-LOC-001). Keys are the English strings; missing keys fall back to English. Needs review by a native speaker. */
 export const AR: Record<string, string> = {
+  "Saved value": "القيمة المحفوظة",
+  "Discard draft and load saved values": "تجاهل المسودة وتحميل القيم المحفوظة",
+  "Someone else saved changes. Open this record in another tab to compare before reloading.": "حفظ شخص آخر تغييرات. افتح السجل في علامة تبويب أخرى للمقارنة قبل إعادة التحميل.",
   "12 digits": "12 رقمًا",
   "40 non-metro, 50 metro": "40 خارج المدن الكبرى، 50 داخلها",
   "87A income limit": "حد الدخل للمادة 87A",

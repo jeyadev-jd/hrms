@@ -5,7 +5,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PrismaClient } from '@prisma/client';
-import { api, login, type Session } from './helpers';
+import { settingVersion, api, login, type Session } from './helpers';
 import { leaveDayCount } from '../src/modules/leave/leave.service';
 import { attendanceWindow } from '../src/modules/payroll/payroll.service';
 import { notify } from '../src/lib/jobs';
@@ -53,14 +53,14 @@ describe('CR-14 leave options', () => {
     expect(base.status).toBe(200);
     const need = base.body.totalDays - base.body.balance.available;
     expect(base.body.violations.map((v: { code: string }) => v.code)).toContain('INSUFFICIENT_BALANCE');
-    expect((await api(hr).put('/settings/leave.policy', { value: { negativeBalanceDays: Math.min(30, Math.ceil(need)) } })).status).toBe(204);
+    expect((await api(hr).put('/settings/leave.policy', { version: await settingVersion('leave.policy'), value: { negativeBalanceDays: Math.min(30, Math.ceil(need)) } })).status).toBe(204);
     const after = await api(emp).post('/leave-requests/preview', body);
     if (need <= 30) expect(after.body.violations.map((v: { code: string }) => v.code)).not.toContain('INSUFFICIENT_BALANCE');
-    expect((await api(hr).put('/settings/leave.policy', { value: { negativeBalanceDays: 0 } })).status).toBe(204);
+    expect((await api(hr).put('/settings/leave.policy', { version: await settingVersion('leave.policy'), value: { negativeBalanceDays: 0 } })).status).toBe(204);
   });
   it('settings validate the new fields', async () => {
-    expect((await api(hr).put('/settings/leave.policy', { value: { negativeBalanceDays: 31 } })).status).toBe(400);
-    expect((await api(hr).put('/settings/leave.policy', { value: { sandwichRule: 'yes' } })).status).toBe(400);
+    expect((await api(hr).put('/settings/leave.policy', { version: await settingVersion('leave.policy'), value: { negativeBalanceDays: 31 } })).status).toBe(400);
+    expect((await api(hr).put('/settings/leave.policy', { version: await settingVersion('leave.policy'), value: { sandwichRule: 'yes' } })).status).toBe(400);
   });
 });
 
@@ -73,21 +73,21 @@ describe('D28 attendance cut-off window', () => {
     expect(attendanceWindow('2026-01-01', 25)).toEqual({ startS: '2025-12-26', endS: '2026-01-25' });
   });
   it('cut-off is a declared payroll setting, max 28', async () => {
-    expect((await api(hr).put('/settings/payroll.policy', { value: { attendanceCutoffDay: 29 } })).status).toBe(400);
+    expect((await api(hr).put('/settings/payroll.policy', { version: await settingVersion('payroll.policy'), value: { attendanceCutoffDay: 29 } })).status).toBe(400);
   });
 });
 
 describe('FR-MOD-001 module switches', () => {
   it('a switched-off module answers 404 MODULE_DISABLED and the menu list says so', async () => {
-    expect((await api(hr).put('/settings/platform.modules', { value: { claims: false } })).status).toBe(403); // system setting
-    expect((await api(admin).put('/settings/platform.modules', { value: { claims: false } })).status).toBe(204);
+    expect((await api(hr).put('/settings/platform.modules', { version: await settingVersion('platform.modules'), value: { claims: false } })).status).toBe(403); // system setting
+    expect((await api(admin).put('/settings/platform.modules', { version: await settingVersion('platform.modules'), value: { claims: false } })).status).toBe(204);
     const r = await api(emp).get('/reimbursements');
     expect(r.status).toBe(404);
     expect(r.body.code).toBe('MODULE_DISABLED');
     expect((await api(emp).get('/modules')).body.claims).toBe(false);
     expect((await api(emp).get('/gst/state-codes')).status).toBe(404); // claim-tax route from the pack is gated too
     expect((await api(emp).get('/leave/balances')).status).not.toBe(404); // core modules stay on
-    expect((await api(admin).put('/settings/platform.modules', { value: { claims: true } })).status).toBe(204);
+    expect((await api(admin).put('/settings/platform.modules', { version: await settingVersion('platform.modules'), value: { claims: true } })).status).toBe(204);
     expect((await api(emp).get('/reimbursements')).status).toBe(200);
   });
 });
@@ -124,12 +124,12 @@ describe('FR-PRV-007 breach register', () => {
     expect(c.body.deadline).toMatchObject({ hours: 72, statutory: true, pack: 'IN' });
     expect(new Date(c.body.regulatorDueAt).getTime() - new Date(detectedAt).getTime()).toBe(72 * 3_600_000);
     const id = c.body.id;
-    const early = await api(hr).patch(`/privacy/breaches/${id}`, { close: { note: 'done' } });
+    const early = await api(hr).patch(`/privacy/breaches/${id}`, { version: c.body.version, close: { note: 'done' } });
     expect(early.status).toBe(422);
     expect(early.body.code).toBe('REGULATOR_FIRST');
-    expect((await api(hr).patch(`/privacy/breaches/${id}`, { regulatorNotified: true, subjectsNotified: true })).body.status).toBe('notified');
-    expect((await api(hr).patch(`/privacy/breaches/${id}`, { close: { note: 'Notified; device wiped remotely' } })).body.status).toBe('closed');
-    expect((await api(hr).patch(`/privacy/breaches/${id}`, { subjectsNotified: true })).status).toBe(409);
+    expect((await api(hr).patch(`/privacy/breaches/${id}`, { version: c.body.version, regulatorNotified: true, subjectsNotified: true })).body.status).toBe('notified');
+    expect((await api(hr).patch(`/privacy/breaches/${id}`, { version: c.body.version + 1, close: { note: 'Notified; device wiped remotely' } })).body.status).toBe('closed');
+    expect((await api(hr).patch(`/privacy/breaches/${id}`, { version: c.body.version + 2, subjectsNotified: true })).status).toBe(409);
     const list = await api(hr).get('/privacy/breaches?status=closed');
     expect(list.body.items.some((b: { id: string }) => b.id === id)).toBe(true);
     expect(list.body).toHaveProperty('total');

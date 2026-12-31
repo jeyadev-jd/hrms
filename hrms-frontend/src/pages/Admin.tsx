@@ -11,7 +11,7 @@ import { call } from '../lib/api-client';
 import { tt } from '../lib/i18n';
 
 /* ---------------- Anomalies ---------------- */
-type Anom = { id: string; ruleCode: string; score: number; details: Record<string, unknown>; status: string; outcome: string | null; createdAt: string; employee: { name: string; code: string } };
+type Anom = { version: number; id: string; ruleCode: string; score: number; details: Record<string, unknown>; status: string; outcome: string | null; createdAt: string; employee: { name: string; code: string } };
 
 export function Anomalies() {
   const qc = useQueryClient();
@@ -52,7 +52,7 @@ function ReviewAnomaly({ a, onClose }: { a: Anom; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const go = async (status: 'under_review' | 'dismissed' | 'confirmed') => {
     setBusy(true); setErr(null);
-    try { await api(`/anomalies/${a.id}`, { method: 'PATCH', body: { status, ...(outcome && { outcome }), ...(notes && { notes }) } }); toast.ok('Updated'); onClose(); }
+    try { await api(`/anomalies/${a.id}`, { method: 'PATCH', body: { version: a.version, status, ...(outcome && { outcome }), ...(notes && { notes }) } }); toast.ok('Updated'); onClose(); }
     catch (e) { setErr(e); } finally { setBusy(false); }
   };
   return (
@@ -112,7 +112,7 @@ export function Audit() {
 }
 
 /* ---------------- Organisation setup ---------------- */
-type Row = { id: string; code?: string; name: string; state?: string | null; zone?: string | null; legalEntity?: { code: string } | null; grade?: string | null; isActive: boolean; head?: { name: string } | null };
+type Row = { version: number; id: string; code?: string; name: string; state?: string | null; zone?: string | null; legalEntity?: { code: string } | null; grade?: string | null; isActive: boolean; head?: { name: string } | null };
 const KINDS = {
   departments: { label: tt("Departments"), cols: ['Code', 'Name', 'Head'], fields: ['code', 'name'] },
   designations: { label: tt("Designations"), cols: ['Code', 'Name', 'Grade'], fields: ['code', 'name', 'grade'] },
@@ -125,6 +125,7 @@ export function OrgSetup() {
   const qc = useQueryClient();
   const [kind, setKind] = useState<Kind>('departments');
   const [open, setOpen] = useState(false);
+  const [editVersion, setEditVersion] = useState<number>();
   const [editId, setEditId] = useState<string | null>(null);
   const [f, setF] = useState<Record<string, string>>({});
   const [err, setErr] = useState<unknown>(null);
@@ -135,7 +136,7 @@ export function OrgSetup() {
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null);
     try {
-      if (editId) await api(`/${kind}/${editId}`, { method: 'PATCH', body: { ...Object.fromEntries(Object.entries(f).filter(([k, v]) => v && k !== 'isActive')), isActive: f.isActive !== 'no' } });
+      if (editId) await api(`/${kind}/${editId}`, { method: 'PATCH', body: { version: editVersion, ...Object.fromEntries(Object.entries(f).filter(([k, v]) => v && k !== 'isActive')), isActive: f.isActive !== 'no' } });
       else await api(`/${kind}`, { method: 'POST', body: Object.fromEntries(Object.entries(f).filter(([, v]) => v)) });
       toast.ok(editId ? tt("Saved") : tt("Added")); setEditId(null); qc.invalidateQueries({ queryKey: [kind] }); setOpen(false); setF({}); }
     catch (e) { setErr(e); } finally { setBusy(false); }
@@ -150,7 +151,7 @@ export function OrgSetup() {
             <tr key={r.id}>
               {kind === 'locations' ? <><td className="font-semibold">{r.name}</td><td>{r.state ?? '—'}</td><td>{r.zone ?? '—'}</td><td>{r.legalEntity?.code ?? '—'}</td><td><Status value={r.isActive ? 'active' : 'inactive'} /></td></>
                 : <><td className="font-mono text-label">{r.code}</td><td className="font-semibold">{r.name}</td><td className="text-muted">{kind === 'departments' ? r.head?.name ?? '—' : r.grade ?? '—'}{!r.isActive && <Badge>{tt("Inactive")}</Badge>}</td>
-                  {can('org:update', 'all') && <td className="text-end"><Button size="sm" variant="ghost" onClick={() => { setEditId(r.id); setErr(null); setF({ code: r.code ?? '', name: r.name, ...(kind === 'designations' && { grade: r.grade ?? '' }), isActive: r.isActive ? 'yes' : 'no' }); setOpen(true); }}>{tt("Edit")}</Button></td>}</>}
+                  {can('org:update', 'all') && <td className="text-end"><Button size="sm" variant="ghost" onClick={() => { setEditId(r.id); setEditVersion(r.version); setErr(null); setF({ code: r.code ?? '', name: r.name, ...(kind === 'designations' && { grade: r.grade ?? '' }), isActive: r.isActive ? 'yes' : 'no' }); setOpen(true); }}>{tt("Edit")}</Button></td>}</>}
             </tr>
           ))}
         </Table>

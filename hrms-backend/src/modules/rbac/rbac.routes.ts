@@ -47,11 +47,9 @@ rbacRouter.post('/roles', permit('roles:create'), async (req, res) => {
 
 rbacRouter.put('/roles/:id/permissions', permit('roles:update'), async (req, res) => {
   const { id } = parse(idParam, req.params);
-  // D-07: body is { permissions: [...], version } (a bare array is still accepted from older clients).
+  // D-07: body is { permissions: [...], version } (FR-VAL-008).
   const grant = z.array(z.object({ resource: z.enum(RESOURCES), action: z.enum(ACTIONS), scope }).strict()).max(200);
-  const parsed = parse(z.union([grant, z.object({ permissions: grant, ...versionField }).strict()]), req.body);
-  const items = Array.isArray(parsed) ? parsed : parsed.permissions;
-  const version = Array.isArray(parsed) ? undefined : parsed.version;
+  const { permissions: items, version } = parse(z.object({ permissions: grant, ...versionField }).strict(), req.body);
   const role = await prisma.role.findUnique({ where: { publicId: id }, include: { users: { select: { userId: true } } } });
   if (!role) throw notFound('Role');
   // Elevation guard: nobody edits the permissions of a role they hold themselves.

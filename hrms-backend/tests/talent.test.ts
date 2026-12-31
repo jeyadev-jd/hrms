@@ -1,7 +1,7 @@
 /** FR-LTR-005 assets, FR-LTR-006 training, FR-LTR-003 performance, FR-LTR-001 recruitment. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PrismaClient } from '@prisma/client';
-import { api, login, type Session } from './helpers';
+import { settingVersion, api, login, type Session } from './helpers';
 
 const prisma = new PrismaClient();
 let emp: Session, emp2: Session, hr: Session, mgr: Session;
@@ -123,11 +123,11 @@ describe('FR-LTR-001 recruitment', () => {
   it('switching the recruitment module off hides its routes', async () => {
     const admin = await login('admin@example.com');
     const before = (await prisma.setting.findUnique({ where: { key: 'platform.modules' } }))?.value ?? null;
-    await api(admin).put('/settings/platform.modules', { value: { recruitment: false } });
+    await api(admin).put('/settings/platform.modules', { version: await settingVersion('platform.modules'), value: { recruitment: false } });
     expect((await api(hr).get('/job-openings')).body.code).toBe('MODULE_DISABLED');
     if (before === null) await prisma.setting.deleteMany({ where: { key: 'platform.modules' } });
-    else await api(admin).put('/settings/platform.modules', { value: before as object });
-    await api(admin).put('/settings/platform.modules', { value: { recruitment: true } });
+    else await api(admin).put('/settings/platform.modules', { version: await settingVersion('platform.modules'), value: before as object });
+    await api(admin).put('/settings/platform.modules', { version: await settingVersion('platform.modules'), value: { recruitment: true } });
     expect((await api(hr).get('/job-openings')).status).toBe(200);
   });
   it('today helper', () => { expect(today()).toMatch(/^\d{4}-/); });

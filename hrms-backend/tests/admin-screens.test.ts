@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { api, login, type Session } from './helpers';
+import { settingVersion, api, login, type Session } from './helpers';
 
 /** Mirrors the requests the frontend Configuration screens send (hrms-frontend/src/pages/admin/*). */
 let admin: Session, hr: Session, pay: Session, emp: Session;
@@ -12,7 +12,7 @@ describe('configuration screens', () => {
     const c = await api(hr).post('/leave-types', { code: 'stl', name: 'Study leave', isPaid: false, annualQuota: 5, accrual: 'yearly', carryForwardLimit: 0, encashable: false, eligibility: { allowDuringProbation: false } });
     expect(c.status).toBe(201);
     expect(c.body.code).toBe('STL');
-    const u = await api(hr).patch(`/leave-types/${c.body.id}`, { name: 'Study leave', annualQuota: 6, isActive: false });
+    const u = await api(hr).patch(`/leave-types/${c.body.id}`, { version: c.body.version, name: 'Study leave', annualQuota: 6, isActive: false });
     expect(u.status).toBe(200);
     expect((await api(emp).post('/leave-types', { code: 'X', name: 'x' })).status).toBe(403);
   });
@@ -28,7 +28,8 @@ describe('configuration screens', () => {
   });
 
   it('approval flow edit', async () => {
-    const r = await api(admin).put('/approval-flows/comp_off', { isActive: true, steps: [{ approverRule: 'manager', escalateAfterH: 48 }, { approverRule: 'role', role: 'HR Admin', minDays: 2 }] });
+    const current = (await api(admin).get('/approval-flows')).body.items.find((x: { requestType: string }) => x.requestType === 'comp_off');
+    const r = await api(admin).put('/approval-flows/comp_off', { version: current?.version, isActive: true, steps: [{ approverRule: 'manager', escalateAfterH: 48 }, { approverRule: 'role', role: 'HR Admin', minDays: 2 }] });
     expect(r.status).toBe(204);
     const f = (await api(admin).get('/approval-flows')).body.items.find((x: { requestType: string }) => x.requestType === 'comp_off');
     expect(f.steps).toHaveLength(2);
@@ -49,14 +50,14 @@ describe('configuration screens', () => {
     const roles = (await api(admin).get('/roles')).body.items;
     const r = await api(admin).post('/roles', { name: `Auditor ${Date.now()}`, requiresMfa: true });
     expect(r.status).toBe(201);
-    expect((await api(admin).put(`/roles/${r.body.id}/permissions`, [{ resource: 'audit', action: 'read', scope: 'all' }])).status).toBe(204);
+    expect((await api(admin).put(`/roles/${r.body.id}/permissions`, { version: r.body.version, permissions: [{ resource: 'audit', action: 'read', scope: 'all' }] })).status).toBe(204);
     const users = (await api(admin).get('/users?q=employee2')).body.items;
     expect((await api(admin).put(`/users/${users[0].id}/roles`, ['Employee', r.body.name])).status).toBe(204);
     expect(roles.length).toBeGreaterThan(3);
     const set = await api(admin).get('/settings');
     expect(set.body.keys).toContain('company.profile');
-    expect((await api(admin).put('/settings/leave.policy', { value: { allowBackdatedDays: 15 } })).status).toBe(204);
-    expect((await api(admin).put('/settings/leave.policy', { value: { allowBackdatedDays: 'x' } })).status).toBe(400);
+    expect((await api(admin).put('/settings/leave.policy', { version: await settingVersion('leave.policy'), value: { allowBackdatedDays: 15 } })).status).toBe(204);
+    expect((await api(admin).put('/settings/leave.policy', { version: await settingVersion('leave.policy'), value: { allowBackdatedDays: 'x' } })).status).toBe(400);
   });
 
   it('salary revision with standard split', async () => {

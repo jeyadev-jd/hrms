@@ -10,7 +10,7 @@ import { call } from '../../lib/api-client';
 import { tt } from '../../lib/i18n';
 
 type Step = { level?: number; approverRule: 'manager' | 'dept_head' | 'role' | 'user'; role?: string | null; minDays?: number | null; escalateAfterH?: number | null };
-type Flow = { requestType: string; isActive: boolean; steps: Step[] };
+type Flow = { version?: number; requestType: string; isActive: boolean; steps: Step[] };
 const TYPES = ['leave', 'regularisation', 'profile_change', 'reimbursement', 'overtime', 'comp_off', 'probation', 'separation', 'payroll'];
 const RULE: Record<string, string> = { manager: 'Reporting manager', dept_head: 'Department head', role: 'Anyone with role', user: 'Specific user' };
 
@@ -29,7 +29,7 @@ export default function Flows() {
   const save = async () => {
     if (!edit) return; setErr(null);
     try {
-      await call('/approval-flows/{type}', 'put', { path: { type: edit.requestType }, body: { isActive: edit.isActive, steps: edit.steps.map((s) => ({ approverRule: s.approverRule, ...(s.approverRule === 'role' && s.role ? { role: s.role } : {}), ...(s.minDays ? { minDays: Number(s.minDays) } : {}), ...(s.escalateAfterH ? { escalateAfterH: Number(s.escalateAfterH) } : {}) })) } });
+      await call('/approval-flows/{type}', 'put', { path: { type: edit.requestType }, body: { version: edit.version, isActive: edit.isActive, steps: edit.steps.map((s) => ({ approverRule: s.approverRule, ...(s.approverRule === 'role' && s.role ? { role: s.role } : {}), ...(s.minDays ? { minDays: Number(s.minDays) } : {}), ...(s.escalateAfterH ? { escalateAfterH: Number(s.escalateAfterH) } : {}) })) } });
       toast.ok('Flow saved'); qc.invalidateQueries({ queryKey: ['flows'] }); setEdit(null);
     } catch (e) { setErr(e); }
   };

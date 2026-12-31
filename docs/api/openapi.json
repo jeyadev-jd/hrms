@@ -2305,6 +2305,9 @@
              },
              "isActive": {
               "type": "boolean"
+             },
+             "version": {
+              "type": "integer"
              }
             }
            }
@@ -2367,6 +2370,9 @@
           },
           "isActive": {
            "type": "boolean"
+          },
+          "version": {
+           "type": "integer"
           }
          }
         }
@@ -21695,8 +21701,9 @@
      "content": {
       "application/json": {
        "schema": {
-        "anyOf": [
-         {
+        "type": "object",
+        "properties": {
+         "permissions": {
           "type": "array",
           "items": {
            "type": "object",
@@ -21773,97 +21780,15 @@
           },
           "maxItems": 200
          },
-         {
-          "type": "object",
-          "properties": {
-           "permissions": {
-            "type": "array",
-            "items": {
-             "type": "object",
-             "properties": {
-              "resource": {
-               "type": "string",
-               "enum": [
-                "users",
-                "roles",
-                "settings",
-                "employees",
-                "employee_sensitive",
-                "org",
-                "attendance",
-                "shifts",
-                "leave_requests",
-                "leave_policies",
-                "anomalies",
-                "documents",
-                "reports",
-                "audit",
-                "approval_flows",
-                "payroll_config",
-                "salary_structures",
-                "payroll_runs",
-                "payslips",
-                "reimbursements",
-                "letters",
-                "announcements",
-                "imports",
-                "overtime",
-                "probation",
-                "privacy",
-                "tax_declarations",
-                "policies",
-                "holidays",
-                "weekly_offs",
-                "assets",
-                "training",
-                "performance",
-                "recruitment",
-                "leave_on_behalf"
-               ]
-              },
-              "action": {
-               "type": "string",
-               "enum": [
-                "create",
-                "read",
-                "update",
-                "delete",
-                "approve",
-                "export",
-                "finalise",
-                "mark_paid"
-               ]
-              },
-              "scope": {
-               "type": "string",
-               "enum": [
-                "own",
-                "team",
-                "dept",
-                "all"
-               ]
-              }
-             },
-             "required": [
-              "resource",
-              "action",
-              "scope"
-             ],
-             "additionalProperties": false
-            },
-            "maxItems": 200
-           },
-           "version": {
-            "type": "integer",
-            "exclusiveMinimum": 0
-           }
-          },
-          "required": [
-           "permissions"
-          ],
-          "additionalProperties": false
+         "version": {
+          "type": "integer",
+          "exclusiveMinimum": 0
          }
-        ]
+        },
+        "required": [
+         "permissions"
+        ],
+        "additionalProperties": false
        }
       }
      }

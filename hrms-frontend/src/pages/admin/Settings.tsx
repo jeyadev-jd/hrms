@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '../../lib/api';
+import { api, ApiError } from '../../lib/api';
 import { date } from '../../lib/format';
 import { Button, Input, Select, Textarea, Field, Card, Badge, ErrorText } from '../../components/ui';
 import { toast } from '../../components/toast';
@@ -8,7 +8,7 @@ import { call } from '../../lib/api-client';
 import { tt } from '../../lib/i18n';
 
 type FieldDecl = { name: string; label: string; type: 'number' | 'integer' | 'boolean' | 'enum' | 'string' | 'json'; default: unknown; min?: number; max?: number; options?: string[]; help?: string };
-type Setting = { key: string; label: string; owner: 'system' | 'hr'; pack: string; help: string; fields: FieldDecl[]; value: Record<string, unknown>; isDefault: boolean; updatedAt: string | null };
+type Setting = { version: number | null; key: string; label: string; owner: 'system' | 'hr'; pack: string; help: string; fields: FieldDecl[]; value: Record<string, unknown>; isDefault: boolean; updatedAt: string | null };
 
 const OPTION_LABEL: Record<string, string> = {
   calendar: 'Days in the month', fixed_30: 'Fixed 30 days', fixed_26: 'Fixed 26 days',
@@ -33,9 +33,11 @@ const toText = (f: FieldDecl, v: unknown) => (f.type === 'json' ? (v == null ? '
 
 function SettingCard({ s, onSaved }: { s: Setting; onSaved: () => void }) {
   const initial = useMemo(() => Object.fromEntries(s.fields.map((f) => [f.name, toText(f, s.value[f.name])])), [s]);
-  const [form, setForm] = useState<Record<string, string>>(initial);
+  const [draft, setDraft] = useState<{ version: number | null; form: Record<string, string> }>();
+  const form = draft?.form ?? initial;
   const [err, setErr] = useState<unknown>(null);
-  useEffect(() => setForm(initial), [initial]);
+
+  const stale = err instanceof ApiError && err.code === 'STALE_VERSION';
   const dirty = s.fields.some((f) => form[f.name] !== initial[f.name]);
 
   const save = async () => {
@@ -50,18 +52,18 @@ function SettingCard({ s, onSaved }: { s: Setting; onSaved: () => void }) {
         try { value[f.name] = JSON.parse(t); } catch { setErr(new Error(`${f.label}: not valid JSON`)); return; }
       } else value[f.name] = t;
     }
-    try { await call('/settings/{key}', 'put', { path: { key: s.key }, body: { value } }); toast.ok('Saved'); onSaved(); } catch (e) { setErr(e); }
+    try { await call('/settings/{key}', 'put', { path: { key: s.key }, body: { value, version: draft?.version ?? undefined } }); toast.ok('Saved'); setDraft(undefined); onSaved(); } catch (e) { setErr(e); if (e instanceof ApiError && e.code === 'STALE_VERSION') onSaved(); }
   };
 
   return (
     <Card
       title={<span className="flex items-center gap-2">{s.label} {s.pack !== 'core' && <Badge>{({ IN: 'India', AE: 'UAE', 'AE-DIFC': 'DIFC', 'AE-ADGM': 'ADGM' } as Record<string, string>)[s.pack] ?? s.pack}</Badge>} {s.owner === 'system' && <Badge>{tt("Super Admin")}</Badge>}</span>}
-      action={<Button size="sm" variant="primary" disabled={!dirty} onClick={save}>{tt("Save")}</Button>}
+      action={<Button size="sm" variant="primary" disabled={!dirty || stale} onClick={save}>{tt("Save")}</Button>}
     >
       <p className="mb-3 text-label text-muted">{s.help}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {s.fields.map((f) => {
-          const set = (v: string) => setForm((p) => ({ ...p, [f.name]: v }));
+          const set = (v: string) => setDraft(p => ({ version: p ? p.version : s.version, form: { ...(p?.form ?? initial), [f.name]: v } }));
           const hint = f.help ?? (f.min !== undefined ? `${f.min}–${f.max}` : undefined);
           if (f.type === 'boolean') return (
             <Field key={f.name} label={f.label} hint={f.help}>
@@ -87,6 +89,14 @@ function SettingCard({ s, onSaved }: { s: Setting; onSaved: () => void }) {
       </div>
       <div className="mt-2 text-xs text-muted"><span className="font-mono">{s.key}</span> · {s.isDefault ? 'Default in use' : `Updated ${date(s.updatedAt!)}`}</div>
       <ErrorText error={err} />
+      {stale && draft && draft.version !== s.version && (
+        <div className="mt-2 text-sm">
+          {s.fields.filter(f => form[f.name] !== initial[f.name]).map(f => (
+            <p key={f.name}>{tt('Saved value')} · {tt(f.label)}: {initial[f.name]}</p>
+          ))}
+          <Button size="sm" onClick={() => { setDraft(undefined); setErr(null); }}>{tt('Discard draft and load saved values')}</Button>
+        </div>
+      )}
     </Card>
   );
 }

@@ -134,9 +134,9 @@ describe('FR-ORG-005 / FR-DLD-003', () => {
       const list = (await api(admin).get(`/${kind}`)).body;
       const row = (list.items ?? list)[0];
       expect((await api(admin).delete(`/${kind}/${row.id}`)).status).toBe(404);
-      const off = await api(admin).patch(`/${kind}/${row.id}`, { isActive: false });
+      const off = await api(admin).patch(`/${kind}/${row.id}`, { version: row.version, isActive: false });
       expect(off.status).toBe(200);
-      expect((await api(admin).patch(`/${kind}/${row.id}`, { isActive: true })).status).toBe(200);
+      expect((await api(admin).patch(`/${kind}/${row.id}`, { version: off.body.version, isActive: true })).status).toBe(200);
     }
   });
   it('lists accept only declared filters (unknown or sort params are refused)', async () => {

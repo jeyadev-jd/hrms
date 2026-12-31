@@ -360,7 +360,7 @@ export function SalaryPreviewButton({ structureId }: { structureId: string }) {
 }
 
 /* ======================= Team attendance (HR / manager) ======================= */
-type DayRow = { employee: { id: string; code: string; name: string }; date: string; status: string; firstIn: string | null; lastOut: string | null; workedMinutes?: number; locked?: boolean };
+type DayRow = { version: number; employee: { id: string; code: string; name: string }; date: string; status: string; firstIn: string | null; lastOut: string | null; workedMinutes?: number; locked?: boolean };
 const DAY_STATUSES = ['present', 'absent', 'half_day', 'on_leave', 'holiday', 'weekly_off', 'on_duty'];
 
 /** FR-ATT-010/012: daily team view, HR correction, period lock. */
@@ -381,7 +381,7 @@ export function TeamAttendance() {
   const save = (e: React.FormEvent) => {
     e.preventDefault(); if (!edit) return;
     s.run(async () => {
-      await api(`/attendance/days/${edit.employee.id}/${edit.date}`, { method: 'PATCH', body: { reason: f.reason, ...(f.status && f.status !== edit.status && { status: f.status }), ...(f.firstIn && { firstIn: iso(edit.date, f.firstIn) }), ...(f.lastOut && { lastOut: iso(edit.date, f.lastOut) }) } });
+      await api(`/attendance/days/${edit.employee.id}/${edit.date}`, { method: 'PATCH', body: { version: edit.version, reason: f.reason, ...(f.status && f.status !== edit.status && { status: f.status }), ...(f.firstIn && { firstIn: iso(edit.date, f.firstIn) }), ...(f.lastOut && { lastOut: iso(edit.date, f.lastOut) }) } });
       toast.ok('Day corrected'); qc.invalidateQueries({ queryKey: ['daily'] }); setEdit(null);
     });
   };
@@ -542,25 +542,25 @@ export function GstSummary() {
 }
 
 /* ======================= Anomaly rules (Anomalies page) ======================= */
-type RuleRow = { code: string; params: Record<string, number>; isEnabled: boolean; location: { id: string; name: string } | null };
+type RuleRow = { version: number; code: string; params: Record<string, number>; isEnabled: boolean; location: { id: string; name: string } | null };
 /** FR-ANO-002: anomaly rule settings. */
 export function AnomalyRules() {
   const can = useCan();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['anomaly-rules'], queryFn: () => api<{ defaults: Record<string, Record<string, number>>; items: RuleRow[] }>('/anomaly-rules') });
-  const [edit, setEdit] = useState<{ code: string; isEnabled: boolean; params: Record<string, string> } | null>(null);
+  const [edit, setEdit] = useState<{ version?: number; code: string; isEnabled: boolean; params: Record<string, string> } | null>(null);
   const s = useSubmit();
   const save = (e: React.FormEvent) => {
     e.preventDefault(); if (!edit) return;
     s.run(async () => {
-      await api(`/anomaly-rules/${edit.code}`, { method: 'PUT', body: { locationId: null, isEnabled: edit.isEnabled, params: Object.fromEntries(Object.entries(edit.params).map(([k, v]) => [k, Number(v)])) } });
+      await api(`/anomaly-rules/${edit.code}`, { method: 'PUT', body: { version: edit.version, locationId: null, isEnabled: edit.isEnabled, params: Object.fromEntries(Object.entries(edit.params).map(([k, v]) => [k, Number(v)])) } });
       toast.ok('Rule saved'); qc.invalidateQueries({ queryKey: ['anomaly-rules'] }); setEdit(null);
     });
   };
   if (!q.data) return null;
   const rules = Object.entries(q.data.defaults).map(([code, def]) => {
     const o = q.data!.items.find((r) => r.code === code && !r.location);
-    return { code, isEnabled: o?.isEnabled ?? true, params: { ...def, ...(o?.params ?? {}) }, overridden: !!o };
+    return { code, version: o?.version, isEnabled: o?.isEnabled ?? true, params: { ...def, ...(o?.params ?? {}) }, overridden: !!o };
   });
   return (
     <Card pad={false} className="mt-5" title={tt("Rules")} sub="Company-wide settings. Flags never change attendance or pay.">
@@ -570,7 +570,7 @@ export function AnomalyRules() {
             <td className="font-semibold">{titleCase(r.code.toLowerCase())}</td>
             <td className="text-label text-muted">{Object.entries(r.params).map(([k, v]) => `${titleCase(k.replace(/([A-Z])/g, '_$1').toLowerCase())}: ${v}`).join(' · ') || '—'}</td>
             <td>{r.isEnabled ? <Badge tone="green">{tt("On")}</Badge> : <Badge>{tt("Off")}</Badge>}{r.overridden && <span className="ms-2 text-xs text-muted">{tt("custom")}</span>}</td>
-            <td className="text-end">{can('anomalies:update', 'all') && <Button size="sm" variant="ghost" onClick={() => { s.reset(); setEdit({ code: r.code, isEnabled: r.isEnabled, params: Object.fromEntries(Object.entries(r.params).map(([k, v]) => [k, String(v)])) }); }}>{tt("Edit")}</Button>}</td>
+            <td className="text-end">{can('anomalies:update', 'all') && <Button size="sm" variant="ghost" onClick={() => { s.reset(); setEdit({ version: r.version, code: r.code, isEnabled: r.isEnabled, params: Object.fromEntries(Object.entries(r.params).map(([k, v]) => [k, String(v)])) }); }}>{tt("Edit")}</Button>}</td>
           </tr>
         ))}
       </Table>
@@ -587,7 +587,7 @@ export function AnomalyRules() {
 }
 
 /* ======================= Letter templates (Configuration) ======================= */
-type Tpl = { id: string; code: string; name: string; docType: string; body: string; isActive: boolean };
+type Tpl = { version?: number; id: string; code: string; name: string; docType: string; body: string; isActive: boolean };
 const DOC_KINDS = ['offer_letter', 'appointment_letter', 'experience_letter', 'relieving_letter', 'other'];
 /** FR-LET-001/002: letter templates. */
 export function LetterTemplates() {
@@ -599,7 +599,7 @@ export function LetterTemplates() {
   const save = (e: React.FormEvent) => {
     e.preventDefault(); if (!edit) return;
     s.run(async () => {
-      await api(`/letter-templates/${edit.code}`, { method: 'PUT', body: { name: edit.name, body: edit.body, docType: edit.docType, isActive: edit.isActive } });
+      await api(`/letter-templates/${edit.code}`, { method: 'PUT', body: { version: edit.version, name: edit.name, body: edit.body, docType: edit.docType, isActive: edit.isActive } });
       toast.ok('Template saved'); qc.invalidateQueries({ queryKey: ['letter-templates'] }); setEdit(null);
     });
   };

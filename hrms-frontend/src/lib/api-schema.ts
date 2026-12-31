@@ -4530,11 +4530,7 @@ export interface ApiPaths {
   "/roles/{id}/permissions": {
     put: {
       query: Record<string, never>;
-      body: ({
-        resource: "users" | "roles" | "settings" | "employees" | "employee_sensitive" | "org" | "attendance" | "shifts" | "leave_requests" | "leave_policies" | "anomalies" | "documents" | "reports" | "audit" | "approval_flows" | "payroll_config" | "salary_structures" | "payroll_runs" | "payslips" | "reimbursements" | "letters" | "announcements" | "imports" | "overtime" | "probation" | "privacy" | "tax_declarations" | "policies" | "holidays" | "weekly_offs" | "assets" | "training" | "performance" | "recruitment" | "leave_on_behalf";
-        action: "create" | "read" | "update" | "delete" | "approve" | "export" | "finalise" | "mark_paid";
-        scope: "own" | "team" | "dept" | "all";
-      })[] | {
+      body: {
         permissions: ({
           resource: "users" | "roles" | "settings" | "employees" | "employee_sensitive" | "org" | "attendance" | "shifts" | "leave_requests" | "leave_policies" | "anomalies" | "documents" | "reports" | "audit" | "approval_flows" | "payroll_config" | "salary_structures" | "payroll_runs" | "payslips" | "reimbursements" | "letters" | "announcements" | "imports" | "overtime" | "probation" | "privacy" | "tax_declarations" | "policies" | "holidays" | "weekly_offs" | "assets" | "training" | "performance" | "recruitment" | "leave_on_behalf";
           action: "create" | "read" | "update" | "delete" | "approve" | "export" | "finalise" | "mark_paid";
@@ -4741,6 +4737,7 @@ export interface ApiPaths {
           otThresholdMin: number;
           crossesMidnight: boolean;
           isActive: boolean;
+          version: number;
         }[];
       };
     };
@@ -4765,6 +4762,7 @@ export interface ApiPaths {
         otThresholdMin: number;
         crossesMidnight: boolean;
         isActive: boolean;
+        version: number;
       };
     };
   };

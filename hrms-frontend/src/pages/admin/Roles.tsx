@@ -24,15 +24,16 @@ export default function Roles() {
   const [sel, setSel] = useState<string>('');
   const role = roles.data?.items.find((r) => r.id === sel) ?? roles.data?.items[0];
   const [grid, setGrid] = useState<Record<string, string>>({});
+  const [draftRole, setDraftRole] = useState<Role>();
   const [dirty, setDirty] = useState(false);
   const [newRole, setNewRole] = useState(false);
   const [nr, setNr] = useState({ name: '', description: '', requiresMfa: false });
   const editable = can('roles:update', 'all');
 
-  useEffect(() => { if (role) { setGrid(Object.fromEntries(role.permissions.map((p) => [`${p.resource}:${p.action}`, p.scope]))); setDirty(false); } }, [role]);
+  useEffect(() => { if (role && (!dirty || role.id !== draftRole?.id)) { setDraftRole(role); setGrid(Object.fromEntries(role.permissions.map((p) => [`${p.resource}:${p.action}`, p.scope]))); setDirty(false); } }, [role, dirty, draftRole]);
   const save = async () => {
     try {
-      await api(`/roles/${role!.id}/permissions`, { method: 'PUT', body: { version: role!.version, permissions: Object.entries(grid).filter(([, s]) => s).map(([k, scope]) => { const [resource, action] = k.split(':'); return { resource, action, scope }; }) } });
+      await api(`/roles/${role!.id}/permissions`, { method: 'PUT', body: { version: draftRole?.version, permissions: Object.entries(grid).filter(([, s]) => s).map(([k, scope]) => { const [resource, action] = k.split(':'); return { resource, action, scope }; }) } });
       toast.ok('Permissions saved'); setDirty(false); qc.invalidateQueries({ queryKey: ['roles'] });
     } catch (e) { toast.err(e); }
   };

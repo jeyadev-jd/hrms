@@ -36,20 +36,26 @@ function MyDeclaration() {
   const { data } = useQuery({ queryKey: ['decl', year], queryFn: () => api<Mine>(`/me/tax-declarations/${year}`) });
   const d = data?.declaration;
   const empty = { regime: 'new' as 'old' | 'new', prevEmployerIncome: '0', prevEmployerTds: '0', rentPaidAnnual: '0', metroCity: false, sections: {} as Record<string, string> };
-  const [f, setF] = useState(empty);
+  const [f, loadForm] = useState(empty);
+  const [draft, setDraft] = useState<{ year: number; version?: number }>();
+  const setF = (next: typeof empty) => {
+    setDraft(current => current ?? { year, version: d?.version });
+    loadForm(next);
+  };
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    setF(d ? { regime: d.regime, prevEmployerIncome: String(d.prevEmployerIncome), prevEmployerTds: String(d.prevEmployerTds), rentPaidAnnual: String(d.rentPaidAnnual), metroCity: d.metroCity, sections: Object.fromEntries(Object.entries(d.sections).map(([k, v]) => [k, String(v)])) } : empty);
+    if (draft?.year === year) return;
+    loadForm(d ? { regime: d.regime, prevEmployerIncome: String(d.prevEmployerIncome), prevEmployerTds: String(d.prevEmployerTds), rentPaidAnnual: String(d.rentPaidAnnual), metroCity: d.metroCity, sections: Object.fromEntries(Object.entries(d.sections).map(([k, v]) => [k, String(v)])) } : empty);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [d?.id, d?.version]);
+  }, [year, d?.id, d?.version, draft]);
 
   const submit = async () => {
     setBusy(true); setErr(null);
     const sections = f.regime === 'old' ? Object.fromEntries(Object.entries(f.sections).filter(([, v]) => Number(v) > 0).map(([k, v]) => [k, Number(v)])) : {};
     try {
-      await api(`/me/tax-declarations/${year}`, { method: 'PUT', body: { regime: f.regime, prevEmployerIncome: Number(f.prevEmployerIncome), prevEmployerTds: Number(f.prevEmployerTds), rentPaidAnnual: Number(f.rentPaidAnnual), metroCity: f.metroCity, sections, ...(d && { version: d.version }) } });
-      toast.ok('Submitted'); qc.invalidateQueries({ queryKey: ['decl'] });
+      await api(`/me/tax-declarations/${year}`, { method: 'PUT', body: { regime: f.regime, prevEmployerIncome: Number(f.prevEmployerIncome), prevEmployerTds: Number(f.prevEmployerTds), rentPaidAnnual: Number(f.rentPaidAnnual), metroCity: f.metroCity, sections, version: draft ? draft.version : d?.version } });
+      toast.ok('Submitted'); setDraft(undefined); qc.invalidateQueries({ queryKey: ['decl'] });
     } catch (e) { setErr(e); } finally { setBusy(false); }
   };
   const num = (k: 'prevEmployerIncome' | 'prevEmployerTds' | 'rentPaidAnnual') => ({ value: f[k], onChange: (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value }), type: 'number', min: 0, className: 'num' });
@@ -58,7 +64,7 @@ function MyDeclaration() {
     <Card title={data?.yearLabel ?? 'Tax year'} action={
       <div className="flex flex-wrap items-center gap-2">
         {d && <Status value={d.status} />}
-        <Select aria-label={tt("Tax year")} value={year} onChange={(e) => setYear(Number(e.target.value))} className="w-48">
+        <Select aria-label={tt("Tax year")} value={year} onChange={(e) => { setDraft(undefined); setYear(Number(e.target.value)); }} className="w-48">
           {[cur, cur - 1].map((y) => <option key={y} value={y}>{y >= 2026 ? 'Tax year' : 'FY'} {y}-{String(y + 1).slice(2)}</option>)}
         </Select>
       </div>}>

@@ -175,7 +175,7 @@ const shiftBody = z.object({
   name: reqStr(60), startTime: hhmm, endTime: hhmm, breakMinutes: z.number().int().min(0).max(240).default(0),
   graceMinutes: z.number().int().min(0).max(120).default(0), otThresholdMin: z.number().int().min(0).max(480).default(30), crossesMidnight: z.boolean().optional(),
 }).strict();
-const shiftDto = (s: Prisma.ShiftGetPayload<object>) => ({ id: s.publicId, name: s.name, startTime: s.startTime, endTime: s.endTime, breakMinutes: s.breakMinutes, graceMinutes: s.graceMinutes, otThresholdMin: s.otThresholdMin, crossesMidnight: s.crossesMidnight, isActive: s.isActive });
+const shiftDto = (s: Prisma.ShiftGetPayload<object>) => ({ id: s.publicId, version: s.version, name: s.name, startTime: s.startTime, endTime: s.endTime, breakMinutes: s.breakMinutes, graceMinutes: s.graceMinutes, otThresholdMin: s.otThresholdMin, crossesMidnight: s.crossesMidnight, isActive: s.isActive });
 
 attendanceRouter.get('/shifts', permit('shifts:read'), async (_req, res) => {
   res.json({ items: (await prisma.shift.findMany({ orderBy: { name: 'asc' } })).map(shiftDto) });

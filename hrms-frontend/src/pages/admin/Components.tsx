@@ -7,7 +7,7 @@ import { Button, Card, Table, Field, Input, Select, Modal, ErrorText, Badge, Ske
 import { toast } from '../../components/toast';
 import { tt } from '../../lib/i18n';
 
-type Comp = { id: string; code: string; name: string; kind: string; calc: 'fixed' | 'percent_of_basic' | 'balance' | 'formula'; formula: string | null; percent: number | null; sortOrder: number; isActive: boolean };
+type Comp = { version: number; id: string; code: string; name: string; kind: string; calc: 'fixed' | 'percent_of_basic' | 'balance' | 'formula'; formula: string | null; percent: number | null; sortOrder: number; isActive: boolean };
 
 /**
  * FR-CFG-003: company salary components and their rules. A formula may use CTC, CTC_M (CTC / 12) and components
@@ -61,7 +61,7 @@ function EditComponent({ c, onClose, onSaved }: { c: Comp; onClose: () => void; 
     e.preventDefault(); setBusy(true); setErr(null);
     try {
       await api(`/salary-components/${c.id}`, { method: 'PATCH', body: {
-        name: f.name, calc: f.calc, sortOrder: f.sortOrder, isActive: f.isActive,
+        version: c.version, name: f.name, calc: f.calc, sortOrder: f.sortOrder, isActive: f.isActive,
         formula: f.calc === 'formula' ? f.formula : null, percent: f.calc === 'percent_of_basic' ? f.percent : null,
       } });
       toast.ok('Saved'); onSaved();

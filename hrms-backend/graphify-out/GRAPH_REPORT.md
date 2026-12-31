@@ -1,11 +1,11 @@
 # Graph Report - .  (2026-12-27)
 
 ## Corpus Check
-- 228 files · ~0 words
+- 229 files · ~0 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 2108 nodes · 4794 edges · 131 communities (116 shown, 15 thin omitted)
+- 2112 nodes · 4824 edges · 131 communities (116 shown, 15 thin omitted)
 - Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 155 edges (avg confidence: 0.81)
 - Token cost: 0 input · 0 output
 
@@ -660,3 +660,8 @@ _Questions this graph is uniquely positioned to answer:_
   _683 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Community 0` be split into smaller, more focused modules?**
   _Cohesion score 0.0726775956284153 - nodes in this community are weakly interconnected._
+## NK-8 · FR-VAL-008
+Existing edits require a matching version. Talent and tax declaration writes lock the record before comparing. Migration 20261231001200 adds Shift.version and seven update triggers. See tests/gm-gaps.test.ts.
+
+## NK-8 frontend
+FR-VAL-008: carry edit versions, preserve drafts and report conflicts. Updated role grant request contract.

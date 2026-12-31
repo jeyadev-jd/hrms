@@ -8,7 +8,7 @@ import { toast } from '../../components/toast';
 import { tt } from '../../lib/i18n';
 
 type Pack = { code: string; name: string; country: string; currency: string; version: string; settlementDue: { days: number; workingDays: boolean }; claimTax: { label: string } | null; files: { code: string; label: string }[]; calculators: { code: string; label: string; obligation: string | null; isDefault: boolean }[] };
-type Entity = { id: string; code: string; name: string; country: string; pack: string; packFrom: string; currency: string; weekendDays: number[]; registrations: Record<string, string>; calculatorChoices: Record<string, string>; isActive: boolean };
+type Entity = { version: number; id: string; code: string; name: string; country: string; pack: string; packFrom: string; currency: string; weekendDays: number[]; registrations: Record<string, string>; calculatorChoices: Record<string, string>; isActive: boolean };
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 /** Registration fields each pack asks for. Free keys are allowed too. */
 const REG_FIELDS: Record<string, [string, string][]> = {
@@ -71,7 +71,7 @@ function EntityModal({ entity, packs, onClose, onSaved }: { entity: Entity | nul
     setErr(null);
     const registrations = Object.fromEntries(Object.entries(f.registrations).filter(([, v]) => v));
     const body = entity
-      ? { name: f.name, ...(f.pack !== entity.pack ? { pack: f.pack, packFrom: f.packFrom } : {}), weekendDays: f.weekendDays, registrations, calculatorChoices: f.calculatorChoices, isActive: f.isActive }
+      ? { version: entity.version, name: f.name, ...(f.pack !== entity.pack ? { pack: f.pack, packFrom: f.packFrom } : {}), weekendDays: f.weekendDays, registrations, calculatorChoices: f.calculatorChoices, isActive: f.isActive }
       : { code: f.code, name: f.name, pack: f.pack, ...(f.packFrom ? { packFrom: f.packFrom } : {}), weekendDays: f.weekendDays, registrations, calculatorChoices: f.calculatorChoices };
     try { await api(entity ? `/legal-entities/${entity.id}` : '/legal-entities', { method: entity ? 'PATCH' : 'POST', body }); toast.ok('Saved'); onSaved(); } catch (e) { setErr(e); }
   };

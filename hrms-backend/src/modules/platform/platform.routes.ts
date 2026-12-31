@@ -97,9 +97,10 @@ platformRouter.put('/settings/:key', permit('settings:update'), async (req, res)
   const b = parse(z.object({ value: settingSchema(def), validFrom: ymdStr.optional(), ...versionField }).strict(), req.body);
   await withTx(async (tx) => {
     const before = await tx.setting.findUnique({ where: { key } });
-    if (before) await expectVersion(tx, 'settings', Prisma.sql`key = ${key}`, b.version);
+    await expectVersion(tx, 'settings', Prisma.sql`key = ${key}`, b.version);
     const data = { value: b.value as Prisma.InputJsonValue, validFrom: b.validFrom ? toDate(b.validFrom) : new Date(), updatedBy: req.auth!.userId };
-    await tx.setting.upsert({ where: { key }, create: { key, ...data }, update: data });
+    if (before) await tx.setting.update({ where: { key }, data });
+    else await tx.setting.create({ data: { key, ...data } });
     await recordRevision(tx, 'setting', key, b.value, data.validFrom, req.auth!.userId); // D-06
     await audit(tx, req.auth!, meta(req), { action: 'update', module: 'settings', entityId: key, oldValue: before?.value ?? null, newValue: b });
   });
@@ -130,8 +131,10 @@ platformRouter.put('/notification-templates/:code', permit('settings:update'), a
   const { version, ...b } = parse(z.object({ subject: z.string().trim().min(1).max(200).regex(/^[^\r\n]*$/, 'one line only'), body: z.string().trim().min(1).max(5000), ...versionField }).strict(), req.body);
   const out = await withTx(async (tx) => {
     const before = await tx.notificationTemplate.findUnique({ where: { code } });
-    if (before) await expectVersion(tx, 'notification_templates', Prisma.sql`code = ${code}`, version);
-    const t = await tx.notificationTemplate.upsert({ where: { code }, create: { code, channel: 'email', ...b }, update: b });
+    await expectVersion(tx, 'notification_templates', Prisma.sql`code = ${code}`, version);
+    const t = before
+      ? await tx.notificationTemplate.update({ where: { code }, data: b })
+      : await tx.notificationTemplate.create({ data: { code, channel: 'email', ...b } });
     await audit(tx, req.auth!, meta(req), { action: before ? 'update' : 'create', module: 'notification_template', entityId: code, oldValue: before ? { subject: before.subject } : undefined, newValue: { subject: b.subject } });
     return t;
   });

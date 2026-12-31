@@ -7,7 +7,7 @@ import { toast } from '../../components/toast';
 import { call } from '../../lib/api-client';
 import { tt } from '../../lib/i18n';
 
-type Tpl = { code: string; channel: string; subject: string; body: string };
+type Tpl = { version?: number; code: string; channel: string; subject: string; body: string };
 
 /** N-10 / FR-NOT-004: email wording per notification type. No template = the built-in text is sent. */
 export default function Templates() {
@@ -21,7 +21,7 @@ export default function Templates() {
   const refresh = () => qc.invalidateQueries({ queryKey: ['notification-templates'] });
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); if (!edit) return; setBusy(true); setErr(null);
-    try { await call('/notification-templates/{code}', 'put', { path: { code: encodeURIComponent(edit.code) }, body: { subject: edit.subject, body: edit.body } }); toast.ok('Template saved'); refresh(); setEdit(null); }
+    try { await call('/notification-templates/{code}', 'put', { path: { code: encodeURIComponent(edit.code) }, body: { version: edit.version, subject: edit.subject, body: edit.body } }); toast.ok('Template saved'); refresh(); setEdit(null); }
     catch (e) { setErr(e); } finally { setBusy(false); }
   };
   const remove = async (code: string) => {

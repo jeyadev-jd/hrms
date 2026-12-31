@@ -147,12 +147,14 @@ export async function periodLocked(tx: Tx, date: string, employeeId: bigint) {
 export async function correctDay(ctx: AuthContext, m: RequestMeta, employeeId: bigint, date: string, patch: { status?: DayStatus; firstIn?: Date; lastOut?: Date }, reason: string, version?: number) {
   return withTx(async (tx) => {
     // D-07: lock the day row and compare versions before correcting it.
-    await expectVersion(tx, 'attendance_days', Prisma.sql`employee_id = ${employeeId} AND date = ${toDate(date)}::date`, version);
+    const current = await expectVersion(tx, 'attendance_days', Prisma.sql`employee_id = ${employeeId} AND date = ${toDate(date)}::date`, version);
     const before = await tx.attendanceDay.findUnique({ where: { employeeId_date: { employeeId, date: toDate(date) } } });
     if (before?.isLocked || (await periodLocked(tx, date, employeeId))) throw unprocessable('Attendance for this period is locked', 'LOCKED');
     const worked = patch.firstIn && patch.lastOut ? minutesBetween(patch.firstIn, patch.lastOut) : undefined;
     const data = { ...patch, ...(worked !== undefined ? { workedMinutes: Math.max(0, worked) } : {}) };
-    const row = await tx.attendanceDay.upsert({ where: { employeeId_date: { employeeId, date: toDate(date) } }, create: { employeeId, date: toDate(date), status: 'absent', ...data }, update: data });
+    const row = current !== null && before
+      ? await tx.attendanceDay.update({ where: { id: before.id }, data })
+      : await tx.attendanceDay.create({ data: { employeeId, date: toDate(date), status: 'absent', ...data } });
     await audit(tx, ctx, m, { action: 'correct', module: 'attendance', entityId: `${employeeId}:${date}`, oldValue: before, newValue: { ...data, reason } });
     return row;
   });

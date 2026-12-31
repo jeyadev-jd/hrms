@@ -53,3 +53,8 @@ export function futureWeekday(ahead: number): string {
 /** Raw-body upload (documents, imports). */
 export const upload = (s: Session, url: string, data: Buffer) =>
   request(app).post(`/api/v1${url}`).set('Authorization', `Bearer ${s.token}`).set('Content-Type', 'application/octet-stream').send(data);
+
+// D-07: test fixture for a fresh edit of an existing or default setting.
+export async function settingVersion(key: string) {
+  return (await prisma.setting.findUnique({ where: { key }, select: { version: true } }))?.version;
+}
