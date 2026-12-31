@@ -21,11 +21,11 @@ export default function Templates() {
   const refresh = () => qc.invalidateQueries({ queryKey: ['notification-templates'] });
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); if (!edit) return; setBusy(true); setErr(null);
-    try { await call('/notification-templates/{code}', 'put', { path: { code: encodeURIComponent(edit.code) }, body: { subject: edit.subject, body: edit.body } }); toast.ok('Template saved'); refresh(); setEdit(null); }
+    try { await call('/notification-templates/{code}', 'put', { path: { code: edit.code }, body: { subject: edit.subject, body: edit.body } }); toast.ok('Template saved'); refresh(); setEdit(null); }
     catch (e) { setErr(e); } finally { setBusy(false); }
   };
   const remove = async (code: string) => {
-    try { await call('/notification-templates/{code}', 'delete', { path: { code: encodeURIComponent(code) } }); toast.ok('Back to the built-in text'); refresh(); } catch (e) { toast.err(e); }
+    try { await call('/notification-templates/{code}', 'delete', { path: { code } }); toast.ok('Back to the built-in text'); refresh(); } catch (e) { toast.err(e); }
   };
   const used = new Set(data?.items.map((t) => t.code));
   const free = (data?.knownTypes ?? []).filter((t) => !used.has(t));

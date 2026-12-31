@@ -53,7 +53,7 @@ export default function Statutory() {
       </Card>
 
       <div className="grid gap-4 min-[108rem]:grid-cols-2">
-        <Card pad={false} title={tt("Professional tax")} action={<div className="flex flex-wrap justify-end gap-2"><Select aria-label={tt("State")} value={st} onChange={(e) => setState(e.target.value)} className="w-44">{states.map((s) => <option key={s}>{s}</option>)}</Select><Button variant="primary" disabled={!st} onClick={() => run(() => call('/payroll/statutory/pt/{state}', 'put', { path: { state: encodeURIComponent(st) }, body: pt.map(({ state: _s, gender, ...r }) => ({ ...r, ...(gender ? { gender } : {}) })) }))}>{tt("Save")}</Button></div>}>
+        <Card pad={false} title={tt("Professional tax")} action={<div className="flex flex-wrap justify-end gap-2"><Select aria-label={tt("State")} value={st} onChange={(e) => setState(e.target.value)} className="w-44">{states.map((s) => <option key={s}>{s}</option>)}</Select><Button variant="primary" disabled={!st} onClick={() => run(() => call('/payroll/statutory/pt/{state}', 'put', { path: { state: st }, body: pt.map(({ state: _s, gender, ...r }) => ({ ...r, ...(gender ? { gender } : {}) })) }))}>{tt("Save")}</Button></div>}>
           <Table head={['Monthly gross from', 'To', 'PT / month', 'Only month', '']}>
             {pt.map((r, i) => {
               const set = (p: Partial<Pt>) => setPt(pt.map((x, j) => (j === i ? { ...x, ...p } : x)));
