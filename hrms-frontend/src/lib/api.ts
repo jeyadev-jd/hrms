@@ -1,3 +1,4 @@
+import { tt } from './i18n';
 import { useAuth } from './auth';
 
 export class ApiError extends Error {
@@ -74,20 +75,54 @@ async function authenticatedRequest(send: (token: string | null) => Promise<Resp
 
 type Opts = { method?: string; body?: unknown; idempotent?: boolean; raw?: boolean };
 
+// D-07: coalesce double clicks and keep only a digest and key after an uncertain response.
+type Submission = { key: string; expires: number; pending?: Promise<unknown> };
+const submissions = new Map<string, Submission>();
+useAuth.subscribe((state, previous) => {
+  if (state.me?.id !== previous.me?.id || !state.token) submissions.clear();
+});
+
 export async function api<T = unknown>(path: string, opts: Opts = {}): Promise<T> {
+  const body = opts.body === undefined ? undefined : JSON.stringify(opts.body);
+  if (!opts.idempotent) return send<T>(path, opts, body);
+  const owner = useAuth.getState().me?.id;
+  const bytes = new TextEncoder().encode(JSON.stringify([owner, opts.method, path, body]));
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  if (owner !== useAuth.getState().me?.id) throw new ApiError(401, 'SESSION_CHANGED', tt('Session changed'));
+  const id = Array.from(new Uint8Array(digest)).join('-');
+  const now = Date.now();
+  for (const [k, entry] of submissions) if (!entry.pending && entry.expires <= now) submissions.delete(k);
+  const entry: Submission = submissions.get(id) ?? { key: crypto.randomUUID(), expires: now + 86_400_000 };
+  if (entry.pending) return entry.pending as Promise<T>;
+  submissions.set(id, entry);
+  const forget = () => { if (submissions.get(id) === entry) submissions.delete(id); };
+  entry.pending = send<T>(path, opts, body, entry.key);
+  try {
+    const result = await entry.pending;
+    forget();
+    return result as T;
+  } catch (error) {
+    if (error instanceof ApiError && error.status < 500 && error.code !== 'IDEMPOTENCY_IN_PROGRESS'
+      && error.status !== 408 && error.status !== 429) forget();
+    throw error;
+  } finally {
+    entry.pending = undefined;
+  }
+}
+
+async function send<T>(path: string, opts: Opts, body: string | undefined, key?: string): Promise<T> {
   const headers: Record<string, string> = {};
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   // FR-VAL-007: a retry of this submission uses the same key.
-  if (opts.idempotent) headers['Idempotency-Key'] = crypto.randomUUID();
-  const body = opts.body === undefined ? undefined : JSON.stringify(opts.body);
-  const send = (token: string | null) => fetch(`${BASE}${path}`, {
+  if (key) headers['Idempotency-Key'] = key;
+  const request = (token: string | null) => fetch(`${BASE}${path}`, {
     method: opts.method ?? 'GET', body, credentials: 'same-origin',
     headers: { ...headers, ...(token && { Authorization: `Bearer ${token}` }) },
   });
   const changesCookie = ['/auth/login', '/auth/mfa/verify', '/auth/change-password'].includes(path);
   if (changesCookie) await signingOut;
-  const res = changesCookie ? await withCookieLock(() => send(state().token))
-    : path.startsWith('/auth/') ? await send(state().token) : await authenticatedRequest(send);
+  const res = changesCookie ? await withCookieLock(() => request(state().token))
+    : path.startsWith('/auth/') ? await request(state().token) : await authenticatedRequest(request);
   if (!res.ok) {
     const b = await res.json().catch(() => ({}));
     throw new ApiError(res.status, b.code ?? 'ERROR', b.message ?? (res.status === 500 ? `Something went wrong (ref ${b.requestId ?? '-'})` : 'Request failed'), b.fields);
