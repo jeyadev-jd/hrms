@@ -151,26 +151,43 @@ export default function Shell() {
 }
 
 function GlobalSearch() {
+  const can = useCan();
   const [q, setQ] = useState('');
   const [focus, setFocus] = useState(false);
-  const { data } = useQuery({
-    queryKey: ['directory', q], enabled: q.trim().length >= 2,
-    queryFn: () => call('/directory', 'get', { query: { q, pageSize: 6 } }),
+  const [selected, setSelected] = useState<string | null>(null);
+  const me = useAuth((s) => s.me);
+  const term = q.trim();
+  const { data, isLoading } = useQuery({
+    queryKey: ['directory', term], enabled: focus && term.length >= 2,
+    queryFn: () => call('/directory', 'get', { query: { q: term, pageSize: 6 } }),
   });
+  const close = () => { setFocus(false); setSelected(null); };
   return (
-    <div className="relative min-w-0 flex-1 max-w-md">
+    <div className="relative min-w-0 flex-1 max-w-md"
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) close(); }}
+      onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>
       <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-      <input value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setFocus(true)} onBlur={() => setTimeout(() => setFocus(false), 150)}
+      <input value={q} maxLength={100} onChange={(e) => { setQ(e.target.value); setSelected(null); setFocus(true); }} onFocus={() => setFocus(true)}
         placeholder={tt("Search people")} aria-label={tt("Search people")}
         className="h-10 w-full rounded-lg border border-line bg-canvas ps-9 pe-3 text-sm transition-all placeholder:text-muted focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand/15" />
-      {focus && q.length >= 2 && (
+      {focus && term.length >= 2 && (
         <div className="fixed inset-x-(--gutter) top-16 max-h-[60dvh] sm:absolute sm:inset-x-0 sm:top-12 animate-pop-in overflow-y-auto rounded-xl border border-line bg-white py-1 shadow-[var(--shadow-pop)]">
-          {data?.items.length ? data.items.map((p) => (
-            <div key={p.id} className="flex items-center gap-3 px-3 py-2 hover:bg-brand-50">
+          {data?.items.length ? data.items.map((p) => {
+            const profile = me?.employee?.id === p.id ? '/profile' : can('employees:read', 'all') ? `/employees/${p.id}` : null;
+            const content = <>
               <Avatar name={p.name} />
               <div className="min-w-0"><div className="truncate font-semibold">{p.name}</div><div className="truncate text-xs text-muted">{[p.designation, p.department].filter(Boolean).join(' · ')}</div></div>
-            </div>
-          )) : <div className="px-3 py-3 text-muted">{tt("No employees found")}</div>}
+            </>;
+            const className = 'flex w-full items-center gap-3 px-3 py-2 text-start hover:bg-brand-50 focus-visible:bg-brand-50';
+            return profile ? <Link key={p.id} to={profile} className={className} onClick={() => { setQ(''); close(); }}>{content}</Link> :
+              <div key={p.id}>
+                <button type="button" className={className} aria-expanded={selected === p.id}
+                  onClick={() => setSelected(selected === p.id ? null : p.id)}>{content}</button>
+                {selected === p.id && <div className="px-3 pb-2 text-sm">
+                  {p.workEmail ? <a className="break-all text-brand-700 underline" href={`mailto:${p.workEmail}`}>{p.workEmail}</a> : tt("No work email")}
+                </div>}
+              </div>;
+          }) : <div className="px-3 py-3 text-muted">{isLoading ? tt("Loading…") : tt("No employees found")}</div>}
         </div>
       )}
     </div>

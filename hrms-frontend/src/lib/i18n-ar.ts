@@ -432,6 +432,7 @@ export const AR: Record<string, string> = {
   "Search by email": "بحث بالبريد",
   "Search employees": "بحث عن موظفين",
   "Search people": "بحث عن أشخاص",
+  "No work email": "لا يوجد بريد عمل",
   "Search users": "بحث عن مستخدمين",
   "Section": "القسم",
   "Send": "إرسال",
