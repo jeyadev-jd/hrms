@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, qs, uploadFile, type Paged } from '../lib/api';
+import { api, openFileLink, qs, uploadFile, type Paged } from '../lib/api';
 import { useCan } from '../lib/auth';
 import { date, inr } from '../lib/format';
 import { Button, Input, Select, Field, Card, Status, PageHeader, Table, ErrorText, Pager } from '../components/ui';
@@ -18,21 +18,23 @@ type Mine = { declaration: Decl | null; sections: string[]; limits: Record<strin
 export default function TaxDeclaration() {
   const can = useCan();
   const reviewer = can('tax_declarations:approve', 'all');
+  const [currentYear] = useState(() => {
+    const now = new Date();
+    return now.getFullYear() - (now.getMonth() < 3 ? 1 : 0);
+  });
+  const [year, setYear] = useState(currentYear);
   return (
     <>
       <PageHeader title={tt("Tax declaration")} sub="Payroll uses approved declarations to calculate TDS." />
-      <MyDeclaration />
-      <Proofs />
+      <MyDeclaration key={year} currentYear={currentYear} year={year} setYear={setYear} />
+      <Proofs key={year} year={year} />
       {reviewer && <Review />}
     </>
   );
 }
 
-function MyDeclaration() {
+function MyDeclaration({ currentYear, year, setYear }: { currentYear: number; year: number; setYear: (year: number) => void }) {
   const qc = useQueryClient();
-  const [now] = useState(() => new Date());
-  const cur = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
-  const [year, setYear] = useState(cur);
   const { data } = useQuery({ queryKey: ['decl', year], queryFn: () => api<Mine>(`/me/tax-declarations/${year}`) });
   const d = data?.declaration;
   const empty = { regime: 'new' as 'old' | 'new', prevEmployerIncome: '0', prevEmployerTds: '0', rentPaidAnnual: '0', metroCity: false, sections: {} as Record<string, string> };
@@ -59,7 +61,7 @@ function MyDeclaration() {
       <div className="flex flex-wrap items-center gap-2">
         {d && <Status value={d.status} />}
         <Select aria-label={tt("Tax year")} value={year} onChange={(e) => setYear(Number(e.target.value))} className="w-48">
-          {[cur, cur - 1].map((y) => <option key={y} value={y}>{y >= 2026 ? 'Tax year' : 'FY'} {y}-{String(y + 1).slice(2)}</option>)}
+          {[currentYear, currentYear - 1].map((y) => <option key={y} value={y}>{y >= 2026 ? tt("Tax year") : 'FY'} {y}-{String(y + 1).slice(2)}</option>)}
         </Select>
       </div>}>
       {d?.status === 'rejected' && d.reviewNote && <p className="mb-3 text-label text-danger">Returned: {d.reviewNote}</p>}
@@ -95,22 +97,31 @@ function MyDeclaration() {
 type Proof = { id: string; fileName: string; section: string | null; amount: number | null; createdAt: string; url: string };
 
 /** N-08: proof documents (rent receipts, 80C statements) attached to this year's declaration. */
-function Proofs() {
+function Proofs({ year }: { year: number }) {
   const qc = useQueryClient();
-  const [now] = useState(() => new Date());
-  const year = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
   const meta = useQuery({ queryKey: ['decl', year], queryFn: () => api<Mine>(`/me/tax-declarations/${year}`) });
-  const list = useQuery({ queryKey: ['decl-proofs', year], queryFn: () => api<{ items: Proof[] }>(`/me/tax-declarations/${year}/proofs`) });
+  const list = useQuery({ queryKey: ['decl-proofs', year], queryFn: () => call('/me/tax-declarations/{year}/proofs', 'get', { path: { year: String(year) } }) as Promise<{ items: Proof[] }> });
   const [section, setSection] = useState('80C');
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
+  const [opening, setOpening] = useState<string | null>(null);
+  const openProof = async (id: string) => {
+    setOpening(id);
+    setErr(null);
+    try {
+      const fresh = await list.refetch({ throwOnError: true });
+      const proof = fresh.data?.items.find((p) => p.id === id);
+      if (!proof) throw new Error(tt("Proof is no longer available."));
+      openFileLink(proof.url);
+    } catch (e) { setErr(e); } finally { setOpening(null); }
+  };
   const upload = async (file: File | undefined) => {
     if (!file) return;
     setBusy(true); setErr(null);
     try {
       await uploadFile(`/me/tax-declarations/${year}/proofs?${new URLSearchParams({ section, amount: amount || '0', fileName: file.name })}`, file);
-      toast.ok('Proof uploaded'); setAmount(''); qc.invalidateQueries({ queryKey: ['decl-proofs'] });
+      toast.ok('Proof uploaded'); setAmount(''); void qc.invalidateQueries({ queryKey: ['decl-proofs', year] });
     } catch (e) { setErr(e); } finally { setBusy(false); }
   };
   const sections = [...(meta.data?.sections ?? []), 'HRA', 'PREV_EMPLOYER'];
@@ -131,7 +142,7 @@ function Proofs() {
       <Table head={['File', 'Section', 'Amount', 'Uploaded']} loading={list.isLoading} empty={!list.data?.items.length} emptyText="No proofs yet">
         {list.data?.items.map((p) => (
           <tr key={p.id}>
-            <td data-label={tt("File")}><a className="text-brand-700 hover:underline" href={p.url} rel="noopener">{p.fileName}</a></td>
+            <td data-label={tt("File")}><Button variant="ghost" size="sm" disabled={opening !== null} loading={opening === p.id} onClick={() => void openProof(p.id)}>{p.fileName}</Button></td>
             <td data-label={tt("Section")}>{p.section}</td>
             <td data-label={tt("Amount")} className="num">{p.amount !== null ? inr(p.amount) : '—'}</td>
             <td data-label={tt("Uploaded")}>{date(p.createdAt)}</td>
