@@ -69,9 +69,16 @@ workforceRouter.post('/overtime-requests/:id/cancel', permit('overtime:create'),
   await withTx(async (tx) => {
     const r = await tx.overtimeRequest.findUnique({ where: { publicId: id } });
     if (!r || r.employeeId !== req.auth!.employeeId) throw notFound('Request');
-    if (r.status !== 'pending') throw conflict('Only pending requests can be cancelled');
-    await tx.overtimeRequest.update({ where: { id: r.id }, data: { status: 'cancelled' } });
+    // FR-AUD-001/002: only the transaction that cancels a pending request records the change.
+    const changed = await tx.overtimeRequest.updateMany({
+      where: { id: r.id, status: 'pending' }, data: { status: 'cancelled' },
+    });
+    if (!changed.count) throw conflict('Only pending requests can be cancelled');
     await cancelApproval(tx, { overtimeId: r.id });
+    await audit(tx, req.auth!, meta(req), {
+      action: 'cancel', module: 'overtime', entityId: r.publicId,
+      oldValue: { status: 'pending' }, newValue: { status: 'cancelled' },
+    });
   });
   res.status(204).end();
 });

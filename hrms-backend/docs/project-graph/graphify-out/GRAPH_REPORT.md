@@ -5,7 +5,7 @@
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 2108 nodes · 4794 edges · 131 communities (116 shown, 15 thin omitted)
+- 2108 nodes · 4798 edges · 131 communities (116 shown, 15 thin omitted)
 - Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 155 edges (avg confidence: 0.81)
 - Token cost: 0 input · 0 output
 
@@ -660,3 +660,5 @@ _Questions this graph is uniquely positioned to answer:_
   _683 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Community 0` be split into smaller, more focused modules?**
   _Cohesion score 0.0726775956284153 - nodes in this community are weakly interconnected._
+## NK-16 · FR-AUD-001/002
+Overtime cancellation records actor and status change in the same transaction. Tests in tests/extras.test.ts cover concurrent and unauthorized attempts.
