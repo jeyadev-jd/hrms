@@ -89,20 +89,31 @@ platformRouter.get('/settings', permit('settings:read'), async (_req, res) => {
   res.json({ items, keys: SETTINGS.map((d) => d.key) });
 });
 
+// FR-SET-001: each supplied field replaces that field, including arrays and explicit nulls.
+function mergeSetting(saved: Prisma.JsonValue | undefined, patch: Record<string, unknown>) {
+  const previous = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+  return { ...previous, ...patch };
+}
+
 platformRouter.put('/settings/:key', permit('settings:update'), async (req, res) => {
   const { key } = parse(z.object({ key: z.enum(SETTINGS.map((d) => d.key) as [string, ...string[]]) }).strict(), req.params);
   const def = SETTING_BY_KEY.get(key)!;
   // HR Admin may change HR-area settings only ("P" in the matrix); system settings need roles:update (Super Admin).
   if (def.owner === 'system' && !can(req.auth!, 'roles:update', 'all')) throw forbidden('Only Super Admin can change system settings');
-  const b = parse(z.object({ value: settingSchema(def), validFrom: ymdStr.optional(), ...versionField }).strict(), req.body);
+  const schema = settingSchema(def);
+  // Outer optional wrappers keep Zod defaults from filling omitted fields in the patch.
+  const patch = schema instanceof z.ZodObject ? schema.partial() : schema;
+  const b = parse(z.object({ value: patch, validFrom: ymdStr.optional(), ...versionField }).strict(), req.body);
   await withTx(async (tx) => {
-    const before = await tx.setting.findUnique({ where: { key } });
+    // Use the revision lock even on first save, when no setting row exists to lock.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'setting:' + key}))`;
     await expectVersion(tx, 'settings', Prisma.sql`key = ${key}`, b.version);
-    const data = { value: b.value as Prisma.InputJsonValue, validFrom: b.validFrom ? toDate(b.validFrom) : new Date(), updatedBy: req.auth!.userId };
-    if (before) await tx.setting.update({ where: { key }, data });
-    else await tx.setting.create({ data: { key, ...data } });
-    await recordRevision(tx, 'setting', key, b.value, data.validFrom, req.auth!.userId); // D-06
-    await audit(tx, req.auth!, meta(req), { action: 'update', module: 'settings', entityId: key, oldValue: before?.value ?? null, newValue: b });
+    const before = await tx.setting.findUnique({ where: { key } });
+    const value = parse(schema, mergeSetting(before?.value, b.value)) as Prisma.InputJsonValue;
+    const data = { value, validFrom: b.validFrom ? toDate(b.validFrom) : new Date(), updatedBy: req.auth!.userId };
+    await tx.setting.upsert({ where: { key }, create: { key, ...data }, update: data });
+    await recordRevision(tx, 'setting', key, value, data.validFrom, req.auth!.userId); // D-06
+    await audit(tx, req.auth!, meta(req), { action: 'update', module: 'settings', entityId: key, oldValue: before?.value ?? null, newValue: { ...b, value } });
   });
   if (key === 'platform.modules') resetModuleCache();
   res.status(204).end();

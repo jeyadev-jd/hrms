@@ -8,6 +8,35 @@ beforeAll(async () => {
 });
 
 describe('configuration screens', () => {
+  // FR-SET-001 / D-06: omitted fields survive partial saves and revision snapshots.
+  it('combines concurrent comp-off edits and rejects invalid patches without a revision', async () => {
+    const url = '/settings/attendance.compOff';
+    const edits = await Promise.all([
+      api(admin).put(url, { value: { claimWithinDays: 24 } }),
+      api(admin).put(url, { value: { expiryDays: 81 } }),
+    ]);
+    expect(edits.map(r => r.status)).toEqual([204, 204]);
+    const revisions = async () => (await api(admin).get(`${url}/revisions`)).body.items;
+    const saved = await revisions();
+    expect(saved[0].value).toEqual({ claimWithinDays: 24, expiryDays: 81 });
+    expect((await api(admin).put(url, { value: { expiryDays: 0 } })).status).toBe(400);
+    expect((await api(admin).put(url, { value: { typo: 12 } })).status).toBe(400);
+    expect(await revisions()).toEqual(saved);
+    const current = (await api(admin).get('/settings')).body.items.find((s: { key: string }) => s.key === 'attendance.compOff');
+    expect(current.saved).toEqual(saved[0].value);
+    expect(current.value).toEqual(saved[0].value);
+    expect((await api(admin).put(url, { value: { claimWithinDays: 30, expiryDays: 90 } })).status).toBe(204);
+  });
+
+  it('validates a partial employee code pattern with its saved required fields', async () => {
+    const url = '/settings/employee.codePattern';
+    expect((await api(admin).put(url, { value: { width: 6 } })).status).toBe(204);
+    const history = await api(admin).get(`${url}/revisions`);
+    expect(history.body.items[0].value).toEqual({ prefix: 'EMP', width: 6 });
+    expect((await api(admin).put(url, { value: { prefix: '123' } })).status).toBe(400);
+    expect((await api(admin).put(url, { value: { width: 5 } })).status).toBe(204);
+  });
+
   it('leave types: create and edit', async () => {
     const c = await api(hr).post('/leave-types', { code: 'stl', name: 'Study leave', isPaid: false, annualQuota: 5, accrual: 'yearly', carryForwardLimit: 0, encashable: false, eligibility: { allowDuringProbation: false } });
     expect(c.status).toBe(201);
