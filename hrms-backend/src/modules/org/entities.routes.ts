@@ -5,7 +5,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma, withTx } from '../../lib/prisma';
-import { parse, idParam, reqStr } from '../../lib/validate';
+import { parse, idParam, reqStr, ymdStr } from '../../lib/validate';
 import { meta } from '../../lib/context';
 import { audit, diff } from '../../lib/audit';
 import { notFound, unprocessable } from '../../lib/errors';
@@ -25,7 +25,7 @@ const dto = (e: E) => ({
 });
 const packCode = z.string().refine((c) => c in PACKS, 'unknown pack');
 const body = z.object({
-  code: reqStr(20).regex(/^[A-Z0-9_-]+$/), name: reqStr(200), pack: packCode, packFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  code: reqStr(20).regex(/^[A-Z0-9_-]+$/), name: reqStr(200), pack: packCode, packFrom: ymdStr.optional(),
   currency: z.string().regex(/^[A-Z]{3}$/).optional(), locale: z.string().max(20).optional(), timeZone: z.string().max(60).optional(),
   weekendDays: z.array(z.number().int().min(0).max(6)).max(3).optional(),
   registrations: z.record(z.string().max(40), z.string().max(60)).optional(),

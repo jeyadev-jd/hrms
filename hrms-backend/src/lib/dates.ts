@@ -11,15 +11,31 @@ export function localDate(at: Date, timeZone: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
 }
 
-/** UTC instant for a local wall-clock time (HH:MM) on a local date in a time zone. */
+/**
+ * FR-ATT-003: resolve a local shift time using the offsets on both sides of a transition.
+ * Prefer the earlier occurrence of a repeated time. Move a skipped time forward by the gap.
+ */
 export function zonedInstant(date: string, hhmm: string, timeZone: string): Date {
-  const guess = new Date(`${date}T${hhmm}:00.000Z`);
-  const parts = new Intl.DateTimeFormat('en-US', {
+  const wall = Date.parse(`${date}T${hhmm}:00.000Z`);
+  const formatter = new Intl.DateTimeFormat('en-US', {
     timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
-  }).formatToParts(guess);
-  const get = (t: string) => Number(parts.find((p) => p.type === t)!.value);
-  const asUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
-  return new Date(guess.getTime() - (asUtc - guess.getTime()));
+  });
+  const offsetAt = (instant: number) => {
+    const parts = formatter.formatToParts(instant);
+    const get = (type: string) => Number(parts.find(p => p.type === type)!.value);
+    const local = new Date(0);
+    local.setUTCFullYear(get('year'), get('month') - 1, get('day'));
+    local.setUTCHours(get('hour'), get('minute'), get('second'));
+    return local.getTime() - instant;
+  };
+  const day = 86_400_000;
+  const before = offsetAt(wall - day);
+  const after = offsetAt(wall + day);
+  const candidate = wall - before;
+  if (before === after || offsetAt(candidate) === before) return new Date(candidate);
+  const alternative = wall - after;
+  // Neither offset gives the requested wall time during a forward jump.
+  return new Date(offsetAt(alternative) === after ? alternative : candidate);
 }
 
 export const minutesBetween = (a: Date, b: Date) => Math.round((b.getTime() - a.getTime()) / 60_000);
