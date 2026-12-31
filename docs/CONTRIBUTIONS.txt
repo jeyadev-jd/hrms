@@ -1,7 +1,7 @@
 HRMS - who did what
 ===================
 Repository: github.com/jeyadev-jd/hrms
-Source: git history (all branches), as of 27 Dec 2026.
+Source: git history (all branches), as of 27 Dec 2026, after commit ed67b90.
 
 
 1. Jeyadev (jeyadev-jd) - project owner, main builder
@@ -32,7 +32,7 @@ Branch: main
     documents, universal security review checklist, CI fix, Dependabot set to
     security fixes only.
 
-After 27 Dec 2026 (this round, not yet committed)
+27 Dec 2026   8f94cfc
   - The 9 GM design-change gaps found by comparing with Nikilesh's branch, rebuilt on main:
     single-use 2-step ticket, Idempotency-Key body check, version checks (409) on every
     editable record, public ids on logs, settings and rule history plus closed-month guards,
@@ -43,9 +43,17 @@ After 27 Dec 2026 (this round, not yet committed)
     pack code and credit-decision time on claims.
   - Module manifest: one list mounts every backend area.
 
+27 Dec 2026   61c2b51
+  - One rules file for the whole repo (AGENTS.md at the root, with do / don't lists and
+    mandatory graphify), root CLAUDE.md, README rewritten.
 
-2. Ashvin (Ash-044)
--------------------
+27 Dec 2026   435db60, ed67b90
+  - CI fixed: real ClamAV scanner started in CI so upload tests pass with scanning on;
+    GitHub actions moved to v5 (Node 24). CI green on ed67b90.
+
+
+2. Ashvin (Ash-044, shown on GitHub as Ashwin004-ux)
+----------------------------------------------------
 Branch: main (merged)
 
 23 Dec 2026   be44bdc  "Redesign UI and improve responsive layouts across devices"
@@ -57,7 +65,7 @@ Branch: main (merged)
 
 3. Nikilesh (Nikilesh-Gajan)
 ----------------------------
-Branch: feature/hrms-backend-integration (not merged into main)
+Branch: feature/hrms-backend-integration (not merged; deleted from GitHub on 27 Dec 2026)
 Based on be44bdc, so it does not contain the work in main after 23 Dec.
 
 27 Dec 2026   1700206  D-06, C-08, S-04
@@ -78,11 +86,14 @@ Notes
   - His own status page says the migrations were not applied and the tests were not run.
   - A trial merge into main gave 72 conflicts, so the branch was not merged.
   - Instead, every feature it had that main lacked was rebuilt on main as new migrations
-    with tests (see section 1, "this round"). Details:
+    with tests (section 1, commit 8f94cfc). Details:
     docs/BRANCH_COMPARISON_feature-hrms-backend-integration.md
+  - His 3 commits are kept on the owner's machine in the local tag
+    archive/nikilesh-feature-hrms-backend-integration (not on GitHub).
 
 
 4. Automated
 ------------
-Dependabot: 8 version-bump pull requests (#1-#8), closed and their branches deleted.
+Dependabot: 9 version-bump pull requests (#1-#9), closed and their branches deleted.
 Dependabot now opens security-fix pull requests only.
+GitHub now has one branch: main.
