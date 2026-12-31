@@ -71,6 +71,8 @@ orgRouter.patch('/departments/:id', permit('org:update'), async (req, res) => {
       code: b.code?.toUpperCase(), name: b.name, isActive: b.isActive,
       parentId: await idOf(tx, 'department', b.parentId), headEmployeeId: await idOf(tx, 'employee', b.headEmployeeId),
     };
+    // FR-ORG-001: reject a direct loop before writing the hierarchy.
+    if (data.parentId === before.id) throw badRequest('A department cannot be its own parent.');
     const row = await tx.department.update({ where: { id: before.id }, data, include: deptInclude });
     const d = diff(before, data);
     if (d.changed) await audit(tx, req.auth!, meta(req), { action: 'update', module: 'org.department', entityId: id, ...d });

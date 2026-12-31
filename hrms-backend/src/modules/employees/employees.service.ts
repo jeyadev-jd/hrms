@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { withTx, type Tx } from '../../lib/prisma';
 import { audit } from '../../lib/audit';
 import { encrypt, blindIndex } from '../../lib/crypto';
-import { conflict, notFound } from '../../lib/errors';
+import { badRequest, conflict, notFound } from '../../lib/errors';
 import { toDate, ymd } from '../../lib/dates';
 import type { AuthContext, RequestMeta } from '../../lib/context';
 import { creditOnJoin } from '../leave/leave.service';
@@ -79,6 +79,8 @@ export async function updateEmployee(
         panBidx: b.panNumber ? blindIndex('tax_id', b.panNumber) : undefined, aadhaarBidx: b.aadhaarNumber ? blindIndex('national_id', b.aadhaarNumber) : undefined,
       version: { increment: 1 },
     };
+    // FR-EMP-002: compare resolved keys, including differently cased UUIDs.
+    if (data.managerId === before.id) throw badRequest('An employee cannot manage themselves.');
     // FR-VAL-008: optimistic lock - stale version -> 409.
     const r = await tx.employee.updateMany({ where: { id: before.id, version }, data });
     if (r.count !== 1) throw conflict('This record was changed by someone else. Reload and try again.', 'STALE_VERSION');
@@ -104,11 +106,27 @@ export async function updateEmployee(
 }
 
 /** FR-SEP-003 / FR-EMP-001: separation without hard delete. Login disabled by the worker after the last working day. */
+// FR-EMP-001: notice may precede an exit. Inactive and terminated are final here.
+export async function recordExitStatus(
+  tx: Tx, employee: Pick<import('@prisma/client').Employee, 'id' | 'status' | 'version'>,
+  status: 'on_notice' | 'inactive' | 'terminated', lastWorkingDate: Date,
+) {
+  if (employee.status !== 'active' && !(employee.status === 'on_notice' && status !== 'on_notice')) {
+    throw conflict(`Cannot change employee status from ${employee.status} to ${status}.`);
+  }
+  // A pending approval must not overwrite a more recent HR decision.
+  const result = await tx.employee.updateMany({
+    where: { id: employee.id, status: employee.status, version: employee.version, deletedAt: null },
+    data: { status, lastWorkingDate, version: { increment: 1 } },
+  });
+  if (!result.count) throw conflict('Employee changed. Reload and try again.', 'STALE_VERSION');
+}
+
 export async function separate(ctx: AuthContext, m: RequestMeta, publicId: string, status: 'on_notice' | 'inactive' | 'terminated', lastWorkingDate: string, reason: string) {
   return withTx(async (tx) => {
     const e = await tx.employee.findUnique({ where: { publicId } });
     if (!e) throw notFound('Employee');
-    await tx.employee.update({ where: { id: e.id }, data: { status, lastWorkingDate: toDate(lastWorkingDate), version: { increment: 1 } } });
+    await recordExitStatus(tx, e, status, toDate(lastWorkingDate));
     await tx.employmentHistory.create({ data: { employeeId: e.id, field: 'status', oldValue: e.status, newValue: status, effectiveFrom: toDate(lastWorkingDate), changedBy: ctx.userId } });
     await createChecklist(tx, e.id, 'exit', toDate(lastWorkingDate)); // FR-LTR-002
     await audit(tx, ctx, m, { action: 'separate', module: 'employees', entityId: publicId, oldValue: { status: e.status }, newValue: { status, lastWorkingDate, reason } });
