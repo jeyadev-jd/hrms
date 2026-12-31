@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '../src/lib/prisma';
-import { api, login, type Session } from './helpers';
+import { settingVersion, api, login, type Session } from './helpers';
 
 let emp: Session, mgr: Session, hr: Session, pay1: Session, pay2: Session;
 let ids: Record<string, string>;
@@ -13,7 +13,7 @@ beforeAll(async () => {
   [emp, mgr, hr, pay1, pay2] = await Promise.all([login('employee@example.com'), login('manager@example.com'), login('hr@example.com'), login('payroll@example.com'), login('payroll2@example.com')]);
   ids = Object.fromEntries((await prisma.employee.findMany({ select: { publicId: true, employeeCode: true } })).map((r) => [r.employeeCode, r.publicId]));
   // Demo data has no punches for last month; treat missing attendance as present for this test.
-  expect((await api(hr).put('/settings/payroll.policy', { value: { missingAttendanceIsLop: false } })).status).toBe(204);
+  expect((await api(hr).put('/settings/payroll.policy', { version: await settingVersion('payroll.policy'), value: { missingAttendanceIsLop: false } })).status).toBe(204);
 });
 
 describe('payroll access', () => {

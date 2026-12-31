@@ -29,16 +29,16 @@ describe('salary components with formulas', () => {
   afterAll(async () => { await prisma.$disconnect(); });
 
   it('validates references, previews, and builds a structure from the rules', async () => {
-    const comps = (await api(pay).get('/salary-components')).body.items as { id: string; code: string }[];
+    const comps = (await api(pay).get('/salary-components')).body.items as { id: string; code: string; version: number }[];
     const basic = comps.find((c) => c.code === 'BASIC')!, hra = comps.find((c) => c.code === 'HRA')!;
     // HRA cannot refer to a later component, an unknown name, or itself.
-    expect((await api(pay).patch(`/salary-components/${hra.id}`, { calc: 'formula', formula: 'SPECIAL * 0.1' })).status).toBe(400);
-    expect((await api(pay).patch(`/salary-components/${hra.id}`, { calc: 'formula', formula: 'FOO + 1' })).status).toBe(400);
-    expect((await api(pay).patch(`/salary-components/${hra.id}`, { calc: 'formula', formula: 'HRA' })).status).toBe(400);
+    expect((await api(pay).patch(`/salary-components/${hra.id}`, { version: hra.version, calc: 'formula', formula: 'SPECIAL * 0.1' })).status).toBe(400);
+    expect((await api(pay).patch(`/salary-components/${hra.id}`, { version: hra.version, calc: 'formula', formula: 'FOO + 1' })).status).toBe(400);
+    expect((await api(pay).patch(`/salary-components/${hra.id}`, { version: hra.version, calc: 'formula', formula: 'HRA' })).status).toBe(400);
     // BASIC has no rule yet (amount per employee), so HRA cannot use it.
-    expect((await api(pay).patch(`/salary-components/${hra.id}`, { calc: 'formula', formula: 'BASIC * 0.4' })).body.message).toMatch(/entered per employee/);
-    expect((await api(pay).patch(`/salary-components/${basic.id}`, { calc: 'formula', formula: 'round(CTC_M * 0.5)' })).status).toBe(200);
-    const h = await api(pay).patch(`/salary-components/${hra.id}`, { calc: 'formula', formula: 'min(round(BASIC * 0.4), 20000)' });
+    expect((await api(pay).patch(`/salary-components/${hra.id}`, { version: hra.version, calc: 'formula', formula: 'BASIC * 0.4' })).body.message).toMatch(/entered per employee/);
+    expect((await api(pay).patch(`/salary-components/${basic.id}`, { version: basic.version, calc: 'formula', formula: 'round(CTC_M * 0.5)' })).status).toBe(200);
+    const h = await api(pay).patch(`/salary-components/${hra.id}`, { version: hra.version, calc: 'formula', formula: 'min(round(BASIC * 0.4), 20000)' });
     expect(h.status).toBe(200);
     expect(h.body.formula).toBe('min(round(BASIC * 0.4), 20000)');
 
@@ -56,9 +56,9 @@ describe('salary components with formulas', () => {
     expect(lines).toMatchObject({ BASIC: 25000, HRA: 10000, SPECIAL: 15000 });
 
     // BASIC cannot lose its rule while HRA's formula reads it.
-    expect((await api(pay).patch(`/salary-components/${basic.id}`, { calc: 'fixed' })).body.message).toMatch(/HRA uses BASIC/);
+    expect((await api(pay).patch(`/salary-components/${basic.id}`, { version: basic.version + 1, calc: 'fixed' })).body.message).toMatch(/HRA uses BASIC/);
     // Back to the seeded rules (dependent first) so other test files see the default setup.
-    expect((await api(pay).patch(`/salary-components/${hra.id}`, { calc: 'fixed', formula: null })).status).toBe(200);
-    expect((await api(pay).patch(`/salary-components/${basic.id}`, { calc: 'fixed', formula: null })).status).toBe(200);
+    expect((await api(pay).patch(`/salary-components/${hra.id}`, { version: hra.version + 1, calc: 'fixed', formula: null })).status).toBe(200);
+    expect((await api(pay).patch(`/salary-components/${basic.id}`, { version: basic.version + 1, calc: 'fixed', formula: null })).status).toBe(200);
   });
 });

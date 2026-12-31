@@ -152,8 +152,10 @@ documentsRouter.put('/letter-templates/:code', permit('letters:update'), async (
   const unknown = [...b.body.matchAll(/\{\{\s*([\w.]+)\s*\}\}/g)].map((m) => m[1]).filter((p) => !BASE_PLACEHOLDERS.includes(p) && !/^extra\.\w+$/.test(p));
   if (unknown.length) throw badRequest(`Unknown placeholders: ${unknown.join(', ')}`);
   const t = await withTx(async (tx) => {
-    await expectVersion(tx, 'letter_templates', Prisma.sql`code = ${code}`, version);
-    const row = await tx.letterTemplate.upsert({ where: { code }, create: { code, ...b }, update: b });
+    const current = await expectVersion(tx, 'letter_templates', Prisma.sql`code = ${code}`, version);
+    const row = current === null
+      ? await tx.letterTemplate.create({ data: { code, ...b } })
+      : await tx.letterTemplate.update({ where: { code }, data: b });
     await audit(tx, req.auth!, meta(req), { action: 'upsert', module: 'letters.template', entityId: code });
     return row;
   });

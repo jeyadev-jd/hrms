@@ -9,7 +9,7 @@ import { toast } from '../../components/toast';
 import { call } from '../../lib/api-client';
 import { tt } from '../../lib/i18n';
 
-type LT = { id: string; code: string; name: string; isPaid: boolean; annualQuota: number; accrual: 'yearly' | 'monthly'; carryForwardLimit: number; encashable: boolean; eligibility: { gender?: string; allowDuringProbation?: boolean }; isActive: boolean };
+type LT = { version?: number; id: string; code: string; name: string; isPaid: boolean; annualQuota: number; accrual: 'yearly' | 'monthly'; carryForwardLimit: number; encashable: boolean; eligibility: { gender?: string; allowDuringProbation?: boolean }; isActive: boolean };
 const blank = { code: '', name: '', isPaid: true, annualQuota: 0, accrual: 'yearly' as const, carryForwardLimit: 0, encashable: false, eligibility: {}, isActive: true };
 
 /** FR-LEV-001: leave types and their rules. */
@@ -22,9 +22,9 @@ export default function LeaveTypes() {
   const [err, setErr] = useState<unknown>(null);
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); if (!edit) return; setBusy(true); setErr(null);
-    const { id, ...body } = edit;
+    const { id, version, ...body } = edit;
     try {
-      if (id) await call('/leave-types/{id}', 'patch', { path: { id }, body });
+      if (id) await call('/leave-types/{id}', 'patch', { path: { id }, body: { ...body, version } });
       else { const { isActive: _i, ...create } = body; await call('/leave-types', 'post', { body: create }); }
       toast.ok('Saved'); qc.invalidateQueries({ queryKey: ['leave-types'] }); setEdit(null);
     } catch (e) { setErr(e); } finally { setBusy(false); }

@@ -323,7 +323,7 @@ export function Performance() {
 // =====================================================================================================
 // FR-LTR-001: recruitment
 // =====================================================================================================
-type Opening = { id: string; title: string; openings: number; description: string | null; status: string; department: string | null; location: string | null; applications: number; createdAt: string };
+type Opening = { version: number; id: string; title: string; openings: number; description: string | null; status: string; department: string | null; location: string | null; applications: number; createdAt: string };
 type App = { id: string; stage: string; version: number; candidate: { name: string; email: string; phone: string | null; source: string | null };
   interviews: { id: string; scheduledAt: string; interviewer: string; result: string | null; feedback: string | null }[];
   offer: { id: string; annualCtc: number; currency: string; joiningDate: string; status: string } | null };
@@ -344,7 +344,7 @@ export function Recruitment() {
   const refresh = () => { qc.invalidateQueries({ queryKey: ['openings'] }); qc.invalidateQueries({ queryKey: ['apps'] }); };
   const stage = async (a: App, s: string) => { try { await api(`/applications/${a.id}/stage`, { method: 'POST', body: { stage: s, version: a.version } }); toast.ok('Saved'); refresh(); } catch (e) { toast.err(e); } };
   const offerStatus = async (a: App, s: string) => { try { await api(`/offers/${a.offer!.id}/status`, { method: 'POST', body: { status: s } }); toast.ok('Saved'); refresh(); } catch (e) { toast.err(e); } };
-  const setOpening = async (o: Opening, s: string) => { try { await api(`/job-openings/${o.id}`, { method: 'PATCH', body: { status: s } }); toast.ok('Saved'); refresh(); setSel({ ...o, status: s }); } catch (e) { toast.err(e); } };
+  const setOpening = async (o: Opening, s: string) => { try { await api(`/job-openings/${o.id}`, { method: 'PATCH', body: { version: o.version, status: s } }); toast.ok('Saved'); refresh(); setSel({ ...o, status: s }); } catch (e) { toast.err(e); } };
   return (
     <>
       <PageHeader title={tt("Recruitment")} actions={<Button variant="primary" onClick={() => op.open({ title: '', openings: '1', description: '' })}><Plus className="size-3.5" />{tt("New opening")}</Button>} />

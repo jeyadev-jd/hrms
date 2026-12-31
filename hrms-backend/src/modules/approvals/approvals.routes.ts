@@ -61,9 +61,11 @@ approvalsRouter.put('/approval-flows/:type', permit('approval_flows:update'), as
 
   await withTx(async (tx) => {
     const before = await tx.approvalFlow.findUnique({ where: { requestType: type }, include: { steps: true } });
-    if (before) await expectVersion(tx, 'approval_flows', Prisma.sql`id = ${before.id}`, b.version);
+    await expectVersion(tx, 'approval_flows', Prisma.sql`request_type::text = ${type}`, b.version);
     // Steps live in their own table, so bump the flow's version explicitly (D-07).
-    const flow = await tx.approvalFlow.upsert({ where: { requestType: type }, create: { requestType: type, isActive: b.isActive }, update: { isActive: b.isActive, version: { increment: 1 } } });
+    const flow = before
+      ? await tx.approvalFlow.update({ where: { id: before.id }, data: { isActive: b.isActive, version: { increment: 1 } } })
+      : await tx.approvalFlow.create({ data: { requestType: type, isActive: b.isActive } });
     // Past actions keep their level number; their step link is set to NULL (FK ON DELETE SET NULL).
     await tx.approvalStep.deleteMany({ where: { flowId: flow.id } });
     for (const [i, s] of b.steps.entries()) {

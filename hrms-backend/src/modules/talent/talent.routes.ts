@@ -71,7 +71,7 @@ talentRouter.patch('/assets/:id', permit('assets:update'), async (req, res) => {
   const out = await withTx(async (tx) => {
     const a = await tx.asset.findUnique({ where: { publicId: id }, include: assetInclude });
     if (!a) throw notFound('Asset');
-    if (a.version !== b.version) throw conflict('Asset was changed by someone else; reload');
+    await expectVersion(tx, 'assets', Prisma.sql`id = ${a.id}`, b.version);
     if (b.status && a.assignments.length) throw unprocessable('Take the asset back before changing its status', 'ASSIGNED');
     const { version, ...data } = b;
     const u = await tx.asset.update({ where: { id: a.id }, data: { ...data, version: version + 1 }, include: assetInclude });
@@ -303,7 +303,7 @@ talentRouter.put('/performance-reviews/:id/goals', permit('performance:update'),
     const r = await loadReview(tx, req, id, 'performance:update');
     if (r.employeeId !== req.auth!.employeeId) throw forbidden('Only the employee sets their goals');
     if (r.status !== 'self' || r.cycle.status !== 'open') throw unprocessable('Goals can be changed only before the self-review is sent', 'STAGE');
-    if (r.version !== b.version) throw conflict('Review was changed elsewhere; reload');
+    await expectVersion(tx, 'performance_reviews', Prisma.sql`id = ${r.id}`, b.version);
     await tx.performanceGoal.deleteMany({ where: { reviewId: r.id } });
     await tx.performanceGoal.createMany({ data: b.goals.map((g) => ({ reviewId: r.id, ...g })) });
     await tx.performanceReview.update({ where: { id: r.id }, data: { version: { increment: 1 } } });
@@ -327,7 +327,7 @@ talentRouter.post('/performance-reviews/:id/self', permit('performance:update'),
     const r = await loadReview(tx, req, id, 'performance:update');
     if (r.employeeId !== req.auth!.employeeId) throw forbidden('Only the employee writes the self-review');
     if (r.status !== 'self' || r.cycle.status !== 'open') throw unprocessable('Self-review is already sent', 'STAGE');
-    if (r.version !== b.version) throw conflict('Review was changed elsewhere; reload');
+    await expectVersion(tx, 'performance_reviews', Prisma.sql`id = ${r.id}`, b.version);
     if (!r.goals.length) throw unprocessable('Set your goals first', 'NO_GOALS');
     await saveScores(tx, r, b.scores, 'selfScore');
     await tx.performanceReview.update({ where: { id: r.id }, data: { selfComment: b.comment, selfRating: b.rating, status: 'manager', version: { increment: 1 } } });
@@ -347,7 +347,7 @@ talentRouter.post('/performance-reviews/:id/manager', permit('performance:update
     if (!isManager && !can(req.auth!, 'performance:approve', 'all')) throw forbidden('Only the manager or HR reviews');
     if (r.employeeId === req.auth!.employeeId) throw forbidden('You cannot review yourself');
     if (r.status !== 'manager') throw unprocessable('The review is not waiting for the manager', 'STAGE');
-    if (r.version !== b.version) throw conflict('Review was changed elsewhere; reload');
+    await expectVersion(tx, 'performance_reviews', Prisma.sql`id = ${r.id}`, b.version);
     await saveScores(tx, r, b.scores, 'managerScore');
     await tx.performanceReview.update({ where: { id: r.id }, data: { managerComment: b.comment, managerRating: b.rating, status: 'hr', version: { increment: 1 } } });
     await audit(tx, req.auth!, meta(req), { action: 'manager_review', module: 'performance', entityId: id, newValue: { rating: b.rating } });
@@ -365,7 +365,7 @@ talentRouter.post('/performance-reviews/:id/finalise', permit('performance:appro
     const r = await loadReview(tx, req, id);
     if (r.status !== 'hr') throw unprocessable('The manager review is not done yet', 'STAGE');
     if (r.employeeId === req.auth!.employeeId) throw forbidden('You cannot finalise your own review');
-    if (r.version !== b.version) throw conflict('Review was changed elsewhere; reload');
+    await expectVersion(tx, 'performance_reviews', Prisma.sql`id = ${r.id}`, b.version);
     await tx.performanceReview.update({ where: { id: r.id }, data: { finalRating: b.finalRating, outcome: b.outcome, status: 'closed', version: { increment: 1 } } });
     const u = await tx.employee.findUnique({ where: { publicId: r.employee.publicId }, select: { userId: true } });
     await notify(tx, u?.userId, { type: 'performance', title: `${r.cycle.name}: your review is final`, link: '/performance' });
@@ -468,7 +468,7 @@ talentRouter.post('/applications/:id/stage', permit('recruitment:update'), async
   const b = parse(z.object({ stage: z.enum(['screening', 'interview', 'rejected', 'withdrawn']), version: ver }).strict(), req.body);
   const out = await withTx(async (tx) => {
     const a = await loadApp(tx, id);
-    if (a.version !== b.version) throw conflict('Application was changed elsewhere; reload');
+    await expectVersion(tx, 'applications', Prisma.sql`id = ${a.id}`, b.version);
     if (!NEXT[a.stage]?.includes(b.stage)) throw unprocessable(`Cannot move from ${a.stage} to ${b.stage}`, 'STAGE');
     await tx.application.update({ where: { id: a.id }, data: { stage: b.stage, version: { increment: 1 } } });
     if (a.offer && a.offer.status === 'made' && ['rejected', 'withdrawn'].includes(b.stage)) await tx.offer.update({ where: { id: a.offer.id }, data: { status: 'withdrawn' } });
@@ -519,7 +519,7 @@ talentRouter.post('/applications/:id/offer', permit('recruitment:approve'), asyn
   const b = parse(z.object({ annualCtc: z.number().positive().max(1e10), currency: z.string().regex(/^[A-Z]{3}$/).default('INR'), joiningDate: ymdStr, version: ver }).strict(), req.body);
   const out = await withTx(async (tx) => {
     const a = await loadApp(tx, id);
-    if (a.version !== b.version) throw conflict('Application was changed elsewhere; reload');
+    await expectVersion(tx, 'applications', Prisma.sql`id = ${a.id}`, b.version);
     if (a.stage !== 'interview') throw unprocessable('Make an offer after the interview stage', 'STAGE');
     if (!a.interviews.some((i) => i.result === 'pass')) throw unprocessable('At least one interview must be passed', 'NO_PASS');
     if (b.joiningDate < ymd(new Date())) throw unprocessable('Joining date is in the past', 'BAD_DATE');

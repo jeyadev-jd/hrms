@@ -125,7 +125,7 @@ async function send<T>(path: string, opts: Opts, body: string | undefined, key?:
     : path.startsWith('/auth/') ? await request(state().token) : await authenticatedRequest(request);
   if (!res.ok) {
     const b = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, b.code ?? 'ERROR', b.message ?? (res.status === 500 ? `Something went wrong (ref ${b.requestId ?? '-'})` : 'Request failed'), b.fields);
+    throw new ApiError(res.status, b.code ?? 'ERROR', b.code === 'STALE_VERSION' ? tt('Someone else saved changes. Open this record in another tab to compare before reloading.') : b.message ?? (res.status === 500 ? `Something went wrong (ref ${b.requestId ?? '-'})` : 'Request failed'), b.fields);
   }
   if (opts.raw) return res as unknown as T;
   if (res.status === 204) return undefined as T;

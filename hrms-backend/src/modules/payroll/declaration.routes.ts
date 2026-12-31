@@ -3,7 +3,8 @@ import { assertClean } from '../../lib/scan';
 import { DOC_TYPES, MAX_UPLOAD, putObject, removeObject, safeName, signDownload, sniff } from '../../lib/storage';
 import { z } from 'zod';
 import { listPageQuery, pageArgs, pageResult } from '../../lib/pagination';
-import type { Prisma } from '@prisma/client';
+import { expectVersion } from '../../lib/version';
+import { Prisma } from '@prisma/client';
 import { prisma, withTx } from '../../lib/prisma';
 import { parse, idParam, optStr, reqStr } from '../../lib/validate';
 import { meta } from '../../lib/context';
@@ -60,7 +61,7 @@ declarationRouter.put('/me/tax-declarations/:year', permit('tax_declarations:cre
   if (b.regime === 'new' && Object.values(b.sections).some((v) => v > 0)) throw badRequest('Deductions apply to the old regime only');
   const d = await withTx(async (tx) => {
     const before = await tx.taxDeclaration.findUnique({ where: { employeeId_taxYear: { employeeId, taxYear: year } } });
-    if (before && b.version !== undefined && before.version !== b.version) throw conflict('Changed by someone else; reload');
+    await expectVersion(tx, 'tax_declarations', Prisma.sql`employee_id = ${employeeId} AND tax_year = ${year}`, b.version);
     const data = { regime: b.regime, prevEmployerIncome: b.prevEmployerIncome, prevEmployerTds: b.prevEmployerTds, rentPaidAnnual: b.rentPaidAnnual, metroCity: b.metroCity, sections: b.sections, status: 'submitted' as const, reviewNote: null, reviewedBy: null, reviewedAt: null };
     const row = before
       ? await tx.taxDeclaration.update({ where: { id: before.id }, data: { ...data, version: { increment: 1 }, submissionNo: { increment: 1 } }, include: inc })

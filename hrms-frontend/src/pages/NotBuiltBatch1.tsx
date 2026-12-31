@@ -80,7 +80,7 @@ export function EmailPreferences() {
 }
 
 // ---------- FR-PRV-007: breach register ----------
-type Breach = { id: string; title: string; description: string; severity: string; affectedCount: number; entity: { code: string; name: string; pack: string } | null;
+type Breach = { version: number; id: string; title: string; description: string; severity: string; affectedCount: number; entity: { code: string; name: string; pack: string } | null;
   detectedAt: string; regulatorDueAt: string; regulatorNotifiedAt: string | null; subjectsNotifiedAt: string | null; status: string; closingNote: string | null; overdue: boolean };
 const dt = (s: string | null) => (s ? new Date(s).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 const nowLocal = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
@@ -103,7 +103,7 @@ export function BreachRegister() {
     } catch (e) { setErr(e); } finally { setBusy(false); }
   };
   const patch = async (b: Breach, body: object) => {
-    try { await call('/privacy/breaches/{id}', 'patch', { path: { id: b.id }, body }); toast.ok('Saved'); refresh(); return true; } catch (e) { toast.err(e); return false; }
+    try { await call('/privacy/breaches/{id}', 'patch', { path: { id: b.id }, body: { ...body, version: b.version } }); toast.ok('Saved'); refresh(); return true; } catch (e) { toast.err(e); return false; }
   };
   return (
     <Card pad={false} title={tt("Data breaches")} className="mt-4"

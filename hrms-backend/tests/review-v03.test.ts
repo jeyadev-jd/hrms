@@ -10,7 +10,7 @@ import { gratuityAmount } from '../src/modules/payroll/payroll.service';
 import { addWorkingDays } from '../src/modules/payroll/settlement';
 import { itcBlocker, placeOfSupply } from '../src/modules/gst/gst';
 import { grantsNeedMfa } from '../src/modules/rbac/catalog';
-import { api, login, upload, type Session } from './helpers';
+import { settingVersion, api, login, upload, type Session } from './helpers';
 import request from 'supertest';
 import { app } from './helpers';
 
@@ -162,12 +162,12 @@ describe('access control (CR-09)', () => {
     const r = await api(hr).get('/settings');
     const policy = r.body.items.find((i: { key: string }) => i.key === 'payroll.policy');
     expect(policy.fields.map((f: { name: string }) => f.name)).toEqual(['payableDaysBasis', 'missingAttendanceIsLop', 'encashmentDivisor', 'makerChecker', 'attendanceCutoffDay']); // + D28 cut-off (CR-13)
-    expect((await api(hr).put('/settings/payroll.policy', { value: { payableDaysBasis: 'fixed_31' } })).status).toBe(400);
-    expect((await api(hr).put('/settings/payroll.lwf', { value: { rules: [] } })).status).toBe(204);
+    expect((await api(hr).put('/settings/payroll.policy', { version: await settingVersion('payroll.policy'), value: { payableDaysBasis: 'fixed_31' } })).status).toBe(400);
+    expect((await api(hr).put('/settings/payroll.lwf', { version: await settingVersion('payroll.lwf'), value: { rules: [] } })).status).toBe(204);
     expect(await lwfRules()).toEqual(DEFAULT_LWF);
-    expect((await api(hr).put('/settings/payroll.lwf', { value: { disabled: true } })).status).toBe(204);
+    expect((await api(hr).put('/settings/payroll.lwf', { version: await settingVersion('payroll.lwf'), value: { disabled: true } })).status).toBe(204);
     expect(await lwfRules()).toEqual([]);
-    await api(hr).put('/settings/payroll.lwf', { value: { disabled: false } });
+    await api(hr).put('/settings/payroll.lwf', { version: await settingVersion('payroll.lwf'), value: { disabled: false } });
   });
 
   it('CR-06: off-cycle final settlement needs a separation and gets a due date; D27: self-finalise needs the policy and a reason', async () => {
@@ -184,11 +184,11 @@ describe('access control (CR-09)', () => {
       expect(processed.status).toBe(200);
       expect(processed.body.employees).toBe(1);
       expect((await api(pay1).post(`/payroll-runs/${run.body.id}/finalise`, {})).status).toBe(403);
-      await api(hr).put('/settings/payroll.policy', { value: { makerChecker: 'self_with_reason', missingAttendanceIsLop: false } });
+      await api(hr).put('/settings/payroll.policy', { version: await settingVersion('payroll.policy'), value: { makerChecker: 'self_with_reason', missingAttendanceIsLop: false } });
       expect((await api(pay1).post(`/payroll-runs/${run.body.id}/finalise`, {})).status).toBe(422);
       expect((await api(pay1).post(`/payroll-runs/${run.body.id}/finalise`, { selfReason: 'Only payroll person this week' })).status).toBe(204);
     } finally {
-      await api(hr).put('/settings/payroll.policy', { value: { makerChecker: 'different_user', missingAttendanceIsLop: false } });
+      await api(hr).put('/settings/payroll.policy', { version: await settingVersion('payroll.policy'), value: { makerChecker: 'different_user', missingAttendanceIsLop: false } });
       await prisma.employee.update({ where: { id: e.id }, data: { lastWorkingDate: null } });
       void pay2;
     }
