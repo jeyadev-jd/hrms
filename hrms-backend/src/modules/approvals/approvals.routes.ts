@@ -35,10 +35,13 @@ approvalsRouter.post('/approvals/:id/:decision', async (req, res) => {
 // FR-APR-001/002: configure chains per request type.
 approvalsRouter.get('/approval-flows', permit('approval_flows:read'), async (_req, res) => {
   const flows = await prisma.approvalFlow.findMany({ include: { steps: { orderBy: { level: 'asc' }, include: { role: { select: { name: true } } } } } });
+  const ids = flows.flatMap((flow) => flow.steps.flatMap((step) => step.userId === null ? [] : [step.userId]));
+  const users = ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, publicId: true } }) : [];
+  const publicId = new Map(users.map((user) => [user.id, user.publicId]));
   res.json({
     items: flows.map((f) => ({
       requestType: f.requestType, isActive: f.isActive, version: f.version,
-      steps: f.steps.map((s) => ({ level: s.level, approverRule: s.approverRule, managerDepth: s.managerDepth, requireAll: s.requireAll, role: s.role?.name ?? null, userId: s.userId?.toString() ?? null, minDays: s.minDays ? Number(s.minDays) : null, escalateAfterH: s.escalateAfterH })),
+      steps: f.steps.map((s) => ({ level: s.level, approverRule: s.approverRule, managerDepth: s.managerDepth, requireAll: s.requireAll, role: s.role?.name ?? null, userId: s.userId === null ? null : publicId.get(s.userId) ?? null, minDays: s.minDays ? Number(s.minDays) : null, escalateAfterH: s.escalateAfterH })),
     })),
   });
 });
