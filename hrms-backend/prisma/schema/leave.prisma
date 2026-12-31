@@ -44,6 +44,7 @@ model LeaveType {
 }
 
 model LeaveRequest {
+  attendanceDays AttendanceDay[]
   id          BigInt      @id @default(autoincrement())
   /// Set when someone applied for the employee (leave on behalf).
   appliedBy   BigInt?     @map("applied_by")

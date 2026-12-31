@@ -1,4 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { withTx } from '../src/lib/prisma';
+import { recomputeDay } from '../src/modules/attendance/attendance.service';
+import { toDate } from '../src/lib/dates';
 import { PrismaClient } from '@prisma/client';
 import { api, futureWeekday, login, type Session } from './helpers';
 import { ledgerMismatches } from '../src/modules/leave/ledger';
@@ -161,5 +164,61 @@ describe('attendance and audit', () => {
     const r = await api(hr).patch(`/employees/${ids.EMP00003}`, { version: m.version, managerId: ids.EMP00004 });
     expect(r.status).toBe(409);
     expect(r.body.code).toBe('CYCLE');
+  });
+});
+
+// NK-11 / FR-LEV-004,007,008: exercise approval and cancellation via the real workflow.
+describe('leave attendance markers', () => {
+  async function approve(startDate: string, endDate: string, isHalfDay = false) {
+    const type = await prisma.leaveType.findUniqueOrThrow({ where: { code: 'LOP' } });
+    const result = await api(emp).post('/leave-requests', {
+      leaveTypeId: type.publicId, startDate, endDate, isHalfDay, reason: 'Family event',
+    }).expect(201);
+    const path = `/leave-requests/${result.body.id}`;
+    const approved = await api(mgr).post(path + '/approve', { comment: 'Approved' }).expect(200);
+    expect(approved.body.status).toBe('approved');
+    return async () => {
+      await api(emp).post(path + '/cancel', { reason: 'Plans changed' }).expect(200);
+      await api(mgr).post(path + '/approve', { comment: 'Cancellation approved' }).expect(200);
+    };
+  }
+
+  it('protects the work calendar, existing attendance and locked days through cancellation', async () => {
+    const employee = await prisma.employee.findUniqueOrThrow({ where: { publicId: ids.EMP00004 } });
+    const employeeId = employee.id;
+    const date = (n: number) => toDate(`2031-01-${n}`);
+    const day = (n: number) => prisma.attendanceDay.findUnique({ where: { employeeId_date: { employeeId, date: date(n) } } });
+    await withTx(async (tx) => {
+      await tx.holiday.create({ data: { locationId: employee.locationId!, date: date(13), name: 'Local holiday' } });
+      await tx.attendanceDay.createMany({ data: [
+        { employeeId, date: date(12), status: 'weekly_off' },
+        { employeeId, date: date(14), status: 'half_day' },
+        { employeeId, date: date(15), status: 'absent', isLocked: true },
+        { employeeId, date: date(16), status: 'present', firstIn: new Date('2031-01-16T05:00Z') },
+      ] });
+    });
+    const cancel = await approve('2031-01-10', '2031-01-16');
+    expect((await day(10))?.status).toBe('on_leave');
+    expect((await day(12))?.status).toBe('weekly_off');
+    expect(await day(13)).toBeNull();
+    for (const n of [12, 13, 14]) await withTx((tx) => recomputeDay(tx, employeeId, `2031-01-${n}`));
+    expect((await day(12))?.status).toBe('weekly_off');
+    expect((await day(13))?.status).toBe('holiday');
+    await cancel();
+    expect(await day(10)).toBeNull();
+    expect((await day(14))?.status).toBe('half_day');
+    expect(await day(15)).toMatchObject({ status: 'absent', isLocked: true });
+    expect((await day(16))?.status).toBe('present');
+  });
+
+  it('keeps half-day leave through a rebuild and clears the future marker on cancellation', async () => {
+    const date = '2031-01-21';
+    const employee = await prisma.employee.findUniqueOrThrow({ where: { publicId: ids.EMP00004 } });
+    const where = { employeeId_date: { employeeId: employee.id, date: toDate(date) } };
+    const cancel = await approve(date, date, true);
+    expect((await prisma.attendanceDay.findUniqueOrThrow({ where })).status).toBe('half_day');
+    expect((await withTx((tx) => recomputeDay(tx, employee.id, date))).status).toBe('half_day');
+    await cancel();
+    expect(await prisma.attendanceDay.findUnique({ where })).toBeNull();
   });
 });

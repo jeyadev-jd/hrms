@@ -82,7 +82,7 @@ export async function recomputeDay(tx: Tx, employeeId: bigint, date: string) {
   const overtime = win && extra >= shift!.otThresholdMin ? extra : 0; // FR-OTC-001 (approval before payroll)
 
   const off = (await nonWorkingDays(tx, employeeId, date, date)).get(date);
-  const onLeave = await tx.leaveRequest.findFirst({ where: { employeeId, status: { in: ['approved', 'cancel_requested'] }, startDate: { lte: toDate(date) }, endDate: { gte: toDate(date) } }, select: { isHalfDay: true } });
+  const onLeave = await tx.leaveRequest.findFirst({ where: { employeeId, status: { in: ['approved', 'cancel_requested'] }, startDate: { lte: toDate(date) }, endDate: { gte: toDate(date) } }, select: { id: true, isHalfDay: true } });
   const scheduled = win?.scheduled ?? 8 * 60;
   // D3: thresholds come from the declared attendance.policy setting (defaults 0.75 / 0.4).
   const { presentRatio: PRESENT_RATIO, halfDayRatio: HALF_RATIO } = await getSetting<{ presentRatio: number; halfDayRatio: number }>('attendance.policy', tx);
@@ -92,11 +92,15 @@ export async function recomputeDay(tx: Tx, employeeId: bigint, date: string) {
   const live = p.open && Date.now() < (win?.end ?? midnight).getTime();
   if (live || (worked > 0 && worked >= scheduled * PRESENT_RATIO)) status = 'present';
   else if (worked > 0 && worked >= scheduled * HALF_RATIO) status = 'half_day';
-  else if (onLeave && !onLeave.isHalfDay) status = 'on_leave';
   else if (off) status = off;
+  else if (onLeave && !events.length && !existing?.leaveRequestId &&
+    (existing?.status === 'half_day' || existing?.status === 'on_duty')) return existing;
+  else if (onLeave) status = onLeave.isHalfDay ? 'half_day' : 'on_leave';
   else status = events.length && !p.open ? 'half_day' : 'absent';
 
-  const data = { shiftId: shift?.id ?? null, firstIn: p.firstIn, lastOut: p.lastOut, workedMinutes: worked, lateMinutes: late, earlyExitMinutes: early, overtimeMinutes: overtime, status };
+  // FR-LEV-008: a worked day must never be deleted by a later cancellation.
+  const leaveRequestId = !events.length && !off && onLeave ? onLeave.id : null;
+  const data = { leaveRequestId, shiftId: shift?.id ?? null, firstIn: p.firstIn, lastOut: p.lastOut, workedMinutes: worked, lateMinutes: late, earlyExitMinutes: early, overtimeMinutes: overtime, status };
   return tx.attendanceDay.upsert({ where: { employeeId_date: { employeeId, date: toDate(date) } }, create: { employeeId, date: toDate(date), ...data }, update: data });
 }
 
@@ -154,7 +158,7 @@ export async function correctDay(ctx: AuthContext, m: RequestMeta, employeeId: b
     const before = await tx.attendanceDay.findUnique({ where: { employeeId_date: { employeeId, date: toDate(date) } } });
     if (before?.isLocked || (await periodLocked(tx, date, employeeId))) throw unprocessable('Attendance for this period is locked', 'LOCKED');
     const worked = patch.firstIn && patch.lastOut ? minutesBetween(patch.firstIn, patch.lastOut) : undefined;
-    const data = { ...patch, ...(worked !== undefined ? { workedMinutes: Math.max(0, worked) } : {}) };
+    const data = { ...patch, leaveRequestId: null, ...(worked !== undefined ? { workedMinutes: Math.max(0, worked) } : {}) };
     const row = current !== null && before
       ? await tx.attendanceDay.update({ where: { id: before.id }, data })
       : await tx.attendanceDay.create({ data: { employeeId, date: toDate(date), status: 'absent', ...data } });
