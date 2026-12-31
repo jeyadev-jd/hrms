@@ -70,12 +70,12 @@ export default function Attendance() {
           <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
             <div className="font-display text-[0.9375rem] font-semibold">{first.toLocaleDateString(DL, { month: 'long', year: 'numeric' })}</div>
             <div className="flex gap-1">
-              <Button size="sm" variant="ghost" onClick={() => shift(-1)} aria-label={tt("Previous month")}><ChevronLeft className="size-4" /></Button>
-              <Button size="sm" variant="ghost" onClick={() => shift(1)} aria-label={tt("Next month")}><ChevronRight className="size-4" /></Button>
+              <Button size="sm" variant="ghost" onClick={() => shift(-1)} aria-label={tt("Previous month")}><ChevronLeft className="size-4 rtl-flip" /></Button>
+              <Button size="sm" variant="ghost" onClick={() => shift(1)} aria-label={tt("Next month")}><ChevronRight className="size-4 rtl-flip" /></Button>
             </div>
           </div>
           <div className="grid grid-cols-7 border-b border-line text-center bg-canvas text-label font-semibold text-ink-2">
-            {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d} className="py-2">{d}</div>)}
+            {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d} className="py-2">{tt(d)}</div>)}
           </div>
           <div className="grid grid-cols-7">
             {cells.map((c, i) => {
@@ -100,7 +100,7 @@ export default function Attendance() {
               <div className="flex justify-between"><dt className="text-muted">{tt("Hours worked")}</dt><dd className="num font-semibold">{hm(sum.worked)}</dd></div>
             </dl>
           </Card>
-          <Card title={sel ? new Date(`${sel}T00:00:00`).toLocaleDateString(DL, { weekday: 'short', day: 'numeric', month: 'short' }) : 'Select a day'}>
+          <Card title={sel ? new Date(`${sel}T00:00:00`).toLocaleDateString(DL, { weekday: 'short', day: 'numeric', month: 'short' }) : tt("Select a day")}>
             {selDay ? (
               <dl className="space-y-2">
                 <div className="flex justify-between"><dt className="text-muted">{tt("Status")}</dt><dd><Status value={selDay.status} /></dd></div>
@@ -114,7 +114,7 @@ export default function Attendance() {
           </Card>
           <div className="flex flex-wrap gap-x-3 gap-y-1 px-1 text-xs text-muted">
             {Object.entries({ present: 'Present', half_day: 'Half day', absent: 'Absent', on_leave: 'Leave', holiday: 'Holiday' }).map(([k, v]) => (
-              <span key={k} className="inline-flex items-center gap-1"><span className={cx('size-2 rounded-full', DOT[k])} />{v}</span>
+              <span key={k} className="inline-flex items-center gap-1"><span className={cx('size-2 rounded-full', DOT[k])} />{tt(v)}</span>
             ))}
           </div>
         </div>
