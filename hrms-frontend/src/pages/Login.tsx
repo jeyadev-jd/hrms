@@ -138,15 +138,15 @@ export default function Login() {
         <form onSubmit={submitCode} className="space-y-4">
           <div>
             <h1 className="page-title">{step.setup ? tt("Set up 2-step sign-in") : tt("Enter code")}</h1>
-            <p className="text-muted">{step.setup ? 'Scan with Google or Microsoft Authenticator.' : '6-digit code from your authenticator app.'}</p>
+            <p className="text-muted">{step.setup ? tt("Scan with Google or Microsoft Authenticator.") : tt("6-digit code from your authenticator app.")}</p>
           </div>
           {step.setup && (
             <div className="flex items-center gap-4 rounded-lg border border-line p-3">
               <QRCodeSVG value={step.setup.otpauthUri} size={112} />
-              <div className="min-w-0 text-xs text-muted">{tt("Can't scan? Enter key:")}<code className="mt-1 block break-all font-mono text-xs text-ink">{step.setup.secret}</code></div>
+              <div className="min-w-0 text-xs text-muted">{tt("Can't scan? Enter key:")}<code dir="ltr" className="mt-1 block break-all font-mono text-xs text-ink">{step.setup.secret}</code></div>
             </div>
           )}
-          <Field label={tt("Code")}><Input inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} autoFocus className="num tracking-[0.3em]" /></Field>
+          <Field label={tt("Code")}><Input dir="ltr" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required value={code} onChange={(e) => setCode(e.target.value.replace(/[٠-٩۰-۹]/g, (digit) => String(digit.charCodeAt(0) & 15)).replace(/\D/g, ''))} autoFocus className="num tracking-[0.3em]" /></Field>
           <ErrorText error={err} />
           <Button variant="primary" className="w-full" loading={busy}>{tt("Verify")}</Button>
           <button type="button" onClick={() => { setStep({ kind: 'password' }); setCode(''); }} className="text-label font-semibold text-muted hover:text-ink">{tt("Back")}</button>

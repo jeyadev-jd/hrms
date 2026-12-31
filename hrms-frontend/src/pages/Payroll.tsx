@@ -228,7 +228,7 @@ export function PayrollRun() {
         {STEPS.map((s, i) => (
           <li key={s} className="flex items-center gap-2">
             <span className={cx('flex size-5 items-center justify-center rounded-full text-[0.6875rem] font-bold', i <= step ? 'bg-brand text-white' : 'bg-white text-muted ring-1 ring-line')}>{i + 1}</span>
-            <span className={cx('font-semibold capitalize', i <= step ? 'text-ink' : 'text-muted')}>{s}</span>
+            <span className={cx('font-semibold', i <= step ? 'text-ink' : 'text-muted')}>{tt(s[0].toUpperCase() + s.slice(1))}</span>
             {i < STEPS.length - 1 && <span className={cx('h-px w-8', i < step ? 'bg-brand' : 'bg-line')} />}
           </li>
         ))}

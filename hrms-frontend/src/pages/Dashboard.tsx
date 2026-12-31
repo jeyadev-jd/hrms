@@ -66,13 +66,13 @@ export default function Dashboard() {
                   <div className="text-sm font-semibold text-ink-2">{tt("Hours worked today")}</div>
                   <div className="num mt-1 text-[1.625rem] font-semibold">{data.me.today ? hm(data.me.today.workedMinutes) : '0h 00m'}</div>
                   <div className="mt-1 text-label text-muted">
-                    {data.me.shift ? `${data.me.shift.name} · ${data.me.shift.startTime}–${data.me.shift.endTime}` : 'No shift assigned'}
+                    {data.me.shift ? <>{data.me.shift.name} · <bdi>{data.me.shift.startTime}–{data.me.shift.endTime}</bdi></> : tt("No shift assigned")}
                   </div>
                 </div>
                 {data.me.today && <Status value={data.me.today.status} />}
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="text-label text-muted">{tt("In")} {time(data.me.today?.firstIn)} · Out {time(data.me.today?.lastOut)}</div>
+                <div className="text-label text-muted">{tt("In")} {time(data.me.today?.firstIn)} · {tt("Out")} {time(data.me.today?.lastOut)}</div>
                 <PunchButton onDone={() => qc.invalidateQueries({ queryKey: ['dashboard'] })} />
               </div>
             </div>
@@ -105,7 +105,7 @@ export default function Dashboard() {
         action={<Link to="/approvals" className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700">{tt("All approvals")} <ArrowRight className="size-3" /></Link>} pad={false}>
         {data.pendingApprovals.length ? data.pendingApprovals.map((a) => (
           <div key={a.id} className="flex flex-wrap items-center gap-3 border-b border-line/70 px-4 py-2.5 last:border-0">
-            <Badge>{a.type.replace('_', ' ')}</Badge>
+            <Badge>{tt(a.type.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase()))}</Badge>
             <span className="min-w-0 flex-1 truncate">{a.title}</span>
             <Button size="sm" variant="primary" disabled={!!busy} onClick={() => decide(a.id, 'approve')}><Check className="size-3.5" />{tt("Approve")}</Button>
             <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => { setRejectId(a.id); setComment(''); setError(null); }} aria-label={tt("Reject")}><X className="size-3.5" /></Button>
