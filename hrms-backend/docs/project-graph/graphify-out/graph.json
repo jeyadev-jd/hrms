@@ -3414,7 +3414,7 @@
       "file_type": "code",
       "norm_label": "pack_settings",
       "source_file": "src/packs/settings-index.ts",
-      "source_location": "L5",
+      "source_location": "L7",
       "id": "src_packs_settings_index_pack_settings",
       "community": 23
     },
@@ -13427,7 +13427,7 @@
       "label": "SETTING_BY_KEY",
       "file_type": "code",
       "source_file": "src/lib/settings.ts",
-      "source_location": "L118",
+      "source_location": "L119",
       "_origin": "ast",
       "norm_label": "setting_by_key",
       "id": "src_lib_settings_setting_by_key",
@@ -13437,7 +13437,7 @@
       "label": "fieldSchema()",
       "file_type": "code",
       "source_file": "src/lib/settings.ts",
-      "source_location": "L120",
+      "source_location": "L125",
       "_origin": "ast",
       "norm_label": "fieldschema()",
       "id": "src_lib_settings_fieldschema",
@@ -13447,7 +13447,7 @@
       "label": "settingSchema()",
       "file_type": "code",
       "source_file": "src/lib/settings.ts",
-      "source_location": "L132",
+      "source_location": "L137",
       "_origin": "ast",
       "norm_label": "settingschema()",
       "id": "src_lib_settings_settingschema",
@@ -13457,7 +13457,7 @@
       "label": "defaultsOf()",
       "file_type": "code",
       "source_file": "src/lib/settings.ts",
-      "source_location": "L137",
+      "source_location": "L142",
       "_origin": "ast",
       "norm_label": "defaultsof()",
       "id": "src_lib_settings_defaultsof",
@@ -13467,7 +13467,7 @@
       "label": "getSetting()",
       "file_type": "code",
       "source_file": "src/lib/settings.ts",
-      "source_location": "L142",
+      "source_location": "L147",
       "_origin": "ast",
       "norm_label": "getsetting()",
       "id": "src_lib_settings_getsetting",
@@ -22544,6 +22544,16 @@
       "id": "modules_manifest_mountedrouters",
       "community": 76,
       "norm_label": "mountedrouters()"
+    },
+    {
+      "id": "tests_client_settings_test",
+      "label": "client-settings.test.ts",
+      "file_type": "code",
+      "source_file": "tests/client-settings.test.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "community": 23,
+      "norm_label": "client-settings.test.ts"
     }
   ],
   "links": [
@@ -73813,6 +73823,105 @@
       "source": "modules_manifest",
       "target": "modules_manifest_mountedrouters",
       "confidence_score": 1.0
+    },
+    {
+      "source": "tests_client_settings_test",
+      "target": "tests_helpers",
+      "relation": "imports_from",
+      "source_file": "tests/client-settings.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_client_settings_test",
+      "target": "tests_helpers_api",
+      "relation": "imports",
+      "source_file": "tests/client-settings.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_client_settings_test",
+      "target": "tests_helpers_login",
+      "relation": "imports",
+      "source_file": "tests/client-settings.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_client_settings_test",
+      "target": "src_packs_registry",
+      "relation": "imports_from",
+      "source_file": "tests/client-settings.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_client_settings_test",
+      "target": "src_packs_registry_getpack",
+      "relation": "imports",
+      "source_file": "tests/client-settings.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_client_settings_test",
+      "target": "src_lib_settings",
+      "relation": "imports_from",
+      "source_file": "tests/client-settings.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_client_settings_test",
+      "target": "src_lib_settings_getsetting",
+      "relation": "imports",
+      "source_file": "tests/client-settings.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_client_settings_test",
+      "target": "src_lib_settings_settings",
+      "relation": "imports",
+      "source_file": "tests/client-settings.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "src_packs_settings_index",
+      "target": "clients_index_client_extensions",
+      "relation": "imports",
+      "source_file": "src/packs/settings-index.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "src_packs_settings_index",
+      "target": "clients_index",
+      "relation": "imports_from",
+      "source_file": "src/packs/settings-index.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "src_packs_settings_index_pack_settings",
+      "target": "clients_index_client_extensions",
+      "relation": "references",
+      "source_file": "src/packs/settings-index.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
     }
   ],
   "hyperedges": [

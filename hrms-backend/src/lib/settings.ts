@@ -115,7 +115,12 @@ const CORE_SETTINGS: SettingDecl[] = [
 /** Core settings plus every pack's declarations (src/packs/settings-index.ts). */
 export const SETTINGS: SettingDecl[] = [...CORE_SETTINGS, ...PACK_SETTINGS];
 
-export const SETTING_BY_KEY = new Map(SETTINGS.map((s) => [s.key, s]));
+// Never let an extension silently replace an existing setting's owner or validation.
+export const SETTING_BY_KEY = new Map<string, SettingDecl>();
+for (const declaration of SETTINGS) {
+  if (SETTING_BY_KEY.has(declaration.key)) throw new Error(`Duplicate setting key: ${declaration.key}`);
+  SETTING_BY_KEY.set(declaration.key, declaration);
+}
 
 function fieldSchema(f: FieldDecl): z.ZodTypeAny {
   switch (f.type) {
