@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
-import { prisma, withTx } from '../../lib/prisma';
+import { prisma, withTx, type Tx } from '../../lib/prisma';
 import { parse, idParam, reqStr, optStr, ymdStr } from '../../lib/validate';
 import { meta, type AuthContext } from '../../lib/context';
 import { audit, diff } from '../../lib/audit';
@@ -102,31 +102,38 @@ leaveRouter.post('/leave/adjustments', permit('leave_policies:update'), idempote
   res.json({ allocated: r.allocated, used: r.used, pending: r.pending, available: r.available });
 });
 
-/** FR-LEV-011: year-end carry-forward and lapse. dryRun (default) returns the preview for review. */
-leaveRouter.post('/leave/year-end', permit('leave_policies:update'), async (req, res) => {
-  const b = parse(z.object({ year: z.number().int().min(2000).max(2100), dryRun: z.boolean().default(true) }).strict(), req.body);
-  const balances = await prisma.leaveBalance.findMany({ where: { year: b.year }, include: { leaveType: true } });
-  const plan = balances.map((x) => {
+async function yearEndPlan(db: Tx | typeof prisma, year: number) {
+  const balances = await db.leaveBalance.findMany({
+    where: { year }, include: { leaveType: true },
+    orderBy: [{ employeeId: 'asc' }, { leaveTypeId: 'asc' }],
+  });
+  return balances.map((x) => {
     const available = Number(x.allocated) - Number(x.used) - Number(x.pending);
     const carry = Math.max(0, Math.min(available, Number(x.leaveType.carryForwardLimit)));
     return { employeeId: x.employeeId, leaveTypeId: x.leaveTypeId, code: x.leaveType.code, available, carry, lapse: Math.max(0, available - carry), pending: Number(x.pending) };
   }).filter((p) => p.available > 0);
-  if (!b.dryRun) {
-    await withTx(async (tx) => {
-      for (const p of plan) {
-        const from = { employeeId: p.employeeId, leaveTypeId: p.leaveTypeId, year: b.year };
-        await lockBalance(tx, from);
-        if (p.lapse > 0) await post(tx, from, 'lapse', p.lapse, { note: 'year-end lapse', createdBy: req.auth!.userId });
-        if (p.carry > 0) {
-          await post(tx, from, 'lapse', p.carry, { note: `carried to ${b.year + 1}`, createdBy: req.auth!.userId });
-          const to = { ...from, year: b.year + 1 };
-          await lockBalance(tx, to);
-          await post(tx, to, 'credit', p.carry, { note: `carry-forward from ${b.year}`, createdBy: req.auth!.userId });
-        }
+}
+
+/** FR-LEV-011: year-end carry-forward and lapse. dryRun (default) returns the preview for review. */
+leaveRouter.post('/leave/year-end', permit('leave_policies:update'), async (req, res) => {
+  const b = parse(z.object({ year: z.number().int().min(2000).max(2100), dryRun: z.boolean().default(true) }).strict(), req.body);
+  // NK-10: a retry must read the balances again, never reuse a pre-transaction preview.
+  const plan = b.dryRun ? await yearEndPlan(prisma, b.year) : await withTx(async (tx) => {
+    const plan = await yearEndPlan(tx, b.year);
+    for (const p of plan) {
+      const from = { employeeId: p.employeeId, leaveTypeId: p.leaveTypeId, year: b.year };
+      await lockBalance(tx, from);
+      if (p.lapse > 0) await post(tx, from, 'lapse', p.lapse, { note: 'year-end lapse', createdBy: req.auth!.userId });
+      if (p.carry > 0) {
+        await post(tx, from, 'lapse', p.carry, { note: `carried to ${b.year + 1}`, createdBy: req.auth!.userId });
+        const to = { ...from, year: b.year + 1 };
+        await lockBalance(tx, to);
+        await post(tx, to, 'credit', p.carry, { note: `carry-forward from ${b.year}`, createdBy: req.auth!.userId });
       }
-      await audit(tx, req.auth!, meta(req), { action: 'year_end', module: 'leave', entityId: String(b.year), newValue: { rows: plan.length } });
-    }, { serializable: true });
-  }
+    }
+    await audit(tx, req.auth!, meta(req), { action: 'year_end', module: 'leave', entityId: String(b.year), newValue: { rows: plan.length } });
+    return plan;
+  }, { serializable: true });
   // D-03: no internal ids in responses. Per-type totals cover every row, not just the first 500 shown.
   const summary = Object.values(plan.reduce<Record<string, { code: string; employees: number; carry: number; lapse: number }>>((m, p) => {
     const x = (m[p.code] ??= { code: p.code, employees: 0, carry: 0, lapse: 0 }); x.employees++; x.carry += p.carry; x.lapse += p.lapse; return m;
