@@ -1,4 +1,3 @@
-import { regularRunFor } from '../org/entities';
 import { getSetting } from '../../lib/settings';
 import type { AttendanceEvent, DayStatus, Shift } from '@prisma/client';
 import { prisma, withTx, type Tx } from '../../lib/prisma';
@@ -137,10 +136,11 @@ export async function punch(ctx: AuthContext, m: RequestMeta, input: PunchInput)
   });
 }
 
-/** True once payroll for the date's month has been processed for the employee's legal entity (FR-ATT-010). */
+/** FR-ATT-010 / NK-1: use the same entity and cutoff rules as the insert trigger. */
 export async function periodLocked(tx: Tx, date: string, employeeId: bigint) {
-  const run = await regularRunFor(tx, employeeId, toDate(`${date.slice(0, 7)}-01`));
-  return !!run && run.status !== 'draft';
+  const [row] = await tx.$queryRaw<{ locked: boolean }[]>`
+    SELECT hrms_attendance_locked(${employeeId}::bigint, ${date}::date) AS locked`;
+  return row.locked;
 }
 
 /** FR-ATT-009: HR manual correction with reason, audited old -> new. */
