@@ -68,14 +68,14 @@ export const INDIA: JurisdictionPack = {
 
     // YTD for TDS: finalised payslips earlier in this tax year.
     const fy = financialYearOf(a.month, a.year);
-    const ytd = await tx.payslip.findMany({ where: { employeeId: a.employee.id, run: { status: { in: ['finalised', 'paid'] }, period: { gte: toDate(`${fy}-04-01`), lt: a.start } } }, select: { snapshot: true } });
+    const ytd = a.preview ? [] : await tx.payslip.findMany({ where: { employeeId: a.employee.id, run: { status: { in: ['finalised', 'paid'] }, period: { gte: toDate(`${fy}-04-01`), lt: a.start } } }, select: { snapshot: true } });
     const st = (p: { snapshot: unknown }) => ((p.snapshot as { statutory?: Record<string, number> }).statutory ?? {});
     const ytdTaxable = ytd.reduce((s, p) => s + Number(st(p).taxableThisMonth ?? 0), 0);
     const ytdTds = ytd.reduce((s, p) => s + Number(st(p).tds ?? 0), 0);
-    const monthsLeft = 12 - ((a.month - 4 + 12) % 12);
+    const monthsLeft = a.preview ? 12 : 12 - ((a.month - 4 + 12) % 12);
 
     // CR-11: an approved declaration decides regime and inputs; else the structure's.
-    const decl = await tx.taxDeclaration.findUnique({ where: { employeeId_taxYear: { employeeId: a.employee.id, taxYear: fy } } });
+    const decl = a.preview ? null : await tx.taxDeclaration.findUnique({ where: { employeeId_taxYear: { employeeId: a.employee.id, taxYear: fy } } });
     const approved = decl?.status === 'approved' ? decl : null;
     const regimeType = (approved?.regime ?? a.structure.taxRegime) as 'old' | 'new';
     const basic = a.structure.lines.filter((l) => l.code === 'BASIC' || l.code === 'DA').reduce((s, l) => s + l.monthly, 0);

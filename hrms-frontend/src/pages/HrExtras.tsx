@@ -344,10 +344,11 @@ export function YearEndCard() {
 }
 
 /* ======================= Salary preview (one structure) ======================= */
-type Preview = { gross: number; deductions: number; net: number; employerCost: number; lines: { code: string; name: string; amount: number; kind: string }[] };
+type Preview = import('../lib/api-schema').ApiResponse<'/salary-structures/{id}/preview'>;
 export function SalaryPreviewButton({ structureId }: { structureId: string }) {
   const [open, setOpen] = useState(false);
   const q = useQuery({ queryKey: ['ss-preview', structureId], enabled: open, queryFn: () => api<Preview>(`/salary-structures/${structureId}/preview`) });
+  const amount = (value: number) => money(value, q.data?.currency);
   const lines = q.data?.lines ?? [];
   return (
     <>
@@ -358,13 +359,13 @@ export function SalaryPreviewButton({ structureId }: { structureId: string }) {
             {(['earning', 'deduction', 'employer'] as const).map((k) => {
               const rows = lines.filter((l) => l.kind === k || (k === 'employer' && l.kind === 'employer_contribution'));
               return rows.length > 0 && <div key={k}><h3 className="mb-1 text-xs font-semibold uppercase text-muted">{k === 'employer' ? 'Employer cost' : `${k}s`}</h3>
-                {rows.map((l) => <div key={l.code} className="flex justify-between border-b border-line/60 py-1"><span>{l.name}</span><span className="num">{money(l.amount)}</span></div>)}</div>;
+                {rows.map((l) => <div key={l.code} className="flex justify-between border-b border-line/60 py-1"><span>{l.name}</span><span className="num">{amount(l.amount)}</span></div>)}</div>;
             })}
             <div className="grid grid-cols-2 gap-2 rounded-lg bg-canvas p-3 text-sm">
-              <span>{tt("Gross")}</span><span className="num text-end">{money(q.data.gross)}</span>
-              <span>{tt("Deductions")}</span><span className="num text-end">{money(q.data.deductions)}</span>
-              <span className="font-semibold">{tt("Net pay")}</span><span className="num text-end font-semibold">{money(q.data.net)}</span>
-              <span className="text-muted">{tt("Employer cost")}</span><span className="num text-end text-muted">{money(q.data.employerCost)}</span>
+              <span>{tt("Gross")}</span><span className="num text-end">{amount(q.data.gross)}</span>
+              <span>{tt("Deductions")}</span><span className="num text-end">{amount(q.data.deductions)}</span>
+              <span className="font-semibold">{tt("Net pay")}</span><span className="num text-end font-semibold">{amount(q.data.net)}</span>
+              <span className="text-muted">{tt("Employer cost")}</span><span className="num text-end text-muted">{amount(q.data.employerCost)}</span>
             </div>
           </div>
         )}

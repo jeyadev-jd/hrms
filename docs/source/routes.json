@@ -3157,7 +3157,7 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object { gross: r.gross, deductions: r.deductio",
+  "resp": "object { currency, gross, deductions, net, employerCost, lines, statutory }",
   "file": "src/modules/payroll/payroll.routes.ts"
  },
  {
