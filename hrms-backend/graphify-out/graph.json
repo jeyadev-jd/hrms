@@ -13847,7 +13847,7 @@
       "label": "ApiError",
       "file_type": "code",
       "source_file": "../hrms-frontend/src/lib/api.ts",
-      "source_location": "L3",
+      "source_location": "L4",
       "_origin": "ast",
       "norm_label": "apierror",
       "id": "fe_src_lib_api_apierror",
@@ -13857,7 +13857,7 @@
       "label": ".constructor()",
       "file_type": "code",
       "source_file": "../hrms-frontend/src/lib/api.ts",
-      "source_location": "L7",
+      "source_location": "L8",
       "_origin": "ast",
       "norm_label": ".constructor()",
       "id": "fe_src_lib_api_apierror_constructor",
@@ -13867,7 +13867,7 @@
       "label": "csrf()",
       "file_type": "code",
       "source_file": "../hrms-frontend/src/lib/api.ts",
-      "source_location": "L16",
+      "source_location": "L17",
       "_origin": "ast",
       "norm_label": "csrf()",
       "id": "fe_src_lib_api_csrf",
@@ -13877,7 +13877,7 @@
       "label": "refreshSession()",
       "file_type": "code",
       "source_file": "../hrms-frontend/src/lib/api.ts",
-      "source_location": "L21",
+      "source_location": "L22",
       "_origin": "ast",
       "norm_label": "refreshsession()",
       "id": "fe_src_lib_api_refreshsession",
@@ -13887,7 +13887,7 @@
       "label": "Opts",
       "file_type": "code",
       "source_file": "../hrms-frontend/src/lib/api.ts",
-      "source_location": "L36",
+      "source_location": "L37",
       "_origin": "ast",
       "norm_label": "opts",
       "id": "fe_src_lib_api_opts",
@@ -13897,7 +13897,7 @@
       "label": "api()",
       "file_type": "code",
       "source_file": "../hrms-frontend/src/lib/api.ts",
-      "source_location": "L38",
+      "source_location": "L46",
       "_origin": "ast",
       "norm_label": "api()",
       "id": "fe_src_lib_api_api",
@@ -13907,7 +13907,7 @@
       "label": "download()",
       "file_type": "code",
       "source_file": "../hrms-frontend/src/lib/api.ts",
-      "source_location": "L60",
+      "source_location": "L96",
       "_origin": "ast",
       "norm_label": "download()",
       "id": "fe_src_lib_api_download",
@@ -13917,7 +13917,7 @@
       "label": "qs()",
       "file_type": "code",
       "source_file": "../hrms-frontend/src/lib/api.ts",
-      "source_location": "L72",
+      "source_location": "L108",
       "_origin": "ast",
       "norm_label": "qs()",
       "id": "fe_src_lib_api_qs",
@@ -13927,7 +13927,7 @@
       "label": "uploadFile()",
       "file_type": "code",
       "source_file": "../hrms-frontend/src/lib/api.ts",
-      "source_location": "L80",
+      "source_location": "L116",
       "_origin": "ast",
       "norm_label": "uploadfile()",
       "id": "fe_src_lib_api_uploadfile",
@@ -13937,7 +13937,7 @@
       "label": "openSigned()",
       "file_type": "code",
       "source_file": "../hrms-frontend/src/lib/api.ts",
-      "source_location": "L95",
+      "source_location": "L131",
       "_origin": "ast",
       "norm_label": "opensigned()",
       "id": "fe_src_lib_api_opensigned",
@@ -13947,7 +13947,7 @@
       "label": "Paged",
       "file_type": "code",
       "source_file": "../hrms-frontend/src/lib/api.ts",
-      "source_location": "L102",
+      "source_location": "L138",
       "_origin": "ast",
       "norm_label": "paged",
       "id": "lib_api_paged",
@@ -19539,7 +19539,7 @@
       "label": "canonical()",
       "file_type": "code",
       "source_file": "src/middleware/idempotency.ts",
-      "source_location": "L10",
+      "source_location": "L11",
       "_origin": "ast",
       "id": "middleware_idempotency_canonical",
       "community": 30,
@@ -19549,7 +19549,7 @@
       "label": "idempotent()",
       "file_type": "code",
       "source_file": "src/middleware/idempotency.ts",
-      "source_location": "L18",
+      "source_location": "L19",
       "_origin": "ast",
       "id": "src_middleware_idempotency_idempotent",
       "community": 30,
@@ -22544,6 +22544,66 @@
       "id": "modules_manifest_mountedrouters",
       "community": 76,
       "norm_label": "mountedrouters()"
+    },
+    {
+      "id": "tests_idempotency_hash_test",
+      "label": "idempotency-hash.test.ts",
+      "file_type": "code",
+      "source_file": "tests/idempotency-hash.test.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "community": 30,
+      "norm_label": "idempotency-hash.test.ts"
+    },
+    {
+      "id": "fe_hrms_frontend_src_lib_api_submission",
+      "label": "Submission",
+      "file_type": "code",
+      "source_file": "../hrms-frontend/src/lib/api.ts",
+      "source_location": "L40",
+      "metadata": {
+        "type_path": "Submission"
+      },
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "community": 9,
+      "norm_label": "submission"
+    },
+    {
+      "id": "fe_hrms_frontend_src_lib_api_submissions",
+      "label": "submissions",
+      "file_type": "code",
+      "source_file": "../hrms-frontend/src/lib/api.ts",
+      "source_location": "L41",
+      "_origin": "ast",
+      "community": 9,
+      "norm_label": "submissions"
+    },
+    {
+      "id": "fe_hrms_frontend_src_lib_api_api_forget_f64dbf8f1cbc",
+      "label": "forget()",
+      "file_type": "code",
+      "source_file": "../hrms-frontend/src/lib/api.ts",
+      "source_location": "L59",
+      "metadata": {
+        "kind": "ts_scoped_callable"
+      },
+      "_callable": true,
+      "_origin": "ast",
+      "community": 9,
+      "norm_label": "forget()"
+    },
+    {
+      "id": "fe_hrms_frontend_src_lib_api_send",
+      "label": "send()",
+      "file_type": "code",
+      "source_file": "../hrms-frontend/src/lib/api.ts",
+      "source_location": "L74",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 9,
+      "norm_label": "send()"
     }
   ],
   "links": [
@@ -55330,17 +55390,6 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "../hrms-frontend/src/lib/api.ts",
-      "source_location": "L47",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "fe_src_lib_api_api",
-      "target": "fe_src_lib_api_refreshsession"
-    },
-    {
-      "relation": "calls",
-      "context": "call",
-      "confidence": "EXTRACTED",
-      "source_file": "../hrms-frontend/src/lib/api.ts",
       "source_location": "L86",
       "weight": 1.0,
       "confidence_score": 1.0,
@@ -73813,6 +73862,204 @@
       "source": "modules_manifest",
       "target": "modules_manifest_mountedrouters",
       "confidence_score": 1.0
+    },
+    {
+      "source": "tests_idempotency_hash_test",
+      "target": "ref_node_crypto",
+      "relation": "imports_from",
+      "source_file": "tests/idempotency-hash.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_idempotency_hash_test",
+      "target": "src_middleware_idempotency",
+      "relation": "imports_from",
+      "source_file": "tests/idempotency-hash.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_idempotency_hash_test",
+      "target": "src_middleware_idempotency_idempotent",
+      "relation": "imports",
+      "source_file": "tests/idempotency-hash.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_idempotency_hash_test",
+      "target": "src_lib_prisma",
+      "relation": "imports_from",
+      "source_file": "tests/idempotency-hash.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_idempotency_hash_test",
+      "target": "src_lib_prisma_prisma",
+      "relation": "imports",
+      "source_file": "tests/idempotency-hash.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_idempotency_hash_test",
+      "target": "tests_helpers",
+      "relation": "imports_from",
+      "source_file": "tests/idempotency-hash.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_idempotency_hash_test",
+      "target": "tests_helpers_api",
+      "relation": "imports",
+      "source_file": "tests/idempotency-hash.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_idempotency_hash_test",
+      "target": "tests_helpers_login",
+      "relation": "imports",
+      "source_file": "tests/idempotency-hash.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "src_middleware_idempotency_idempotent",
+      "target": "src_lib_prisma_withtx",
+      "relation": "calls",
+      "source_file": "src/middleware/idempotency.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "srs_fr_val_007",
+      "target": "tests_idempotency_hash_test",
+      "relation": "tested_by",
+      "source_file": "tests/idempotency-hash.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "fe_src_lib_api",
+      "target": "fe_hrms_frontend_src_lib_api_submissions",
+      "relation": "contains",
+      "source_file": "../hrms-frontend/src/lib/api.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "fe_src_lib_api",
+      "target": "fe_hrms_frontend_src_lib_api_send",
+      "relation": "contains",
+      "source_file": "../hrms-frontend/src/lib/api.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "fe_src_lib_api",
+      "target": "fe_hrms_frontend_src_lib_api_submission",
+      "relation": "contains",
+      "source_file": "../hrms-frontend/src/lib/api.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "fe_src_lib_api",
+      "target": "fe_hrms_frontend_src_lib_api_api_forget_f64dbf8f1cbc",
+      "relation": "contains",
+      "source_file": "../hrms-frontend/src/lib/api.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "fe_src_lib_api_api",
+      "target": "fe_hrms_frontend_src_lib_api_send",
+      "relation": "calls",
+      "source_file": "../hrms-frontend/src/lib/api.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "fe_src_lib_api_api",
+      "target": "fe_hrms_frontend_src_lib_api_api_forget_f64dbf8f1cbc",
+      "relation": "calls",
+      "source_file": "../hrms-frontend/src/lib/api.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "fe_src_lib_api_api",
+      "target": "fe_hrms_frontend_src_lib_api_submissions",
+      "relation": "uses",
+      "source_file": "../hrms-frontend/src/lib/api.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "fe_src_lib_api_api",
+      "target": "fe_hrms_frontend_src_lib_api_submission",
+      "relation": "uses",
+      "source_file": "../hrms-frontend/src/lib/api.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "fe_hrms_frontend_src_lib_api_send",
+      "target": "fe_src_lib_api_refreshsession",
+      "relation": "calls",
+      "source_file": "../hrms-frontend/src/lib/api.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "fe_src_lib_api_api",
+      "target": "srs_fr_val_007",
+      "relation": "implements",
+      "source_file": "../hrms-frontend/src/lib/api.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "fe_hrms_frontend_src_lib_api_send",
+      "target": "src_middleware_idempotency_idempotent",
+      "relation": "references",
+      "source_file": "../hrms-frontend/src/lib/api.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "fe_src_lib_api_api",
+      "target": "lib_i18n_tt",
+      "relation": "calls",
+      "source_file": "../hrms-frontend/src/lib/api.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
     }
   ],
   "hyperedges": [
