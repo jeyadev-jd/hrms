@@ -33,6 +33,13 @@ const ver = z.number().int().min(1);
 // =====================================================================================================
 // FR-DLD-005: only the columns the response needs.
 const assetInclude = { assignments: { where: { returnedAt: null }, include: { employee: { select: { publicId: true, firstName: true, lastName: true } } } } } as const;
+// FR-LTR-005: serialize edits, issues and returns before reading the current holder.
+async function assetForUpdate(tx: Tx, publicId: string) {
+  const [row] = await tx.$queryRaw<{ id: bigint }[]>`SELECT id FROM assets WHERE public_id = ${publicId}::uuid FOR UPDATE`;
+  if (!row) throw notFound('Asset');
+  return tx.asset.findUniqueOrThrow({ where: { id: row.id }, include: assetInclude });
+}
+
 const assetOut = (a: Prisma.AssetGetPayload<{ include: typeof assetInclude }>) => {
   const open = a.assignments.find((x) => !x.returnedAt);
   return {
@@ -69,8 +76,7 @@ talentRouter.patch('/assets/:id', permit('assets:update'), async (req, res) => {
   const { id } = parse(idParam, req.params);
   const b = parse(assetBody.omit({ code: true }).partial().extend({ status: z.enum(['in_stock', 'repair', 'retired']).optional(), version: ver }).strict(), req.body);
   const out = await withTx(async (tx) => {
-    const a = await tx.asset.findUnique({ where: { publicId: id }, include: assetInclude });
-    if (!a) throw notFound('Asset');
+    const a = await assetForUpdate(tx, id);
     if (a.version !== b.version) throw conflict('Asset was changed by someone else; reload');
     if (b.status && a.assignments.length) throw unprocessable('Take the asset back before changing its status', 'ASSIGNED');
     const { version, ...data } = b;
@@ -86,9 +92,8 @@ talentRouter.post('/assets/:id/assign', permit('assets:update'), async (req, res
   const { id } = parse(idParam, req.params);
   const b = parse(z.object({ employeeId: z.string().uuid() }).strict(), req.body);
   const out = await withTx(async (tx) => {
-    const a = await tx.asset.findUnique({ where: { publicId: id }, include: assetInclude });
-    if (!a) throw notFound('Asset');
-    if (a.status !== 'in_stock') throw unprocessable(`Asset is ${a.status.replace('_', ' ')}`, 'NOT_IN_STOCK');
+    const a = await assetForUpdate(tx, id);
+    if (a.status !== 'in_stock' || a.assignments.length) throw unprocessable(a.assignments.length ? 'Asset is assigned' : `Asset is ${a.status.replace('_', ' ')}`, 'NOT_IN_STOCK');
     const e = await empId(tx, b.employeeId);
     if (e.status === 'inactive' || e.status === 'terminated') throw unprocessable('Employee is not active');
     await tx.assetAssignment.create({ data: { assetId: a.id, employeeId: e.id, assignedBy: req.auth!.userId } });
@@ -105,8 +110,7 @@ talentRouter.post('/assets/:id/return', permit('assets:update'), async (req, res
   const { id } = parse(idParam, req.params);
   const b = parse(z.object({ condition: reqStr(200), toRepair: z.boolean().default(false) }).strict(), req.body);
   const out = await withTx(async (tx) => {
-    const a = await tx.asset.findUnique({ where: { publicId: id }, include: assetInclude });
-    if (!a) throw notFound('Asset');
+    const a = await assetForUpdate(tx, id);
     const open = a.assignments[0];
     if (!open) throw unprocessable('Asset is not issued to anyone', 'NOT_ASSIGNED');
     await tx.assetAssignment.update({ where: { id: open.id }, data: { returnedAt: new Date(), condition: b.condition } });

@@ -15,6 +15,29 @@ beforeAll(async () => {
 afterAll(async () => { await prisma.$disconnect(); });
 
 describe('FR-LTR-005 assets', () => {
+  it('allows one concurrent issue and one return, then permits reassignment', async () => {
+    const c = await api(hr).post('/assets', { code: `RACE-${run}`, name: 'Shared laptop', category: 'laptop' });
+    expect(c.status).toBe(201);
+    const url = `/assets/${c.body.id}`;
+    const ids = await Promise.all([pid('EMP00004'), pid('EMP00005')]);
+    const issue = (employeeId: string) => api(hr).post(`${url}/assign`, { employeeId });
+    const results = await Promise.all(ids.map(issue));
+    expect(results.map(r => r.status).sort()).toEqual([200, 422]);
+    expect(results.find(r => r.status === 422)?.body.code).toBe('NOT_IN_STOCK');
+    const open = () => prisma.assetAssignment.findMany({
+      where: { asset: { publicId: c.body.id }, returnedAt: null }, include: { employee: true },
+    });
+    const holders = await open();
+    expect(holders).toHaveLength(1);
+    expect(holders[0].employee.publicId).toBe(ids[results.findIndex(r => r.status === 200)]);
+    const returns = await Promise.all(ids.map(() => api(hr).post(`${url}/return`, { condition: 'Good' })));
+    expect(returns.map(r => r.status).sort()).toEqual([200, 422]);
+    expect(returns.find(r => r.status === 422)?.body.code).toBe('NOT_ASSIGNED');
+    expect(await open()).toHaveLength(0);
+    expect((await issue(ids[results.findIndex(r => r.status === 422)])).status).toBe(200);
+    expect(await open()).toHaveLength(1);
+  });
+
   it('HR adds, issues and takes back an asset; one holder at a time; employee sees own only', async () => {
     const c = await api(hr).post('/assets', { code: `LT-${run}`, name: 'Laptop 14"', category: 'laptop', serialNo: 'SN-1' });
     expect(c.status).toBe(201);
