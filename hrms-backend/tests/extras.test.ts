@@ -1,11 +1,12 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import ExcelJS from 'exceljs';
 import request from 'supertest';
 import { lockBalance, post } from '../src/modules/leave/ledger';
 import { prisma, withTx } from '../src/lib/prisma';
 import { toDate } from '../src/lib/dates';
 import { app, api, login, upload, type Session } from './helpers';
-import { runImport } from '../src/modules/imports/imports';
+import * as auditLog from '../src/lib/audit';
+import { recoverStaleImports, runImport } from '../src/modules/imports/imports';
 import { lapseCompOffs } from '../src/modules/workforce/workforce.routes';
 import { annualTax, BUILT_IN_REGIMES, taxBreakdown } from '../src/modules/payroll/tds';
 import { DEFAULT_LWF, lwfFor } from '../src/modules/payroll/statutory';
@@ -182,6 +183,61 @@ describe('imports', () => {
     wb.addWorksheet('s').addRows(rows);
     return Buffer.from(await wb.xlsx.writeBuffer());
   }
+  // FR-DIM-002..004: the same upload may reach both the route and worker twice.
+  async function balances(year: number) {
+    const file = await sheet([['employeeCode', 'leaveTypeCode', 'year', 'openingDays'], ['EMP00004', 'CO', year, 2]]);
+    const r = await upload(hr, '/imports?type=leave_balances&fileName=balances.xlsx', file);
+    expect(r.status).toBe(202);
+    await runImport(r.body.id);
+    return String(r.body.id);
+  }
+
+  it('credits opening leave once across simultaneous commits and worker deliveries', async () => {
+    const id = await balances(2097);
+    const commit = () => api(hr).post(`/imports/${id}/commit`);
+    const results = await Promise.all([commit(), commit()]);
+    expect(results.map(r => r.status).sort()).toEqual([202, 409]);
+    await Promise.all([runImport(id), runImport(id)]);
+    await runImport(id);
+    expect((await commit()).status).toBe(409);
+    expect((await api(hr).post(`/imports/${id}/recheck`)).status).toBe(409);
+    const job = await prisma.importJob.findUniqueOrThrow({ where: { publicId: id } });
+    expect(job.status).toBe('completed');
+    expect(job.committedAt).toBeTruthy();
+    expect(await prisma.leaveLedger.count({ where: { year: 2097, note: 'Opening balance (import)' } })).toBe(1);
+    expect(await prisma.auditLog.count({ where: { entityId: id, action: 'import' } })).toBe(1);
+  });
+
+  it('rolls back credits and reports a commit failure separately from spreadsheet errors', async () => {
+    const id = await balances(2098);
+    expect((await api(hr).post(`/imports/${id}/commit`)).status).toBe(202);
+    const fail = vi.spyOn(auditLog, 'audit').mockRejectedValueOnce(new Error('internal test detail'));
+    try { await runImport(id); } finally { fail.mockRestore(); }
+    const result = (await api(hr).get(`/imports/${id}`)).body;
+    expect(result).toMatchObject({ status: 'failed', committedAt: null, okRows: 0, totals: { valid: 0 } });
+    expect(result.errors[0].message).toContain('commit failed');
+    expect(result.errors[0].message).not.toContain('internal test detail');
+    expect(await prisma.leaveLedger.count({ where: { year: 2098, note: 'Opening balance (import)' } })).toBe(0);
+  });
+
+  it('recovers stale attempts, preserves live ones and recognizes pre-migration commits', async () => {
+    const actor = await prisma.user.findFirstOrThrow();
+    const start = (startedAt: Date | null) => prisma.importJob.create({ data: {
+      type: 'leave_balances', dryRun: false, createdBy: actor.id, status: 'running', startedAt,
+      createdAt: new Date(0), storageKey: crypto.randomUUID(), fileName: 'stale.xlsx', totalRows: 1,
+    } });
+    const stale = await start(new Date(0)), live = await start(new Date()), legacy = await start(null);
+    await withTx(tx => auditLog.audit(tx, null, null, { action: 'import', module: 'imports.leave_balances',
+      entityId: legacy.publicId, actorId: actor.id, newValue: { rows: 1, skipped: 0 } }));
+    await recoverStaleImports(new Date(Date.now() - 900_000));
+    const state = (id: bigint) => prisma.importJob.findUniqueOrThrow({ where: { id } });
+    expect((await state(stale.id)).status).toBe('failed');
+    expect((await state(live.id)).status).toBe('running');
+    expect((await state(legacy.id)).status).toBe('completed');
+    expect((await api(hr).post(`/imports/${legacy.publicId}/recheck`)).status).toBe(409);
+    await prisma.importJob.update({ where: { id: live.id }, data: { status: 'failed' } });
+  });
+
   it('dry run reports row errors and writes nothing; valid file commits', async () => {
     const before = await prisma.employee.count();
     const bad = await upload(hr, '/imports?type=employees&fileName=new.xlsx', await sheet([['firstName', 'joiningDate', 'departmentCode'], ['Asha', '2026-12-01', 'NOPE'], ['', '2026-13-01', '']]));

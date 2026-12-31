@@ -25,12 +25,12 @@ export const reportsDb: PrismaClient = process.env.REPORTS_DATABASE_URL
 const RETRYABLE = new Set(['P2034', '40001', '40P01']);
 
 /** NFR-DB-003: run a transaction, retrying deadlock / serialization failures up to 3 attempts. */
-export async function withTx<T>(fn: (tx: Tx) => Promise<T>, opts?: { serializable?: boolean }): Promise<T> {
+export async function withTx<T>(fn: (tx: Tx) => Promise<T>, opts?: { serializable?: boolean; timeoutMs?: number }): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await prisma.$transaction(fn, {
         isolationLevel: opts?.serializable ? Prisma.TransactionIsolationLevel.Serializable : undefined,
-        timeout: 10_000,
+        timeout: opts?.timeoutMs ?? 10_000,
       });
     } catch (err) {
       const failure = err as { code?: string; meta?: { code?: string } };

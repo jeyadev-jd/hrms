@@ -16,7 +16,8 @@ export const importsRouter = Router();
 const TYPES = ['employees', 'leave_balances', 'salary_structures'] as const;
 
 const dto = (j: { publicId: string; type: string; status: string; dryRun: boolean; fileName: string; totalRows: number; okRows: number; errors: unknown; createdAt: Date; finishedAt: Date | null; committedAt: Date | null; skipInvalid: boolean; skippedRows: number }) => {
-  const invalid = Array.isArray(j.errors) ? new Set((j.errors as { row: number }[]).map((e) => e.row)).size : 0;
+  const errorRows = new Set(Array.isArray(j.errors) ? (j.errors as { row: number }[]).map(e => e.row) : []);
+  const invalid = errorRows.has(0) || errorRows.has(1) ? j.totalRows : Math.min(errorRows.size, j.totalRows);
   return {
     id: j.publicId, type: j.type, status: j.status, dryRun: j.dryRun, fileName: j.fileName, totalRows: j.totalRows, okRows: j.okRows, errors: j.errors,
     createdAt: j.createdAt, finishedAt: j.finishedAt,
@@ -69,11 +70,13 @@ importsRouter.post('/imports/:id/commit', permit('imports:create'), async (req, 
   // skipInvalid: write the valid rows of a dry run that found problems, and skip the rest.
   const b = parse(z.object({ skipInvalid: z.boolean().default(false) }).strict(), req.body ?? {});
   const j = await withTx(async (tx) => {
+    // Serialize commit and recheck before either can enqueue another worker.
+    await tx.$queryRaw`SELECT id FROM import_jobs WHERE public_id = ${id}::uuid FOR UPDATE`;
     const job = await tx.importJob.findUnique({ where: { publicId: id } });
     if (!job) throw notFound('Import');
-    const okDry = job.dryRun && (job.status === 'validated' || (b.skipInvalid && job.status === 'failed' && job.okRows > 0));
+    const okDry = !job.committedAt && job.dryRun && (job.status === 'validated' || (b.skipInvalid && job.status === 'failed' && job.okRows > 0));
     if (!okDry) throw conflict(b.skipInvalid ? 'Only a dry run with at least one valid row can be committed' : 'Only a validated dry run can be committed');
-    const row = await tx.importJob.update({ where: { id: job.id }, data: { dryRun: false, status: 'queued', finishedAt: null, skipInvalid: b.skipInvalid } });
+    const row = await tx.importJob.update({ where: { id: job.id }, data: { dryRun: false, status: 'queued', startedAt: null, finishedAt: null, skipInvalid: b.skipInvalid } });
     await enqueue(tx, 'import.run', { importId: id });
     await audit(tx, req.auth!, meta(req), { action: 'commit', module: 'imports', entityId: id, newValue: { skipInvalid: b.skipInvalid } });
     return row;
@@ -85,10 +88,12 @@ importsRouter.post('/imports/:id/commit', permit('imports:create'), async (req, 
 importsRouter.post('/imports/:id/recheck', permit('imports:create'), async (req, res) => {
   const { id } = parse(idParam, req.params);
   const j = await withTx(async (tx) => {
+    // Serialize commit and recheck before either can enqueue another worker.
+    await tx.$queryRaw`SELECT id FROM import_jobs WHERE public_id = ${id}::uuid FOR UPDATE`;
     const job = await tx.importJob.findUnique({ where: { publicId: id } });
     if (!job) throw notFound('Import');
-    if (!['validated', 'failed'].includes(job.status)) throw conflict('Only a finished dry run or a failed import can be re-checked');
-    const row = await tx.importJob.update({ where: { id: job.id }, data: { dryRun: true, status: 'queued', finishedAt: null, skipInvalid: false, skippedRows: 0, errors: [] } });
+    if (job.committedAt || !['validated', 'failed'].includes(job.status)) throw conflict('Only a finished dry run or a failed import can be re-checked');
+    const row = await tx.importJob.update({ where: { id: job.id }, data: { dryRun: true, status: 'queued', startedAt: null, finishedAt: null, skipInvalid: false, skippedRows: 0, errors: [] } });
     await enqueue(tx, 'import.run', { importId: id });
     await audit(tx, req.auth!, meta(req), { action: 'recheck', module: 'imports', entityId: id });
     return row;
