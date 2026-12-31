@@ -4621,7 +4621,21 @@ export interface ApiPaths {
     get: {
       query: Record<string, never>;
       body: never;
-      response: unknown;
+      response: {
+        currency: string;
+        gross: number;
+        deductions: number;
+        net: number;
+        employerCost: number;
+        lines: {
+          code: string;
+          name: string;
+          kind: string;
+          amount: number;
+          sortOrder: number;
+        }[];
+        statutory: Record<string, unknown>;
+      };
     };
   };
   "/separation-requests": {

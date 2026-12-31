@@ -25,6 +25,8 @@ export interface EmployeeFacts {
 }
 
 export interface EmployeeInputArgs {
+  /** NK-4: standalone full-month estimate, without earlier payslips or declarations. */
+  preview?: boolean;
   employee: { id: bigint; gender: string | null; dateOfBirth: Date | null; joiningDate: Date; lastWorkingDate: Date | null; employmentType: string; region: string | null };
   period: string; month: number; year: number; start: Date; end: Date;
   base: Record<string, unknown>;

@@ -149,8 +149,25 @@ describe('UAE entity end to end (FR-JUR-001/002, FR-PEN-005, FR-CLM-001)', () =>
       statutoryIds: { molPersonId: '10000000000001', agentRoutingCode: '803320101' },
     } });
     const comp = async (code: string) => (await prisma.salaryComponent.findUniqueOrThrow({ where: { code } })).id;
-    await prisma.salaryStructure.create({ data: { employeeId: emp.id, effectiveFrom: new Date('2024-01-01'), ctcAnnual: 180000, pfApplicable: false, esiApplicable: false, ptApplicable: false,
+    const structure = await prisma.salaryStructure.create({ data: { employeeId: emp.id, effectiveFrom: new Date('2024-01-01'), ctcAnnual: 180000, pfApplicable: false, esiApplicable: false, ptApplicable: false,
       lines: { create: [{ componentId: await comp('BASIC'), monthlyAmount: 10000 }, { componentId: await comp('HRA'), monthlyAmount: 5000 }] } } });
+
+    // NK-4 / FR-JUR-003: the employee inherits the Dubai entity through the work location.
+    const previewPath = `/salary-structures/${structure.publicId}/preview`;
+    const preview = await api(pay1).get(previewPath);
+    expect(preview.status).toBe(200);
+    expect(preview.body).toMatchObject({ currency: 'AED', gross: 15000, deductions: 1650, net: 13350 });
+    expect(preview.body.lines.map((l: { code: string }) => l.code).sort()).toEqual(['BASIC', 'ER_PENSION', 'HRA', 'PENSION']);
+    expect(await prisma.payslip.count({ where: { employeeId: emp.id } })).toBe(0);
+    const own = await login('employee@example.com');
+    expect((await api(own).get(previewPath)).status).toBe(403);
+    const domestic = await prisma.salaryStructure.findFirstOrThrow({
+      where: { employee: { employeeCode: 'EMP00004' } }, orderBy: { effectiveFrom: 'desc' },
+    });
+    const india = await api(own).get(`/salary-structures/${domestic.publicId}/preview`);
+    expect(india.status).toBe(200);
+    expect(india.body.currency).toBe('INR');
+    expect(india.body.statutory).toHaveProperty('tds');
 
     const run = await api(pay1).post('/payroll-runs', { period: '2027-02', legalEntityId: ent.body.id });
     expect(run.status).toBe(201);
@@ -162,6 +179,7 @@ describe('UAE entity end to end (FR-JUR-001/002, FR-PEN-005, FR-CLM-001)', () =>
 
     const slip = await prisma.payslip.findFirstOrThrow({ where: { employeeId: emp.id }, include: { lines: true } });
     expect(slip.currency).toBe('AED');
+    expect(preview.body.net).toBe(Number(slip.net));
     expect(slip.lines.map((l) => l.componentCode).sort()).toEqual(['BASIC', 'ER_PENSION', 'HRA', 'PENSION']);
 
     expect((await api(pay1).get(`/payroll-runs/${run.body.id}/pack-files/wps_sif`)).status).toBe(409); // not finalised

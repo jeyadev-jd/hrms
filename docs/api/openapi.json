@@ -14616,16 +14616,107 @@
       "in": "path",
       "required": true,
       "schema": {
-       "type": "string"
+       "type": "string",
+       "format": "uuid"
       }
      }
     ],
     "responses": {
      "200": {
-      "description": "object { gross: r.gross, deductions: r.deductio"
+      "description": "200",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "currency": {
+           "type": "string"
+          },
+          "gross": {
+           "type": "number"
+          },
+          "deductions": {
+           "type": "number"
+          },
+          "net": {
+           "type": "number"
+          },
+          "employerCost": {
+           "type": "number"
+          },
+          "lines": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "code": {
+              "type": "string"
+             },
+             "name": {
+              "type": "string"
+             },
+             "kind": {
+              "type": "string"
+             },
+             "amount": {
+              "type": "number"
+             },
+             "sortOrder": {
+              "type": "integer"
+             }
+            }
+           }
+          },
+          "statutory": {
+           "type": "object",
+           "additionalProperties": true,
+           "description": "Fields depend on the country pack."
+          }
+         }
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "403",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "integer"
+          },
+          "detail": {
+           "type": "string"
+          },
+          "instance": {
+           "type": "string"
+          },
+          "requestId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
      }
     },
-    "x-contract": "static"
+    "x-contract": "captured",
+    "description": "Full month estimate in the effective payroll currency, excluding loss of pay, one-time adjustments and year-to-date income."
    }
   },
   "/api/v1/payroll/adjustments": {

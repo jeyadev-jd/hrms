@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { packCodeFor, regularRunFor } from '../org/entities';
+import { employeeEntityId, jurisdictionOf, packCodeFor, regularRunFor } from '../org/entities';
 import { createArrears } from './arrears';
 import { getPack } from '../../packs/registry';
 import { z } from 'zod';
@@ -14,14 +14,13 @@ import { listPageQuery, pageArgs, pageQuery, pageResult } from '../../lib/pagina
 import { permit } from '../../middleware/core';
 import { idempotent } from '../../middleware/idempotency';
 import { assertEmployeeInScope, can, employeeScopeWhere } from '../rbac/rbac.service';
-import { calculate } from './engine';
+import { runPack } from '../../packs/engine';
 import { DEFAULT_RATES, ptOverlap, ratesFor } from './statutory';
-import { BUILT_IN_REGIMES, financialYearOf, pickRegime, slabError } from './tds';
+import { BUILT_IN_REGIMES, slabError } from './tds';
 import * as svc from './payroll.service';
 import { evaluateFormula, formulaRefs, FormulaError } from '../../lib/formula';
 import { expectVersion, versionField } from '../../lib/version';
 import { recordRevision } from '../../lib/revisions';
-import { latestPtVersion } from '../../packs/in';
 
 export const payrollRouter = Router();
 const money = z.number().min(0).max(99_99_99_999.99);
@@ -273,19 +272,47 @@ payrollRouter.post('/employees/:id/salary-structures', permit('salary_structures
 /** What-if preview of a full month for a structure (no LOP, no YTD). */
 payrollRouter.get('/salary-structures/:id/preview', permit('salary_structures:read'), async (req, res) => {
   const { id } = parse(idParam, req.params);
-  const s = await prisma.salaryStructure.findUnique({ where: { publicId: id }, include: { lines: { include: { component: true } }, employee: { select: { id: true, gender: true, location: { select: { state: true } } } } } });
-  if (!s) throw notFound('Salary structure');
-  await assertEmployeeInScope(req.auth!, 'salary_structures:read', s.employee.id);
-  const now = new Date();
-  const month = now.getUTCMonth() + 1;
-  const r = calculate({
-    month, calendarDays: 30, payableDays: 30, lopDays: 0,
-    structure: { lines: s.lines.map((l) => ({ code: l.component.code, name: l.component.name, monthly: Number(l.monthlyAmount), isTaxable: l.component.isTaxable, isPfWage: l.component.isPfWage, isEsiWage: l.component.isEsiWage, sortOrder: l.component.sortOrder })), pfApplicable: s.pfApplicable, esiApplicable: s.esiApplicable, ptApplicable: s.ptApplicable, declaredDeductions: Number(s.declaredDeductions) },
-    adjustments: [], rates: await ratesFor(`${ymd(now).slice(0, 7)}-01`), gender: s.employee.gender,
-    ptSlabs: s.employee.location?.state ? latestPtVersion(await prisma.ptSlab.findMany({ where: { state: s.employee.location.state, validFrom: { lte: now } } })) : [],
-    tax: { regime: pickRegime(BUILT_IN_REGIMES, financialYearOf(month, now.getUTCFullYear()), s.taxRegime), ytdTaxableIncome: 0, ytdTds: 0, monthsLeftInclThis: 12 },
+  const s = await prisma.salaryStructure.findUnique({
+    where: { publicId: id },
+    include: {
+      lines: { include: { component: true } },
+      employee: { select: {
+        id: true, gender: true, nationality: true, dateOfBirth: true, joiningDate: true, employmentType: true,
+        location: { select: { state: true, zone: true } },
+      } },
+    },
   });
-  res.json({ gross: r.gross, deductions: r.deductions, net: r.net, employerCost: r.employerCost, lines: r.lines, statutory: r.statutory });
+  if (!s) throw notFound('Salary structure');
+  const emp = s.employee;
+  await assertEmployeeInScope(req.auth!, 'salary_structures:read', emp.id);
+
+  // NK-4 / FR-JUR-003: preview the current month within the selected structure's effective range.
+  const entity = await prisma.legalEntity.findUniqueOrThrow({ where: { id: await employeeEntityId(prisma, emp.id) } });
+  const now = new Date();
+  const date = now < s.effectiveFrom ? s.effectiveFrom : s.effectiveTo && now > s.effectiveTo ? s.effectiveTo : now;
+  const period = `${ymd(date).slice(0, 7)}-01`;
+  const { pack, base } = await svc.runContext(period, {}, entity);
+  const { month, year, start, end, days } = svc.monthBounds(period);
+  const jurisdiction = jurisdictionOf(emp);
+  const employee = {
+    ...jurisdiction, gender: emp.gender, joiningDate: emp.joiningDate, dateOfBirth: emp.dateOfBirth,
+    employmentType: emp.employmentType, lastWorkingDate: null, leavesThisPeriod: false,
+  };
+  const lines = s.lines.map(({ component: c, monthlyAmount }) => ({
+    code: c.code, name: c.name, monthly: Number(monthlyAmount), isTaxable: c.isTaxable,
+    sortOrder: c.sortOrder, classes: pack.componentClasses(c),
+  }));
+  const declaredDeductions = Number(s.declaredDeductions);
+  const { params } = await pack.employeeInputs(prisma, {
+    preview: true, employee: { ...employee, id: emp.id }, period, month, year, start, end, base,
+    structure: { taxRegime: s.taxRegime, declaredDeductions, lines }, leaveToEncash: 0, leavesThisPeriod: false,
+  });
+  const r = runPack(pack, {
+    month, year, calendarDays: days, payableDays: days, lopDays: 0, currency: pack.currency,
+    structure: { lines, flags: { pfApplicable: s.pfApplicable, esiApplicable: s.esiApplicable, ptApplicable: s.ptApplicable, declaredDeductions } },
+    employee, params, adjustments: [],
+  }, (entity.calculatorChoices ?? {}) as Record<string, string>);
+  res.json({ currency: pack.currency, gross: r.gross, deductions: r.deductions, net: r.net, employerCost: r.employerCost, lines: r.lines, statutory: r.statutory });
 });
 
 // ---------- adjustments (FR-PAY-006) ----------
