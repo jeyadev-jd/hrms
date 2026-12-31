@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { api, ApiError, refreshSession } from './lib/api';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { api, refreshSession } from './lib/api';
+import { createSessionQueryClient } from './lib/query-cache';
 import { useAuth, type Me } from './lib/auth';
 import {  } from './components/ui';
 import { Toasts } from './components/toast';
@@ -22,14 +23,16 @@ import type { ComponentType } from 'react';
 /** NFR-PERF-004: rarely used and admin screens load on demand (route-level code splitting). */
 const L = (load: () => Promise<Record<string, unknown>>, name: string) => async () => ({ Component: (await load())[name] as ComponentType });
 
-const qc = new QueryClient({
-  defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2 } },
-});
+function SessionQueries({ userId }: { userId: string }) {
+  const [client] = useState(() => createSessionQueryClient(userId));
+  useEffect(() => () => client.clear(), [client]);
+  return <QueryClientProvider client={client}><Shell /></QueryClientProvider>;
+}
 
-// FR-PRV-004: cached employee and payroll data belongs to the current user.
-useAuth.subscribe((current, previous) => {
-  if (previous.me && current.me?.id !== previous.me.id) qc.clear();
-});
+function SessionShell() {
+  const userId = useAuth((s) => s.me?.id);
+  return userId ? <SessionQueries key={userId} userId={userId} /> : null;
+}
 
 /** Restores the session from the refresh cookie on first load. */
 function Boot() {
@@ -76,7 +79,7 @@ const router = createBrowserRouter([
         children: [
           { path: '/change-password', Component: ChangePassword },
           {
-            Component: Shell,
+            Component: SessionShell,
             children: [
               { index: true, Component: Dashboard },
               { path: 'attendance', Component: Attendance },
@@ -131,9 +134,9 @@ const router = createBrowserRouter([
 
 export default function App() {
   return (
-    <QueryClientProvider client={qc}>
+    <>
       <RouterProvider router={router} />
       <Toasts />
-    </QueryClientProvider>
+    </>
   );
 }
