@@ -34,6 +34,21 @@ describe('configuration screens', () => {
     expect(f.steps).toHaveLength(2);
   });
 
+  // FR-APR-001/002: the flow editor can read and resubmit the public account ID and version.
+  it('round-trips advanced approval flow fields', async () => {
+    const accounts = (await api(admin).get('/users?q=manager%40example.com')).body.items;
+    expect(accounts).toHaveLength(1);
+    const userId = accounts[0].id;
+    const steps = [{ approverRule: 'manager', managerDepth: 2 }, { approverRule: 'user', userId, requireAll: true }];
+    const read = async () => (await api(admin).get('/approval-flows')).body.items.find((flow: { requestType: string }) => flow.requestType === 'payroll');
+    const before = await read();
+    expect((await api(admin).put('/approval-flows/payroll', { steps, version: before?.version })).status).toBe(204);
+    const flow = await read();
+    expect(flow.steps).toEqual(steps.map((step) => expect.objectContaining(step)));
+    expect((await api(admin).put('/approval-flows/payroll', { steps, version: flow.version })).status).toBe(204);
+    expect((await api(admin).put('/approval-flows/payroll', { steps, version: flow.version })).status).toBe(409);
+  });
+
   it('statutory: rates, PT and tax slabs', async () => {
     const s = await api(pay).get('/payroll/statutory');
     expect(s.status).toBe(200);
