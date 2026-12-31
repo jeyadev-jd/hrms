@@ -943,7 +943,7 @@
       },
       "norm_label": "ago()",
       "source_file": "tests/extras.test.ts",
-      "source_location": "L16",
+      "source_location": "L17",
       "community": 0,
       "id": "tests_extras_test_ago"
     },
@@ -954,7 +954,7 @@
       "file_type": "code",
       "norm_label": "sheet()",
       "source_file": "tests/extras.test.ts",
-      "source_location": "L150",
+      "source_location": "L151",
       "community": 0,
       "id": "tests_extras_test_sheet"
     },
@@ -976,7 +976,7 @@
       },
       "norm_label": "ymd()",
       "source_file": "tests/extras.test.ts",
-      "source_location": "L15",
+      "source_location": "L16",
       "community": 0,
       "id": "tests_extras_test_ymd"
     },
@@ -2434,7 +2434,7 @@
       "file_type": "code",
       "norm_label": "pdf",
       "source_file": "tests/extras.test.ts",
-      "source_location": "L14",
+      "source_location": "L15",
       "community": 0,
       "id": "tests_extras_test_pdf"
     },
@@ -7006,7 +7006,7 @@
       "label": "lastRun",
       "file_type": "code",
       "source_file": "src/worker.ts",
-      "source_location": "L247",
+      "source_location": "L248",
       "_origin": "ast",
       "norm_label": "lastrun",
       "community": 17,
@@ -7016,7 +7016,7 @@
       "label": "EVERY_MS",
       "file_type": "code",
       "source_file": "src/worker.ts",
-      "source_location": "L248",
+      "source_location": "L249",
       "_origin": "ast",
       "norm_label": "every_ms",
       "community": 17,
@@ -7026,7 +7026,7 @@
       "label": "taskState",
       "file_type": "code",
       "source_file": "src/worker.ts",
-      "source_location": "L256",
+      "source_location": "L257",
       "_origin": "ast",
       "norm_label": "taskstate",
       "community": 17,
@@ -7036,7 +7036,7 @@
       "label": "loop()",
       "file_type": "code",
       "source_file": "src/worker.ts",
-      "source_location": "L259",
+      "source_location": "L260",
       "_origin": "ast",
       "norm_label": "loop()",
       "community": 17,
@@ -9276,7 +9276,7 @@
       "label": "runImport()",
       "file_type": "code",
       "source_file": "src/modules/imports/imports.ts",
-      "source_location": "L193",
+      "source_location": "L236",
       "_origin": "ast",
       "community": 15,
       "norm_label": "runimport()",
@@ -10931,6 +10931,28 @@
       "community": 52,
       "norm_label": "mountedrouters()",
       "id": "modules_manifest_mountedrouters"
+    },
+    {
+      "id": "src_modules_imports_imports_finishimport",
+      "label": "finishImport()",
+      "file_type": "code",
+      "source_file": "src/modules/imports/imports.ts",
+      "source_location": "L194",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 15,
+      "norm_label": "finishimport()"
+    },
+    {
+      "id": "src_modules_imports_imports_recoverstaleimports",
+      "label": "recoverStaleImports()",
+      "file_type": "code",
+      "source_file": "src/modules/imports/imports.ts",
+      "source_location": "L209",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 15,
+      "norm_label": "recoverstaleimports()"
     }
   ],
   "links": [
@@ -38443,6 +38465,51 @@
       "confidence_score": 1.0,
       "source": "modules_manifest",
       "target": "modules_manifest_mountedrouters"
+    },
+    {
+      "source": "src_modules_imports_imports_recoverstaleimports",
+      "target": "src_modules_imports_imports_finishimport",
+      "relation": "calls",
+      "source_file": "src/modules/imports/imports.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_extras_test",
+      "target": "src_modules_imports_imports_recoverstaleimports",
+      "relation": "imports",
+      "source_file": "tests/extras.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "src_worker",
+      "target": "src_modules_imports_imports_recoverstaleimports",
+      "relation": "imports",
+      "source_file": "src/worker.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "src_modules_imports_imports_recoverstaleimports",
+      "target": "src_lib_prisma_withtx",
+      "relation": "calls",
+      "source_file": "src/modules/imports/imports.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "imports_imports_runimport",
+      "target": "src_modules_imports_imports_finishimport",
+      "relation": "calls",
+      "source_file": "src/modules/imports/imports.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
     }
   ],
   "hyperedges": [

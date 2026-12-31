@@ -13,7 +13,7 @@ import { recomputeDay } from './modules/attendance/attendance.service';
 import { revokeAllSessions } from './modules/auth/sessions';
 import { approversNow } from './modules/approvals/approvals.service';
 import './modules/leave/leave.service'; // registers approval handlers used by escalation descriptions
-import { runImport } from './modules/imports/imports';
+import { recoverStaleImports, runImport } from './modules/imports/imports';
 import { sendMail } from './lib/mailer';
 import { lapseCompOffs } from './modules/workforce/workforce.routes';
 import { securityScan } from './lib/monitor';
@@ -110,6 +110,7 @@ const maintenance: Record<string, () => Promise<void>> = {
    */
   async stuckJobs() {
     const stale = new Date(Date.now() - 15 * 60_000);
+    await recoverStaleImports(stale);
     await prisma.job.updateMany({ where: { status: 'running', runAt: { lt: stale }, attempts: { gte: 5 } }, data: { status: 'failed', lastError: 'worker stopped while running (dead letter)' } });
     await prisma.job.updateMany({ where: { status: 'running', runAt: { lt: stale } }, data: { status: 'queued', runAt: new Date() } });
   },

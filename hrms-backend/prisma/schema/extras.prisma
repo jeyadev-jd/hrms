@@ -104,6 +104,7 @@ model ImportJob {
   errors     Json         @default("[]")
   createdBy  BigInt       @map("created_by")
   createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  startedAt  DateTime?   @map("started_at") @db.Timestamptz
   finishedAt DateTime?    @map("finished_at") @db.Timestamptz
   /// C-06: set when rows were actually written.
   committedAt DateTime?   @map("committed_at") @db.Timestamptz

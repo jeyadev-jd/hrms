@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import { z } from 'zod';
-import type { ImportType } from '@prisma/client';
+import type { ImportJob, ImportType } from '@prisma/client';
 import { prisma, withTx, type Tx } from '../../lib/prisma';
 import { audit } from '../../lib/audit';
 import { encrypt, blindIndex } from '../../lib/crypto';
@@ -189,43 +189,98 @@ async function process(tx: Tx, type: ImportType, rows: { n: number; data: Record
   return errors;
 }
 
-/** Worker entry point. Dry run → status validated; commit → completed, or failed with row errors and nothing written. */
-export async function runImport(publicId: string) {
-  const job = await prisma.importJob.findUnique({ where: { publicId } });
-  if (!job || !['queued'].includes(job.status)) return;
-  await prisma.importJob.update({ where: { id: job.id }, data: { status: 'running' } });
-  let errors: RowErr[] = [];
-  let total = 0;
-  let skipped = 0;
-  try {
-    const { headers, rows } = await readSheet(await getObject(job.storageKey));
-    total = rows.length;
-    const missing = COLUMNS[job.type].filter((c) => c.required && !headers.includes(c.key)).map((c) => c.key);
-    if (missing.length) errors = [{ row: 1, message: `missing columns: ${missing.join(', ')}` }];
-    else if (!rows.length) errors = [{ row: 2, message: 'no data rows' }];
-    else if (rows.length > MAX_ROWS) errors = [{ row: 1, message: `limit is ${MAX_ROWS} rows per file` }];
-    else if (job.dryRun) errors = await withTx((tx) => process(tx, job.type, rows, false, job.createdBy));
-    else errors = await withTx(async (tx) => {
-      let todo = rows;
-      if (job.skipInvalid) {
-        // Re-validate inside this transaction; write only rows with no problems.
-        const bad = new Set((await process(tx, job.type, rows, false, job.createdBy)).map((x) => x.row));
-        todo = rows.filter((r) => !bad.has(r.n));
-        skipped = rows.length - todo.length;
-        if (!todo.length) throw Object.assign(new Error('rows invalid'), { rowErrors: [{ row: 0, message: 'no valid rows to write' }] });
-      }
-      const errs = await process(tx, job.type, todo, true, job.createdBy);
-      if (errs.length) throw Object.assign(new Error('rows invalid'), { rowErrors: errs });
-      await audit(tx, null, null, { action: 'import', module: `imports.${job.type}`, entityId: job.publicId, actorId: job.createdBy, newValue: { rows: todo.length, skipped, file: job.fileName } });
-      return errs;
-    });
-  } catch (e) {
-    errors = (e as { rowErrors?: RowErr[] }).rowErrors ?? [{ row: 0, message: 'could not read the file as .xlsx' }];
-  }
+// FR-DIM-003: finish in the same transaction as the imported rows and their audit entry.
+// The attempt timestamp prevents a delayed worker from finishing a newer recheck.
+async function finishImport(tx: Tx, job: ImportJob, total: number, skipped: number, errors: RowErr[]) {
   const failed = errors.length > 0;
-  await prisma.importJob.update({
-    where: { id: job.id },
-    data: { status: failed ? 'failed' : job.dryRun ? 'validated' : 'completed', totalRows: total, okRows: failed ? Math.max(0, total - new Set(errors.map((x) => x.row)).size) : total - skipped, skippedRows: skipped, committedAt: !failed && !job.dryRun ? new Date() : null, errors: errors.slice(0, 1000), finishedAt: new Date() },
+  const invalid = new Set(errors.map(e => e.row));
+  const okRows = invalid.has(0) || invalid.has(1) ? 0 : Math.max(0, total - invalid.size - skipped);
+  const result = await tx.importJob.updateMany({
+    where: { id: job.id, status: 'running', startedAt: job.startedAt, committedAt: null },
+    data: { status: failed ? 'failed' : job.dryRun ? 'validated' : 'completed', totalRows: total, okRows,
+      skippedRows: skipped, committedAt: !failed && !job.dryRun ? new Date() : null,
+      errors: errors.slice(0, 1000), finishedAt: new Date() },
   });
-  await withTx((tx) => notify(tx, job.createdBy, { type: 'import', title: `Import ${job.fileName}: ${failed ? `${errors.length} problem(s)` : job.dryRun ? 'ready to commit' : 'done'}`, link: '/imports', email: false }));
+  if (!result.count) throw new Error('Import attempt is no longer current');
+  await notify(tx, job.createdBy, { type: 'import', title: `Import ${job.fileName}: ${failed ? `${errors.length} problem(s)` : job.dryRun ? 'ready to commit' : 'done'}`, link: '/imports', email: false });
+}
+
+// FR-DIM-003: recover interrupted attempts without blindly replaying opening balances.
+export async function recoverStaleImports(stale: Date) {
+  const jobs = await prisma.importJob.findMany({
+    where: { status: 'running', OR: [{ startedAt: { lt: stale } }, { startedAt: null, createdAt: { lt: stale } }] },
+    select: { id: true },
+  });
+  for (const { id } of jobs) await withTx(async tx => {
+    const rows = await tx.$queryRaw<{ id: bigint }[]>`SELECT id FROM import_jobs
+      WHERE id = ${id} AND status = 'running' AND COALESCE(started_at, created_at) < ${stale}
+      FOR UPDATE SKIP LOCKED`;
+    if (!rows.length) return;
+    const job = await tx.importJob.findUniqueOrThrow({ where: { id } });
+    // Older workers could commit the audit and rows before updating the job itself.
+    const prior = !job.dryRun && await tx.auditLog.findFirst({
+      where: { module: `imports.${job.type}`, action: 'import', entityId: job.publicId },
+      select: { createdAt: true, newValue: true },
+    });
+    if (prior) {
+      const counts = prior.newValue as { rows?: number; skipped?: number } | null;
+      await tx.importJob.update({ where: { id }, data: { status: 'completed', committedAt: prior.createdAt,
+        finishedAt: new Date(), okRows: counts?.rows ?? job.okRows, skippedRows: counts?.skipped ?? 0, errors: [] } });
+    } else {
+      await finishImport(tx, job, job.totalRows, 0, [{ row: 0, message: 'Import interrupted. Recheck the file before committing again.' }]);
+    }
+  });
+}
+
+/** FR-DIM-001..004: claim once, validate again, and commit all rows or none. */
+export async function runImport(publicId: string) {
+  const job = await withTx(async tx => {
+    const claimed = await tx.importJob.updateMany({
+      where: { publicId, status: 'queued', committedAt: null },
+      data: { status: 'running', startedAt: new Date() },
+    });
+    return claimed.count ? tx.importJob.findUniqueOrThrow({ where: { publicId } }) : null;
+  });
+  if (!job) return;
+  let total = 0;
+  let message = 'Could not retrieve the uploaded file. Check storage and retry.';
+  try {
+    const file = await getObject(job.storageKey);
+    message = 'could not read the file as .xlsx';
+    const { headers, rows } = await readSheet(file);
+    total = rows.length;
+    message = job.dryRun ? 'Import validation failed. Recheck the file.' : 'Import commit failed. No rows were saved. Recheck the file.';
+    const missing = COLUMNS[job.type].filter(c => c.required && !headers.includes(c.key)).map(c => c.key);
+    await withTx(async tx => {
+      // Local to this transaction. Keep the whole import below the 15-minute worker recovery window.
+      await tx.$executeRaw`SET LOCAL statement_timeout = '60s'`;
+      const current = await tx.$queryRaw<{ id: bigint }[]>`SELECT id FROM import_jobs
+        WHERE id = ${job.id} AND status = 'running' AND started_at = ${job.startedAt} FOR UPDATE`;
+      if (!current.length) return;
+      let errors: RowErr[] = [];
+      let todo = rows;
+      if (missing.length) errors = [{ row: 1, message: `missing columns: ${missing.join(', ')}` }];
+      else if (!rows.length) errors = [{ row: 2, message: 'no data rows' }];
+      else if (rows.length > MAX_ROWS) errors = [{ row: 1, message: `limit is ${MAX_ROWS} rows per file` }];
+      else if (job.dryRun) errors = await process(tx, job.type, rows, false, job.createdBy);
+      else {
+        if (job.skipInvalid) {
+          const bad = new Set((await process(tx, job.type, rows, false, job.createdBy)).map(x => x.row));
+          todo = rows.filter(r => !bad.has(r.n));
+        }
+        errors = todo.length ? await process(tx, job.type, todo, true, job.createdBy) : [{ row: 0, message: 'no valid rows to write' }];
+        if (errors.length) throw Object.assign(new Error('rows invalid'), { rowErrors: errors });
+        await audit(tx, null, null, { action: 'import', module: `imports.${job.type}`, entityId: publicId, actorId: job.createdBy,
+          newValue: { rows: todo.length, skipped: total - todo.length, file: job.fileName } });
+      }
+      await finishImport(tx, job, total, total - todo.length, errors);
+    }, { timeoutMs: 600_000 });
+  } catch (err) {
+    const failure = err as { rowErrors?: RowErr[]; code?: string; meta?: { code?: string } };
+    if (failure.code === 'P2028' || failure.meta?.code === '57014') message = 'Import timed out. Recheck the file or split it into smaller uploads.';
+    await withTx(async tx => {
+      const current = await tx.importJob.findFirst({ where: { id: job.id, status: 'running', startedAt: job.startedAt } });
+      if (current) await finishImport(tx, job, total, 0, failure.rowErrors ?? [{ row: 0, message }]);
+    });
+  }
 }
