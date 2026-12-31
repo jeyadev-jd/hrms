@@ -41,20 +41,26 @@ export async function lopDays(tx: Tx, employeeId: bigint, from: string, to: stri
   const today = localDate(new Date(), 'Asia/Kolkata');
   const last = to < today ? to : today;
   if (last < from) return 0;
-  const [days, off, unpaid] = await Promise.all([
+  const [days, off, leaves] = await Promise.all([
     tx.attendanceDay.findMany({ where: { employeeId, date: { gte: toDate(from), lte: toDate(last) } }, select: { date: true, status: true } }),
     nonWorkingDays(tx, employeeId, from, last),
-    tx.leaveRequest.findMany({ where: { employeeId, status: { in: ['approved', 'cancel_requested'] }, leaveType: { isPaid: false }, startDate: { lte: toDate(last) }, endDate: { gte: toDate(from) } }, select: { startDate: true, endDate: true, isHalfDay: true } }),
+    tx.leaveRequest.findMany({ where: { employeeId, status: { in: ['approved', 'cancel_requested'] }, startDate: { lte: toDate(last) }, endDate: { gte: toDate(from) } }, select: { startDate: true, endDate: true, isHalfDay: true, leaveType: { select: { isPaid: true } } } }),
   ]);
   const byDate = new Map(days.map((d) => [ymd(d.date), d.status]));
   let lop = 0;
   for (const d of eachDay(from, last)) {
-    const unpaidLeave = unpaid.find((l) => ymd(l.startDate) <= d && ymd(l.endDate) >= d);
+    const leave = leaves.find((l) => ymd(l.startDate) <= d && ymd(l.endDate) >= d);
     const status = byDate.get(d);
-    if (unpaidLeave && !off.has(d)) lop += unpaidLeave.isHalfDay ? 0.5 : 1;
-    else if (status === 'absent') lop += off.has(d) ? 0 : 1;
-    else if (status === 'half_day') lop += 0.5;
-    else if (!status && !off.has(d) && missingIsLop) lop += 1;
+    // NK-2 / FR-PAY-005: approved leave can post after attendance is locked.
+    // Unpaid leave is already a deduction. Paid leave covers only the unworked fraction.
+    if (leave && !leave.leaveType.isPaid && !off.has(d)) {
+      lop += leave.isHalfDay ? 0.5 : 1;
+      continue;
+    }
+    const absent = !off.has(d) && (status === 'absent' || (!status && missingIsLop));
+    const missed = status === 'half_day' ? 0.5 : absent ? 1 : 0;
+    const paid = leave?.leaveType.isPaid ? (leave.isHalfDay ? 0.5 : 1) : 0;
+    lop += Math.max(0, missed - paid);
   }
   return lop;
 }
