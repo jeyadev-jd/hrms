@@ -1,3 +1,4 @@
+import { grantRemainders } from '../leave/comp-off';
 import { getSetting } from '../../lib/settings';
 import { employeeEntityId, packCodeFor } from '../org/entities';
 import { getPack } from '../../packs/registry';
@@ -170,7 +171,7 @@ registerApprovalHandler('comp_off', {
     const t = await compOffType(tx);
     const k = { employeeId: r.employeeId, leaveTypeId: t.id, year: r.workDate.getUTCFullYear() };
     await lockBalance(tx, k);
-    await post(tx, k, 'credit', Number(r.days), { note: `Comp-off for ${ymd(r.workDate)} (expires ${ymd(expiresOn)})`, createdBy: ctx.userId });
+    await post(tx, k, 'credit', Number(r.days), { compOffId: r.id, note: `Comp-off for ${ymd(r.workDate)} (expires ${ymd(expiresOn)})`, createdBy: ctx.userId });
     await audit(tx, ctx, m, { action: 'approve', module: 'comp_off', entityId: r.publicId, newValue: { expiresOn: ymd(expiresOn) } });
     await notify(tx, await userOf(tx, r.employeeId), { type: 'comp_off', title: `Comp-off credited; use by ${ymd(expiresOn)}`, link: '/leave' });
   },
@@ -186,16 +187,20 @@ export async function lapseCompOffs(today = new Date()) {
   const due = await prisma.compOffRequest.findMany({ where: { status: 'approved', lapsedAt: null, expiresOn: { lt: toDate(ymd(today)) } }, orderBy: { expiresOn: 'asc' } });
   let lapsed = 0;
   for (const r of due) {
-    await withTx(async (tx) => {
+    lapsed += await withTx(async (tx) => {
       const t = await compOffType(tx);
       const k = { employeeId: r.employeeId, leaveTypeId: t.id, year: r.workDate.getUTCFullYear() };
       const bal = await lockBalance(tx, k);
-      // Credits are consumed oldest-first; whatever is still free from this grant lapses.
-      const amount = Math.max(0, Math.min(Number(r.days), bal.available));
-      if (amount > 0) await post(tx, k, 'lapse', amount, { note: `Comp-off for ${ymd(r.workDate)} expired` });
-      await tx.compOffRequest.update({ where: { id: r.id }, data: { lapsedAt: new Date() } });
+      const grants = await grantRemainders(tx, k, bal.available);
+      const amount = grants.find((g) => g.compOffId === r.id)?.days ?? 0;
+      const claim = await tx.compOffRequest.updateMany({
+        where: { id: r.id, status: 'approved', lapsedAt: null, expiresOn: { lt: toDate(ymd(today)) } },
+        data: { lapsedAt: new Date() },
+      });
+      if (!claim.count) return 0;
+      if (amount > 0) await post(tx, k, 'lapse', amount, { compOffId: r.id, note: `Comp-off for ${ymd(r.workDate)} expired` });
       await audit(tx, null, null, { action: 'lapse', module: 'comp_off', entityId: r.publicId, newValue: { days: amount } });
-      lapsed += amount;
+      return amount;
     });
   }
   return lapsed;

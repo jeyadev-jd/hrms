@@ -1,3 +1,4 @@
+import { compOffPlan, settleLeave } from './comp-off';
 import { getSetting } from '../../lib/settings';
 import type { ApprovalRequest, LeaveRequest, LeaveStatus } from '@prisma/client';
 import { prisma, withTx, type Tx } from '../../lib/prisma';
@@ -21,13 +22,18 @@ interface LeavePolicy { allowBackdatedDays: number; sandwichRule: boolean; proRa
  * sandwich rule (CR-14), in which case non-working days *between* two leave days count too; leading and trailing
  * ones never do.
  */
-export function leaveDayCount(range: string[], off: { has(d: string): boolean }, halfDay: boolean, sandwich: boolean) {
+function leaveCalendar(range: string[], off: { has(d: string): boolean }, halfDay: boolean, sandwich: boolean) {
   const work = range.filter((d) => !off.has(d));
-  if (!work.length) return { totalDays: 0, excluded: [...range] };
+  if (!work.length) return { totalDays: 0, excluded: [...range], counted: [] as string[] };
   const first = range.indexOf(work[0]), last = range.indexOf(work[work.length - 1]);
   const counted = sandwich ? range.slice(first, last + 1) : work;
   const excluded = range.filter((d) => !counted.includes(d));
-  return { totalDays: halfDay ? 0.5 : counted.length, excluded };
+  return { totalDays: halfDay ? 0.5 : counted.length, excluded, counted };
+}
+
+export function leaveDayCount(...args: Parameters<typeof leaveCalendar>) {
+  const { totalDays, excluded } = leaveCalendar(...args);
+  return { totalDays, excluded };
 }
 
 export async function countLeaveDays(employeeId: bigint, start: string, end: string, halfDay: boolean, db: Tx | typeof prisma = prisma) {
@@ -51,7 +57,7 @@ export async function preview(employeeId: bigint, input: { leaveTypeId?: string;
 
   const range = input.endDate >= input.startDate ? [...eachDay(input.startDate, input.endDate)] : [];
   const off = range.length ? await nonWorkingDays(prisma, employeeId, input.startDate, input.endDate) : new Set<string>();
-  const { totalDays, excluded } = leaveDayCount(range, off, input.isHalfDay, sandwichRule);
+  const { totalDays, excluded, counted } = leaveCalendar(range, off, input.isHalfDay, sandwichRule);
   if (range.length && totalDays < 0.5) v('NO_WORKING_DAYS', 'The selected dates are all holidays or weekly offs');
 
   const overlaps = range.length ? await prisma.leaveRequest.findMany({
@@ -72,9 +78,10 @@ export async function preview(employeeId: bigint, input: { leaveTypeId?: string;
       if (elig.gender && emp.gender?.toLowerCase() !== elig.gender.toLowerCase()) v('NOT_ELIGIBLE', `${type.name} is not available to this employee`);
       if (elig.allowDuringProbation === false && emp.probationEndDate && ymd(emp.probationEndDate) >= input.startDate) v('NOT_ELIGIBLE', `${type.name} is not available during probation`);
       const b = await prisma.leaveBalance.findUnique({ where: { employeeId_leaveTypeId_year: { employeeId, leaveTypeId: type.id, year: Number(input.startDate.slice(0, 4)) } } });
-      const available = b ? Number(b.allocated) - Number(b.used) - Number(b.pending) : 0;
+      const plan = type.code === 'CO' ? await compOffPlan({ employeeId, leaveTypeId: type.id, year: Number(input.startDate.slice(0, 4)) }, counted, input.isHalfDay) : null;
+      const available = plan?.available ?? (b ? Number(b.allocated) - Number(b.used) - Number(b.pending) : 0);
       balance = { available, after: available - totalDays, isPaid: type.isPaid };
-      if (type.isPaid && available + negativeBalanceDays < totalDays) v('INSUFFICIENT_BALANCE', `Insufficient balance: ${available} available, ${totalDays} requested`);
+      if (plan ? !plan.portions : type.isPaid && available + negativeBalanceDays < totalDays) v('INSUFFICIENT_BALANCE', `Insufficient balance: ${available} available, ${totalDays} requested`);
     }
   }
   return {
@@ -108,27 +115,32 @@ export async function apply(ctx: AuthContext, m: RequestMeta, input: ApplyInput)
     if (elig.allowDuringProbation === false && emp.probationEndDate && ymd(emp.probationEndDate) >= input.startDate)
       throw unprocessable(`${type.name} is not available during probation`, 'NOT_ELIGIBLE');
 
-    const days = await countLeaveDays(emp.id, input.startDate, input.endDate, input.isHalfDay, tx);
+    const off = await nonWorkingDays(tx, emp.id, input.startDate, input.endDate);
+    const { sandwichRule } = await getSetting<LeavePolicy>('leave.policy', tx);
+    const { totalDays: days, counted } = leaveCalendar([...eachDay(input.startDate, input.endDate)], off, input.isHalfDay, sandwichRule);
     if (days < 0.5) throw unprocessable('The selected dates are all holidays or weekly offs', 'NO_WORKING_DAYS');
 
     const key = { employeeId: emp.id, leaveTypeId: type.id, year: Number(input.startDate.slice(0, 4)) };
-    const bal = await lockBalance(tx, key);
-    // CR-14: a company may let paid leave go below zero by a set number of days.
-    if (type.isPaid && bal.available + negativeBalanceDays < days) throw unprocessable(`Insufficient balance: ${bal.available} available, ${days} requested`, 'INSUFFICIENT_BALANCE');
+    const plan = type.code === 'CO' ? await compOffPlan(key, counted, input.isHalfDay, tx) : null;
+    const available = plan?.available ?? (await lockBalance(tx, key)).available;
+    if (plan ? !plan.portions : type.isPaid && available + negativeBalanceDays < days)
+      throw unprocessable(`Insufficient balance: ${available} available, ${days} requested`, 'INSUFFICIENT_BALANCE');
 
     // Exclusion constraint rejects overlap with pending/approved leave (FR-LEV-005) -> mapped to 409 OVERLAP.
     const req = await tx.leaveRequest.create({
       data: { employeeId: emp.id, appliedBy: ctx.employeeId === emp.id ? null : ctx.userId, leaveTypeId: type.id, startDate: toDate(input.startDate), endDate: toDate(input.endDate), isHalfDay: input.isHalfDay, totalDays: days, reason: input.reason, status: 'pending' },
     });
     await tx.leaveRequestHistory.create({ data: { leaveRequestId: req.id, fromStatus: null, toStatus: 'pending', changedBy: ctx.userId } });
-    await post(tx, key, 'reserve', days, { leaveRequestId: req.id, createdBy: ctx.userId }); // FR-LEV-006
+    if (plan?.portions) {
+      for (const part of plan.portions) await post(tx, { ...key, year: part.year }, 'reserve', part.days,
+        { compOffId: part.compOffId ?? undefined, leaveRequestId: req.id, createdBy: ctx.userId });
+    } else await post(tx, key, 'reserve', days, { leaveRequestId: req.id, createdBy: ctx.userId }); // FR-LEV-006
     await startApproval(tx, 'leave', emp.id, { leaveRequestId: req.id }, days);
     await audit(tx, ctx, m, { action: 'create', module: 'leave', entityId: req.publicId, newValue: { ...input, employeeId: undefined, totalDays: days } });
     return req;
   });
 }
 
-const keyOf = (r: LeaveRequest) => ({ employeeId: r.employeeId, leaveTypeId: r.leaveTypeId, year: r.startDate.getUTCFullYear() });
 const userOf = async (tx: Tx, employeeId: bigint) => (await tx.employee.findUnique({ where: { id: employeeId }, select: { userId: true } }))?.userId;
 
 /** Mark (unlocked) attendance days as on leave for an approved request. */
@@ -152,17 +164,13 @@ registerApprovalHandler('leave', {
   // FR-LEV-007: lock balance, recheck, update, ledger, audit - one transaction (the caller's).
   async onApproved(tx, a: ApprovalRequest, ctx, m) {
     const r = await tx.leaveRequest.findUniqueOrThrow({ where: { id: a.leaveRequestId! }, include: { leaveType: true } });
-    const key = keyOf(r);
-    const days = Number(r.totalDays);
-    await lockBalance(tx, key);
     if (r.status === 'pending') {
-      await post(tx, key, 'release', days, { leaveRequestId: r.id, createdBy: ctx.userId });
-      await post(tx, key, 'debit', days, { leaveRequestId: r.id, createdBy: ctx.userId });
+      await settleLeave(tx, r, 'approve', ctx.userId);
       await tx.leaveRequest.update({ where: { id: r.id }, data: { status: 'approved' } });
       await history(tx, r, 'approved', ctx.userId);
       await markAttendance(tx, r, 'on_leave');
     } else if (r.status === 'cancel_requested') {
-      await post(tx, key, 'debit', -days, { leaveRequestId: r.id, createdBy: ctx.userId, note: 'cancellation' });
+      await settleLeave(tx, r, 'reverse', ctx.userId, 'cancellation');
       await tx.leaveRequest.update({ where: { id: r.id }, data: { status: 'cancelled' } });
       await history(tx, r, 'cancelled', ctx.userId, 'cancellation approved');
       await markAttendance(tx, r, 'absent');
@@ -173,8 +181,7 @@ registerApprovalHandler('leave', {
   async onRejected(tx, a, ctx, m, comment) {
     const r = await tx.leaveRequest.findUniqueOrThrow({ where: { id: a.leaveRequestId! }, include: { leaveType: true } });
     if (r.status === 'pending') {
-      await lockBalance(tx, keyOf(r));
-      await post(tx, keyOf(r), 'release', Number(r.totalDays), { leaveRequestId: r.id, createdBy: ctx.userId });
+      await settleLeave(tx, r, 'release', ctx.userId);
       await tx.leaveRequest.update({ where: { id: r.id }, data: { status: 'rejected' } });
       await history(tx, r, 'rejected', ctx.userId, comment);
     } else if (r.status === 'cancel_requested') {
@@ -195,8 +202,7 @@ export async function cancel(ctx: AuthContext, m: RequestMeta, publicId: string,
     if (r.employeeId !== ctx.employeeId && !ctx.perms.has('leave_requests:update')) throw notFound('Leave request');
 
     if (r.status === 'pending') {
-      await lockBalance(tx, keyOf(r));
-      await post(tx, keyOf(r), 'release', Number(r.totalDays), { leaveRequestId: r.id, createdBy: ctx.userId, note: 'cancelled' });
+      await settleLeave(tx, r, 'release', ctx.userId, 'cancelled');
       await tx.leaveRequest.update({ where: { id: r.id }, data: { status: 'cancelled' } });
       await cancelApproval(tx, { leaveRequestId: r.id });
       await history(tx, r, 'cancelled', ctx.userId, reason);

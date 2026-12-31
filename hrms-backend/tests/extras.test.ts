@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import ExcelJS from 'exceljs';
 import request from 'supertest';
-import { prisma } from '../src/lib/prisma';
+import { lockBalance, post } from '../src/modules/leave/ledger';
+import { prisma, withTx } from '../src/lib/prisma';
 import { toDate } from '../src/lib/dates';
 import { app, api, login, upload, type Session } from './helpers';
 import { runImport } from '../src/modules/imports/imports';
@@ -190,3 +191,40 @@ describe('privacy', () => {
   });
 });
 
+
+// NK-9 / FR-OTC-003. The funding year stays fixed through the entire leave lifecycle.
+describe('comp-off grant accounting', () => {
+  it('uses December credit in January and never expires a newer grant twice', async () => {
+    const employee = await prisma.employee.findUniqueOrThrow({ where: { publicId: ids.EMP00004 } });
+    const type = await prisma.leaveType.findUniqueOrThrow({ where: { code: 'CO' } });
+    const key = { employeeId: employee.id, leaveTypeId: type.id, year: 2030 };
+    const grant = (workDate: string, expiry: string) => withTx(async (tx) => {
+      await lockBalance(tx, key);
+      const row = await tx.compOffRequest.create({ data: {
+        employeeId: employee.id, workDate: toDate(workDate), days: 1, reason: 'Weekend duty',
+        status: 'approved', expiresOn: toDate(expiry),
+      } });
+      await post(tx, key, 'credit', 1, { compOffId: row.id });
+      return row;
+    });
+    const first = await grant('2030-12-01', '2031-01-15');
+    const second = await grant('2030-12-08', '2031-02-01');
+    const balance = async () => (await api(emp).get('/leave/balances?year=2031')).body.items
+      .find((x: { leaveType: { code: string } }) => x.leaveType.code === 'CO')?.available ?? 0;
+    expect(await balance()).toBe(2);
+    const requestBody = { leaveTypeId: type.publicId, startDate: '2031-01-07', endDate: '2031-01-07' };
+    const preview = await api(emp).post('/leave-requests/preview', requestBody);
+    expect(preview.body.balance).toMatchObject({ available: 2, after: 1 });
+    const leave = await api(emp).post('/leave-requests', { ...requestBody, reason: 'January leave' });
+    expect(leave.status).toBe(201);
+    expect((await api(mgr).post(`/leave-requests/${leave.body.id}/approve`, { comment: 'Approved' })).status).toBe(200);
+    expect(await prisma.leaveLedger.findFirst({ where: { ...key, entryType: 'debit', compOffId: first.id } })).toBeTruthy();
+    expect(await lapseCompOffs(toDate('2031-01-16'))).toBe(0);
+    expect(await balance()).toBe(1);
+    expect(await lapseCompOffs(toDate('2031-02-01'))).toBe(0);
+    const due = () => lapseCompOffs(toDate('2031-02-02'));
+    expect((await Promise.all([due(), due()])).sort()).toEqual([0, 1]);
+    expect(await prisma.leaveLedger.count({ where: { compOffId: second.id, entryType: 'lapse' } })).toBe(1);
+    expect(await balance()).toBe(0);
+  });
+});
