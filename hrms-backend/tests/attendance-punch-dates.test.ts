@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { toDate, ymd, zonedInstant } from '../src/lib/dates';
-import { prisma } from '../src/lib/prisma';
+import { recomputeDay } from '../src/modules/attendance/attendance.service';
+import { prisma, withTx } from '../src/lib/prisma';
 import { api, login, type Session } from './helpers';
 
 const employeeCode = 'EMP00004';
@@ -45,6 +46,8 @@ describe('attendance punch dates', () => {
     const firstIn = at(date, '16:00');
     const lastOut = at(nextDate, '06:00');
     const nextIn = at(nextDate, '07:00');
+    // FR-ATT-006: the next check-in is live at import time.
+    vi.setSystemTime(nextIn);
     try {
       const result = await api(hr).post('/attendance/punch-import', {
         deviceId: 'attendance-test',
@@ -61,7 +64,13 @@ describe('attendance punch dates', () => {
       expect(await prisma.attendanceDay.findUniqueOrThrow({ where: dayKey(nextDate) })).toMatchObject({
         status: 'present', firstIn: nextIn, lastOut: null, workedMinutes: 0,
       });
+      vi.setSystemTime(at(dateAt(6), '02:00'));
+      const rebuild = () => withTx((tx) => recomputeDay(tx, employeeId, nextDate));
+      expect((await rebuild()).status).toBe('present');
+      vi.setSystemTime(at(dateAt(6), '06:00'));
+      expect((await rebuild()).status).not.toBe('present');
     } finally {
+      vi.useRealTimers();
       await prisma.employeeShift.update({ where: { id: assignment.id }, data: { shiftId: assignment.shiftId } });
     }
   });
@@ -89,5 +98,27 @@ describe('attendance punch dates', () => {
       punches: [{ employeeCode, at: at(date, '04:00').toISOString(), type: 'in' }],
     });
     expect(device.body).toMatchObject({ stored: 0, rejected: [{ employeeCode, reason: 'LOCKED' }] });
+  });
+
+  it('credits only completed pairs after a missed checkout (NK-7, FR-ATT-002/005/006)', async () => {
+    const offset = [8, 9, 10].find((i) => ![0, 6].includes(toDate(dateAt(i)).getUTCDay()))!;
+    const date = dateAt(offset);
+    const rebuild = () => withTx((tx) => recomputeDay(tx, employeeId, date));
+    const record = (type: 'in' | 'out', time: string) =>
+      withTx((tx) => tx.attendanceEvent.create({ data: { employeeId, type, punchedAt: at(date, time) } }));
+    try {
+      await record('in', '09:30');
+      vi.setSystemTime(at(date, '12:00'));
+      expect((await rebuild()).status).toBe('present');
+      vi.setSystemTime(at(dateAt(offset + 1), '02:00'));
+      expect(await rebuild()).toMatchObject({ status: 'absent', workedMinutes: 0 });
+      await record('out', '13:30');
+      await record('in', '14:00');
+      expect(await rebuild()).toMatchObject({ status: 'half_day', workedMinutes: 240 });
+      await record('out', '18:30');
+      expect(await rebuild()).toMatchObject({ status: 'present', workedMinutes: 450 });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

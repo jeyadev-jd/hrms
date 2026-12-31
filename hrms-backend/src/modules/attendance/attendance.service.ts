@@ -87,11 +87,14 @@ export async function recomputeDay(tx: Tx, employeeId: bigint, date: string) {
   // D3: thresholds come from the declared attendance.policy setting (defaults 0.75 / 0.4).
   const { presentRatio: PRESENT_RATIO, halfDayRatio: HALF_RATIO } = await getSetting<{ presentRatio: number; halfDayRatio: number }>('attendance.policy', tx);
   let status: DayStatus;
-  if (events.length && (p.open || worked >= scheduled * PRESENT_RATIO)) status = 'present';
-  else if (events.length && worked >= scheduled * HALF_RATIO) status = 'half_day';
+  // NK-7 / FR-ATT-006: an open punch is provisional until local shift end.
+  // After that only paired minutes count, including earlier completed intervals.
+  const live = p.open && Date.now() < (win?.end ?? midnight).getTime();
+  if (live || (worked > 0 && worked >= scheduled * PRESENT_RATIO)) status = 'present';
+  else if (worked > 0 && worked >= scheduled * HALF_RATIO) status = 'half_day';
   else if (onLeave && !onLeave.isHalfDay) status = 'on_leave';
   else if (off) status = off;
-  else status = events.length ? 'half_day' : 'absent';
+  else status = events.length && !p.open ? 'half_day' : 'absent';
 
   const data = { shiftId: shift?.id ?? null, firstIn: p.firstIn, lastOut: p.lastOut, workedMinutes: worked, lateMinutes: late, earlyExitMinutes: early, overtimeMinutes: overtime, status };
   return tx.attendanceDay.upsert({ where: { employeeId_date: { employeeId, date: toDate(date) } }, create: { employeeId, date: toDate(date), ...data }, update: data });
