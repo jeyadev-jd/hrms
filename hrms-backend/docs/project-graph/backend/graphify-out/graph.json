@@ -67,7 +67,7 @@
       },
       {
         "id": "hrms_api_contract_sync",
-        "label": "Backend\u2013frontend API contract sync",
+        "label": "Backend–frontend API contract sync",
         "nodes": [
           "hrms_backend_agents_public_api_stable",
           "hrms_backend_agents_api_contract",
@@ -2769,7 +2769,7 @@
       "id": "scripts_srs_reqs"
     },
     {
-      "label": "Rebuild the project knowledge graph: backend code + frontend code + SRS + docs.\u2026",
+      "label": "Rebuild the project knowledge graph: backend code + frontend code + SRS + docs.…",
       "_origin": "ast",
       "file_type": "rationale",
       "norm_label": "rebuild the project knowledge graph: backend code + frontend code + srs + docs....",
@@ -5488,7 +5488,7 @@
       "label": "finaliseRun()",
       "file_type": "code",
       "source_file": "src/modules/payroll/payroll.service.ts",
-      "source_location": "L267",
+      "source_location": "L275",
       "_origin": "ast",
       "norm_label": "finaliserun()",
       "community": 1,
@@ -5498,7 +5498,7 @@
       "label": "markPaid()",
       "file_type": "code",
       "source_file": "src/modules/payroll/payroll.service.ts",
-      "source_location": "L297",
+      "source_location": "L305",
       "_origin": "ast",
       "norm_label": "markpaid()",
       "community": 1,
@@ -8606,7 +8606,7 @@
       "label": "shiftWindow()",
       "file_type": "code",
       "source_file": "src/modules/attendance/attendance.service.ts",
-      "source_location": "L16",
+      "source_location": "L21",
       "_origin": "ast",
       "community": 28,
       "norm_label": "shiftwindow()",
@@ -8616,7 +8616,7 @@
       "label": "workedFromPunches()",
       "file_type": "code",
       "source_file": "src/modules/attendance/attendance.service.ts",
-      "source_location": "L25",
+      "source_location": "L37",
       "_origin": "ast",
       "community": 28,
       "norm_label": "workedfrompunches()",
@@ -8626,7 +8626,7 @@
       "label": "recomputeDay()",
       "file_type": "code",
       "source_file": "src/modules/attendance/attendance.service.ts",
-      "source_location": "L38",
+      "source_location": "L50",
       "_origin": "ast",
       "community": 28,
       "norm_label": "recomputeday()",
@@ -8636,7 +8636,7 @@
       "label": "PunchInput",
       "file_type": "code",
       "source_file": "src/modules/attendance/attendance.service.ts",
-      "source_location": "L73",
+      "source_location": "L100",
       "_origin": "ast",
       "community": 28,
       "norm_label": "punchinput",
@@ -8646,7 +8646,7 @@
       "label": "punch()",
       "file_type": "code",
       "source_file": "src/modules/attendance/attendance.service.ts",
-      "source_location": "L76",
+      "source_location": "L103",
       "_origin": "ast",
       "community": 28,
       "norm_label": "punch()",
@@ -8656,7 +8656,7 @@
       "label": "periodLocked()",
       "file_type": "code",
       "source_file": "src/modules/attendance/attendance.service.ts",
-      "source_location": "L115",
+      "source_location": "L140",
       "_origin": "ast",
       "community": 28,
       "norm_label": "periodlocked()",
@@ -8666,7 +8666,7 @@
       "label": "correctDay()",
       "file_type": "code",
       "source_file": "src/modules/attendance/attendance.service.ts",
-      "source_location": "L121",
+      "source_location": "L147",
       "_origin": "ast",
       "community": 28,
       "norm_label": "correctday()",
@@ -8676,7 +8676,7 @@
       "label": "lockPeriod()",
       "file_type": "code",
       "source_file": "src/modules/attendance/attendance.service.ts",
-      "source_location": "L136",
+      "source_location": "L162",
       "_origin": "ast",
       "community": 1,
       "norm_label": "lockperiod()",
@@ -8686,7 +8686,7 @@
       "label": "DevicePunch",
       "file_type": "code",
       "source_file": "src/modules/attendance/attendance.service.ts",
-      "source_location": "L146",
+      "source_location": "L172",
       "_origin": "ast",
       "community": 28,
       "norm_label": "devicepunch",
@@ -8696,7 +8696,7 @@
       "label": "importPunches()",
       "file_type": "code",
       "source_file": "src/modules/attendance/attendance.service.ts",
-      "source_location": "L152",
+      "source_location": "L178",
       "_origin": "ast",
       "community": 28,
       "norm_label": "importpunches()",
@@ -10931,6 +10931,46 @@
       "community": 52,
       "norm_label": "mountedrouters()",
       "id": "modules_manifest_mountedrouters"
+    },
+    {
+      "id": "tests_nk1_cutoff_test",
+      "label": "nk1-cutoff.test.ts",
+      "file_type": "code",
+      "source_file": "tests/nk1-cutoff.test.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "community": 28,
+      "norm_label": "nk1-cutoff.test.ts"
+    },
+    {
+      "id": "prisma_schema_migrations_20270101000100_nk1_attendance_cutoff_migration",
+      "label": "migration.sql",
+      "file_type": "code",
+      "source_file": "prisma/schema/migrations/20270101000100_nk1_attendance_cutoff/migration.sql",
+      "source_location": null,
+      "_origin": "ast",
+      "community": 28,
+      "norm_label": "migration.sql"
+    },
+    {
+      "id": "prisma_schema_migrations_20270101000100_nk1_attendance_cutoff_migration_hrms_attendance_locked",
+      "label": "hrms_attendance_locked()",
+      "file_type": "code",
+      "source_file": "prisma/schema/migrations/20270101000100_nk1_attendance_cutoff/migration.sql",
+      "source_location": "L4",
+      "_origin": "ast",
+      "community": 28,
+      "norm_label": "hrms_attendance_locked()"
+    },
+    {
+      "id": "prisma_schema_migrations_20270101000100_nk1_attendance_cutoff_migration_hrms_attendance_period_lock",
+      "label": "hrms_attendance_period_lock()",
+      "file_type": "code",
+      "source_file": "prisma/schema/migrations/20270101000100_nk1_attendance_cutoff/migration.sql",
+      "source_location": "L27",
+      "_origin": "ast",
+      "community": 28,
+      "norm_label": "hrms_attendance_period_lock()"
     }
   ],
   "links": [
@@ -32860,17 +32900,6 @@
       "relation": "imports",
       "context": "import",
       "confidence": "EXTRACTED",
-      "source_file": "src/modules/attendance/attendance.service.ts",
-      "source_location": "L1",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "src_modules_org_entities_regularrunfor",
-      "target": "src_modules_attendance_attendance_service"
-    },
-    {
-      "relation": "imports",
-      "context": "import",
-      "confidence": "EXTRACTED",
       "source_file": "src/modules/payroll/reimbursement.routes.ts",
       "source_location": "L2",
       "weight": 1.0,
@@ -38443,6 +38472,114 @@
       "confidence_score": 1.0,
       "source": "modules_manifest",
       "target": "modules_manifest_mountedrouters"
+    },
+    {
+      "source": "tests_nk1_cutoff_test",
+      "target": "src_lib_prisma",
+      "relation": "imports_from",
+      "source_file": "tests/nk1-cutoff.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_nk1_cutoff_test",
+      "target": "src_lib_prisma_prisma",
+      "relation": "imports",
+      "source_file": "tests/nk1-cutoff.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_nk1_cutoff_test",
+      "target": "src_modules_attendance_attendance_service",
+      "relation": "imports_from",
+      "source_file": "tests/nk1-cutoff.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_nk1_cutoff_test",
+      "target": "src_modules_attendance_attendance_service_periodlocked",
+      "relation": "imports",
+      "source_file": "tests/nk1-cutoff.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_nk1_cutoff_test",
+      "target": "src_modules_attendance_attendance_service_recomputeday",
+      "relation": "imports",
+      "source_file": "tests/nk1-cutoff.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_nk1_cutoff_test",
+      "target": "src_modules_org_entities",
+      "relation": "imports_from",
+      "source_file": "tests/nk1-cutoff.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_nk1_cutoff_test",
+      "target": "src_modules_org_entities_defaultentity",
+      "relation": "imports",
+      "source_file": "tests/nk1-cutoff.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_nk1_cutoff_test",
+      "target": "src_modules_org_entities_entityidof",
+      "relation": "imports",
+      "source_file": "tests/nk1-cutoff.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "prisma_schema_migrations_20270101000100_nk1_attendance_cutoff_migration",
+      "target": "prisma_schema_migrations_20270101000100_nk1_attendance_cutoff_migration_hrms_attendance_locked",
+      "relation": "contains",
+      "source_file": "prisma/schema/migrations/20270101000100_nk1_attendance_cutoff/migration.sql",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "prisma_schema_migrations_20270101000100_nk1_attendance_cutoff_migration",
+      "target": "prisma_schema_migrations_20270101000100_nk1_attendance_cutoff_migration_hrms_attendance_period_lock",
+      "relation": "contains",
+      "source_file": "prisma/schema/migrations/20270101000100_nk1_attendance_cutoff/migration.sql",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "src_modules_attendance_attendance_service_periodlocked",
+      "target": "prisma_schema_migrations_20270101000100_nk1_attendance_cutoff_migration_hrms_attendance_locked",
+      "relation": "calls",
+      "source_file": "src/modules/attendance/attendance.service.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "prisma_schema_migrations_20270101000100_nk1_attendance_cutoff_migration_hrms_attendance_period_lock",
+      "target": "prisma_schema_migrations_20270101000100_nk1_attendance_cutoff_migration_hrms_attendance_locked",
+      "relation": "calls",
+      "source_file": "prisma/schema/migrations/20270101000100_nk1_attendance_cutoff/migration.sql",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
     }
   ],
   "hyperedges": [
@@ -38510,7 +38647,7 @@
     },
     {
       "id": "hrms_api_contract_sync",
-      "label": "Backend\u2013frontend API contract sync",
+      "label": "Backend–frontend API contract sync",
       "nodes": [
         "hrms_backend_agents_public_api_stable",
         "hrms_backend_agents_api_contract",

@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { prisma, withTx, type Tx } from '../../lib/prisma';
 import { audit } from '../../lib/audit';
 import { notify } from '../../lib/jobs';
@@ -66,8 +66,8 @@ interface RunContext {
 }
 
 /** Inputs for one run: company policy (core) + the entity's pack inputs for the period (FR-JUR-003). */
-export async function runContext(period: string, inputs: unknown, entity?: Awaited<ReturnType<typeof defaultEntity>>): Promise<RunContext> {
-  const policy = await getSetting<PayrollPolicy>('payroll.policy');
+export async function runContext(period: string, inputs: unknown, entity?: Awaited<ReturnType<typeof defaultEntity>>, runPolicy?: PayrollPolicy): Promise<RunContext> {
+  const policy = runPolicy ?? await getSetting<PayrollPolicy>('payroll.policy');
   const ent = entity ?? await defaultEntity();
   const pack = getPack(packCodeFor(ent, toDate(period))); // FR-JUR-003: the pack in force for this month
   const mb = monthBounds(period);
@@ -210,15 +210,20 @@ export async function processRun(ctx: AuthContext, m: RequestMeta, publicId: str
   const run = await prisma.payrollRun.findUnique({ where: { publicId } });
   if (!run) throw notFound('Payroll run');
   if (!['draft', 'review'].includes(run.status)) throw conflict(`A ${run.status} run cannot be processed`);
-  const claimed = await prisma.payrollRun.updateMany({ where: { id: run.id, status: run.status }, data: { status: 'processing' } });
+  // NK-1 / FR-ATT-010: pin the cutoff as soon as this run starts blocking attendance.
+  const policy = await getSetting<PayrollPolicy>('payroll.policy');
+  const cutoff = run.kind === 'regular' ? { attendanceCutoffDay: policy.attendanceCutoffDay ?? 0 } : {};
+  const claimed = await prisma.payrollRun.updateMany({ where: { id: run.id, status: run.status }, data: {
+    status: 'processing',
+    ...(run.kind === 'regular' ? { ratesSnapshot: { ...(run.ratesSnapshot as Prisma.JsonObject), ...cutoff } } : {}),
+  } });
   if (!claimed.count) throw conflict('Run is being processed by someone else');
 
   try {
     const period = ymd(run.period);
     const mb = monthBounds(period);
-    // FR-ATT-010: a regular run locks the month for everyone; an off-cycle run only reads attendance.
     const entity = run.legalEntityId ? await prisma.legalEntity.findUnique({ where: { id: run.legalEntityId } }) : await defaultEntity();
-    const rc = await runContext(period, run.inputs, entity ?? undefined);
+    const rc = await runContext(period, run.inputs, entity ?? undefined, policy);
     const isDefault = rc.entity.id === (await defaultEntity()).id;
     // CR-06: employees already settled in an off-cycle run for this month are left out of the regular run.
     const settled = run.kind === 'regular'
@@ -232,7 +237,7 @@ export async function processRun(ctx: AuthContext, m: RequestMeta, publicId: str
       include: empInclude, orderBy: { employeeCode: 'asc' },
     })).filter((e) => entityIdOf(e, isDefault ? rc.entity.id : -1n) === rc.entity.id); // one run = one legal entity
 
-    // FR-ATT-010: a regular run locks the month for its own entity's employees; an off-cycle run only reads.
+    // FR-ATT-010: only a regular run locks its entity's attendance window.
     if (run.kind === 'regular') {
       const aw = attendanceWindow(period, rc.policy.attendanceCutoffDay ?? 0); // D28: lock follows the cut-off window
       await lockPeriod(ctx, m, aw.startS, aw.endS, employees.map((e) => e.id));
@@ -252,13 +257,16 @@ export async function processRun(ctx: AuthContext, m: RequestMeta, publicId: str
       const totals = { ...Object.fromEntries(Object.entries(t).map(([k, v]) => [k, r2(v)])), currency: rc.entity.currency, pack: rc.pack.code, skipped };
       await tx.payrollRun.update({
         where: { id: run.id },
-        data: { status: 'review', totals: totals as Prisma.InputJsonValue, ratesSnapshot: { pack: rc.pack.code, version: rc.pack.version, ...rc.base } as unknown as Prisma.InputJsonValue, processedBy: ctx.userId, processedAt: new Date() },
+        data: { status: 'review', totals: totals as Prisma.InputJsonValue, ratesSnapshot: { pack: rc.pack.code, version: rc.pack.version, ...rc.base, ...cutoff } as unknown as Prisma.InputJsonValue, processedBy: ctx.userId, processedAt: new Date() },
       });
       await audit(tx, ctx, m, { action: 'process', module: 'payroll.run', entityId: publicId, newValue: totals });
       return totals;
     }, { serializable: false });
   } catch (err) {
-    await prisma.payrollRun.update({ where: { id: run.id }, data: { status: run.status === 'review' ? 'review' : 'draft' } }).catch(() => undefined);
+    await prisma.payrollRun.update({ where: { id: run.id }, data: {
+      status: run.status === 'review' ? 'review' : 'draft',
+      ...(run.kind === 'regular' ? { ratesSnapshot: run.ratesSnapshot ?? Prisma.DbNull } : {}),
+    } }).catch(() => undefined);
     throw err;
   }
 }
