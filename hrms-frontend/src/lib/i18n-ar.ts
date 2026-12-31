@@ -495,6 +495,7 @@ export const AR: Record<string, string> = {
   "Uploading…": "جارٍ الرفع…",
   "Use attendance": "استخدام الحضور",
   "Use your work email to access HRMS.": "استخدم بريد العمل للدخول إلى النظام.",
+  "Human Resource Management System": "نظام إدارة الموارد البشرية",
   "Users": "المستخدمون",
   "Vendor": "المورّد",
   "Vendor GSTIN": "رقم GSTIN للمورّد",
