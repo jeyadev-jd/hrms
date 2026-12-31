@@ -238,6 +238,20 @@ describe('imports', () => {
     await prisma.importJob.update({ where: { id: live.id }, data: { status: 'failed' } });
   });
 
+  // FR-VAL-001: no silent rollover to March at either entry point.
+  it('rejects impossible dates in entity settings and spreadsheet dry runs', async () => {
+    const date = '2026-02-31';
+    const entity = await api(hr).post('/legal-entities', { code: 'DATE-18', name: 'Date test', pack: 'IN', packFrom: date });
+    expect(entity.status).toBe(400);
+    const file = await sheet([['firstName', 'joiningDate'], ['Calendar', date]]);
+    const job = await upload(hr, '/imports?type=employees&fileName=dates.xlsx', file);
+    expect(job.status).toBe(202);
+    await runImport(job.body.id);
+    const result = await api(hr).get(`/imports/${job.body.id}`);
+    expect(result.body.status).toBe('failed');
+    expect(result.body.errors).toContainEqual({ row: 2, field: 'joiningDate', message: 'invalid date' });
+  });
+
   it('dry run reports row errors and writes nothing; valid file commits', async () => {
     const before = await prisma.employee.count();
     const bad = await upload(hr, '/imports?type=employees&fileName=new.xlsx', await sheet([['firstName', 'joiningDate', 'departmentCode'], ['Asha', '2026-12-01', 'NOPE'], ['', '2026-13-01', '']]));

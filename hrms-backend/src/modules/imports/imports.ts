@@ -4,6 +4,7 @@ import type { ImportJob, ImportType } from '@prisma/client';
 import { prisma, withTx, type Tx } from '../../lib/prisma';
 import { audit } from '../../lib/audit';
 import { encrypt, blindIndex } from '../../lib/crypto';
+import { ymdStr } from '../../lib/validate';
 import { toDate } from '../../lib/dates';
 import { getObject } from '../../lib/storage';
 import { notify } from '../../lib/jobs';
@@ -29,18 +30,17 @@ export const COLUMNS: Record<ImportType, { key: string; required?: boolean; note
   ],
 };
 
-const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'expected YYYY-MM-DD');
 const opt = (s: z.ZodTypeAny) => s.optional();
 const SCHEMAS = {
   employees: z.object({
     employeeCode: opt(z.string().regex(/^[A-Z0-9-]{2,30}$/i)), firstName: z.string().min(1).max(80), lastName: opt(z.string().max(80)),
-    workEmail: opt(z.string().email().max(254)), phone: opt(z.string().regex(/^\+?[0-9]{7,15}$/)), gender: opt(z.string().max(20)), dateOfBirth: opt(ymd),
-    joiningDate: ymd, probationEndDate: opt(ymd), employmentType: opt(z.enum(['full_time', 'part_time', 'contract', 'intern'])),
+    workEmail: opt(z.string().email().max(254)), phone: opt(z.string().regex(/^\+?[0-9]{7,15}$/)), gender: opt(z.string().max(20)), dateOfBirth: opt(ymdStr),
+    joiningDate: ymdStr, probationEndDate: opt(ymdStr), employmentType: opt(z.enum(['full_time', 'part_time', 'contract', 'intern'])),
     departmentCode: opt(z.string()), designationCode: opt(z.string()), locationName: opt(z.string()), managerCode: opt(z.string()),
     panNumber: opt(z.string().toUpperCase().regex(/^[A-Z]{5}[0-9]{4}[A-Z]$/, 'invalid PAN')), uan: opt(z.string().regex(/^\d{12}$/)), esiNumber: opt(z.string().regex(/^\d{10,17}$/)),
   }),
   leave_balances: z.object({ employeeCode: z.string(), leaveTypeCode: z.string(), year: z.coerce.number().int().min(2000).max(2100), openingDays: z.coerce.number().min(0).max(365).multipleOf(0.5) }),
-  salary_structures: z.object({ employeeCode: z.string(), effectiveFrom: ymd, ctcAnnual: z.coerce.number().positive(), taxRegime: z.enum(['new', 'old']).default('new') }).passthrough(),
+  salary_structures: z.object({ employeeCode: z.string(), effectiveFrom: ymdStr, ctcAnnual: z.coerce.number().positive(), taxRegime: z.enum(['new', 'old']).default('new') }).passthrough(),
 } as const;
 
 type RowErr = { row: number; field?: string; message: string };

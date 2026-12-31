@@ -18,7 +18,11 @@ export function parse<S extends ZodTypeAny>(schema: S, data: unknown): z.infer<S
 const emptyToUndef = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? undefined : v);
 export const optStr = (max: number) => z.preprocess(emptyToUndef, z.string().trim().max(max).optional());
 export const reqStr = (max: number, min = 1) => z.string().trim().min(min).max(max);
-export const ymdStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'expected YYYY-MM-DD').refine((s) => !Number.isNaN(Date.parse(s)), 'invalid date');
+// FR-VAL-001: reject rollover dates that JavaScript would normalize into the next month.
+export const ymdStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'expected YYYY-MM-DD').refine((s) => {
+  const date = new Date(`${s}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.getUTCFullYear() > 0 && date.toISOString().slice(0, 10) === s;
+}, 'invalid date');
 export const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'expected HH:MM');
 export const uuid = z.string().uuid();
 export const money = z.coerce.number().min(0).max(99_99_99_999.99).multipleOf(0.01);
