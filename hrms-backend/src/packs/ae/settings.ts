@@ -7,6 +7,19 @@ import type { SettingDecl } from '../../lib/settings';
 
 export const AE_SETTINGS: SettingDecl[] = [
   {
+    key: 'ae.overtime', label: 'Overtime pay (AED)', owner: 'hr', pack: 'AE',
+    help: 'Ordinary overtime on basic salary. Confirm the multiplier and divisors with payroll before deployment.',
+    fields: [
+      { name: 'rateMultiplier', label: 'Multiplier', type: 'number', default: 1.25, min: 1, max: 3 },
+      { name: 'hoursPerDay', label: 'Hours per day', type: 'number', default: 8, min: 1, max: 24 },
+      { name: 'daysPerMonth', label: 'Days per month', type: 'number', default: 30, min: 1, max: 31 },
+    ],
+    schema: z.object({
+      rateMultiplier: z.number().min(1).max(3), hoursPerDay: z.number().min(1).max(24),
+      daysPerMonth: z.number().min(1).max(31),
+    }).partial().strict(),
+  },
+  {
     key: 'ae.pension', label: 'Pension (GPSSA / ADPF)', owner: 'hr', pack: 'AE',
     help: 'UAE nationals: employee and employer contributions on the contribution salary fixed in January. Abu Dhabi entities pay ADPF.',
     fields: [

@@ -2632,6 +2632,60 @@
       "community": 0,
       "norm_label": "imports()",
       "id": "fe_src_pages_imports_imports"
+    },
+    {
+      "id": "fe_src_pages_hrextras",
+      "label": "HrExtras.tsx",
+      "file_type": "code",
+      "source_file": "../hrms-frontend/src/pages/HrExtras.tsx",
+      "source_location": "L1",
+      "_origin": "ast",
+      "community": 2,
+      "norm_label": "hrextras.tsx"
+    },
+    {
+      "id": "fe_src_pages_hrextras_bankvalue",
+      "label": "bankValue()",
+      "file_type": "code",
+      "source_file": "../hrms-frontend/src/pages/HrExtras.tsx",
+      "source_location": "L30",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 2,
+      "norm_label": "bankvalue()"
+    },
+    {
+      "id": "fe_src_pages_hrextras_bankfields",
+      "label": "BankFields()",
+      "file_type": "code",
+      "source_file": "../hrms-frontend/src/pages/HrExtras.tsx",
+      "source_location": "L35",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 2,
+      "norm_label": "bankfields()"
+    },
+    {
+      "id": "fe_src_pages_hrextras_contactscard",
+      "label": "ContactsCard()",
+      "file_type": "code",
+      "source_file": "../hrms-frontend/src/pages/HrExtras.tsx",
+      "source_location": "L47",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 2,
+      "norm_label": "contactscard()"
+    },
+    {
+      "id": "fe_src_pages_hrextras_mychangerequests",
+      "label": "MyChangeRequests()",
+      "file_type": "code",
+      "source_file": "../hrms-frontend/src/pages/HrExtras.tsx",
+      "source_location": "L129",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 2,
+      "norm_label": "mychangerequests()"
     }
   ],
   "links": [
@@ -8266,6 +8320,87 @@
       "confidence_score": 1.0,
       "source": "fe_src_pages_imports",
       "target": "fe_src_pages_imports_types"
+    },
+    {
+      "source": "fe_src_pages_hrextras_contactscard",
+      "target": "fe_src_pages_hrextras_bankfields",
+      "relation": "calls",
+      "source_file": "../hrms-frontend/src/pages/HrExtras.tsx",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "fe_src_pages_hrextras_contactscard",
+      "target": "fe_src_pages_hrextras_bankvalue",
+      "relation": "calls",
+      "source_file": "../hrms-frontend/src/pages/HrExtras.tsx",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "fe_src_pages_hrextras_mychangerequests",
+      "target": "fe_src_pages_hrextras_bankfields",
+      "relation": "calls",
+      "source_file": "../hrms-frontend/src/pages/HrExtras.tsx",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "fe_src_pages_hrextras_mychangerequests",
+      "target": "fe_src_pages_hrextras_bankvalue",
+      "relation": "calls",
+      "source_file": "../hrms-frontend/src/pages/HrExtras.tsx",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "fe_src_pages_hrextras",
+      "target": "fe_src_pages_hrextras_bankfields",
+      "relation": "contains",
+      "source_file": "../hrms-frontend/src/pages/HrExtras.tsx",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "fe_src_pages_hrextras",
+      "target": "fe_src_pages_hrextras_bankvalue",
+      "relation": "contains",
+      "source_file": "../hrms-frontend/src/pages/HrExtras.tsx",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "fe_src_pages_hrextras",
+      "target": "fe_src_pages_hrextras_contactscard",
+      "relation": "contains",
+      "source_file": "../hrms-frontend/src/pages/HrExtras.tsx",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "fe_src_pages_hrextras",
+      "target": "fe_src_pages_hrextras_mychangerequests",
+      "relation": "contains",
+      "source_file": "../hrms-frontend/src/pages/HrExtras.tsx",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "fe_src_pages_hrextras_bankfields",
+      "target": "fe_src_pages_hrextras_bankvalue",
+      "relation": "calls",
+      "source_file": "../hrms-frontend/src/pages/HrExtras.tsx",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
     }
   ],
   "hyperedges": [

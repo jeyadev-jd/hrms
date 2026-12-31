@@ -4,6 +4,7 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '../src/lib/prisma';
+import { overtimeAmount } from '../src/modules/workforce/workforce.routes';
 import { runPack, selectCalculators } from '../src/packs/engine';
 import { PACKS, getPack } from '../src/packs/registry';
 import { uaeGratuity } from '../src/packs/ae/calculators';
@@ -108,6 +109,28 @@ describe('DIFC calculators', () => {
 });
 
 describe('UAE files, claim tax and words', () => {
+  it('NK-3 / FR-EMP-003: validates the checksum and keeps routing requirements separate', () => {
+    const iban = 'AE070331234567890123456';
+    for (const pack of Object.values(PACKS).filter(p => p.country === 'AE')) {
+      expect(pack.bankDetails('ae07 0331 2345 6789 0123 456', '')).toEqual({ accountNo: iban, ifsc: '' });
+      expect(pack.bankDetails(iban.slice(0, -1) + '7', '')).toBeNull();
+      expect(pack.bankDetails('123456789012', 'HDFC0001234')).toBeNull();
+    }
+    expect(getPack('IN').bankDetails(iban, '')).toBeNull();
+    expect(getPack('IN').bankDetails('123456789012', '')).toBeNull();
+  });
+
+  it('NK-3 / FR-PAY-010: fixed and variable amounts reconcile to each net and the control total', () => {
+    const out = WPS_SIF.build({
+      run: { publicId: '0a1b2c3d', period: new Date('2027-03-01'), paidAt: null, currency: 'AED' },
+      entity: { name: 'Demo', registrations: {} },
+      slips: [900.15, 1000.25, 0].map(net => ({ net, gross: 1000, snapshot: {},
+        lines: [{ code: 'BASIC', kind: 'earning' as const, amount: 1000 }] })),
+    });
+    const rows = out.body.trim().split('\r\n').map(row => row.split(','));
+    expect(rows.slice(0, 3).map(row => row.slice(7, 9))).toEqual([['900.15', '0.00'], ['1000.00', '0.25'], ['0.00', '0.00']]);
+    expect(rows[3].slice(6, 8)).toEqual(['3', '1900.40']);
+  });
   it('WPS SIF has one EDR per employee and an SCR control line', () => {
     const out = WPS_SIF.build({
       run: { publicId: '0a1b2c3d-0000-4000-8000-000000000000', period: new Date('2027-03-01'), paidAt: null, currency: 'AED' },
@@ -152,6 +175,14 @@ describe('UAE entity end to end (FR-JUR-001/002, FR-PEN-005, FR-CLM-001)', () =>
     await prisma.salaryStructure.create({ data: { employeeId: emp.id, effectiveFrom: new Date('2024-01-01'), ctcAnnual: 180000, pfApplicable: false, esiApplicable: false, ptApplicable: false,
       lines: { create: [{ componentId: await comp('BASIC'), monthlyAmount: 10000 }, { componentId: await comp('HRA'), monthlyAmount: 5000 }] } } });
 
+    // NK-3: employee inherits the location's pack. Only basic salary contributes to overtime.
+    const bankPath = `/employees/${emp.publicId}/bank-accounts`;
+    expect((await api(hr).post(bankPath, { accountNo: 'AE070331234567890123457' })).status).toBe(400);
+    const bank = await api(hr).post(bankPath, { accountNo: 'ae07 0331 2345 6789 0123 456' });
+    expect(bank.status).toBe(201);
+    expect(bank.body.accountNo).toMatch(/3456$/);
+    expect(bank.body.accountNo).not.toContain('0331');
+    expect(await prisma.$transaction(tx => overtimeAmount(tx, emp.id, new Date('2027-02-01'), 90))).toBe(78.13);
     const run = await api(pay1).post('/payroll-runs', { period: '2027-02', legalEntityId: ent.body.id });
     expect(run.status).toBe(201);
     expect(run.body.currency).toBe('AED');
@@ -169,6 +200,9 @@ describe('UAE entity end to end (FR-JUR-001/002, FR-PEN-005, FR-CLM-001)', () =>
     const sif = await api(pay1).get(`/payroll-runs/${run.body.id}/pack-files/wps_sif`);
     expect(sif.status).toBe(200);
     expect(sif.text).toMatch(/^EDR,10000000000001,803320101,/);
+    expect(sif.text).toContain(',AE070331234567890123456,');
+    expect(sif.text).toContain(',13350.00,0.00,0');
+    expect(sif.text).toContain(',1,13350.00,AED,');
     expect((await api(pay1).get(`/payroll-runs/${run.body.id}/pack-files/pf_ecr`)).status).toBe(404);
 
     // FR-LOC-001: the UAE payslip PDF is bilingual and in AED.

@@ -1582,7 +1582,7 @@
    {
     "name": "ifsc",
     "type": "text",
-    "optional": false
+    "optional": true
    },
    {
     "name": "isPrimary",
@@ -1592,7 +1592,7 @@
   ],
   "query": [],
   "status": "201",
-  "resp": "object { id: acc.publicId, accountNo: mask(b.ac",
+  "resp": "object { id, accountNo (masked), ifsc, isPrimary }",
   "file": "src/modules/employees/employees.routes.ts"
  },
  {

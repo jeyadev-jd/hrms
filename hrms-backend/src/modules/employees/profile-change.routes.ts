@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { bankDetails, bankInput } from './bank-details';
 import { z } from 'zod';
 import { listPageQuery, pageArgs, pageResult } from '../../lib/pagination';
 import { prisma, withTx } from '../../lib/prisma';
@@ -20,7 +21,7 @@ const change = z.discriminatedUnion('field', [
   z.object({ field: z.literal('legalName'), value: z.object({ firstName: reqStr(80), lastName: z.string().trim().max(80).optional() }).strict() }).strict(),
   z.object({ field: z.literal('panNumber'), value: z.string().trim().toUpperCase().regex(/^[A-Z]{5}[0-9]{4}[A-Z]$/) }).strict(),
   z.object({ field: z.literal('aadhaarNumber'), value: z.string().regex(/^\d{12}$/) }).strict(),
-  z.object({ field: z.literal('bankAccount'), value: z.object({ accountNo: z.string().regex(/^\d{9,18}$/), ifsc: z.string().toUpperCase().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/) }).strict() }).strict(),
+  z.object({ field: z.literal('bankAccount'), value: bankInput }).strict(),
 ]);
 
 profileChangeRouter.post('/me/profile-change-requests', permit('employees:update'), idempotent, async (req, res) => {
@@ -28,7 +29,8 @@ profileChangeRouter.post('/me/profile-change-requests', permit('employees:update
   const employeeId = req.auth!.employeeId;
   if (!employeeId) throw notFound('Employee record');
   const r = await withTx(async (tx) => {
-    const row = await tx.profileChangeRequest.create({ data: { employeeId, field: b.field, newValue: encrypt(JSON.stringify(b.value)) } });
+    const value = b.field === 'bankAccount' ? await bankDetails(tx, employeeId, b.value) : b.value;
+    const row = await tx.profileChangeRequest.create({ data: { employeeId, field: b.field, newValue: encrypt(JSON.stringify(value)) } });
     await startApproval(tx, 'profile_change', employeeId, { profileChangeId: row.id });
     await audit(tx, req.auth!, meta(req), { action: 'create', module: 'employees.profile_change', entityId: row.publicId, newValue: { field: b.field } });
     return row;
@@ -69,8 +71,9 @@ registerApprovalHandler('profile_change', {
     else if (r.field === 'panNumber') await tx.employee.update({ where: { id: r.employeeId }, data: { panNumber: encrypt(v), panBidx: blindIndex('tax_id', v), version: { increment: 1 } } });
     else if (r.field === 'aadhaarNumber') await tx.employee.update({ where: { id: r.employeeId }, data: { aadhaarNumber: encrypt(v), aadhaarBidx: blindIndex('national_id', v), version: { increment: 1 } } });
     else if (r.field === 'bankAccount') {
+      const bank = await bankDetails(tx, r.employeeId, parse(bankInput, v));
       await tx.bankAccount.updateMany({ where: { employeeId: r.employeeId }, data: { isPrimary: false } });
-      await tx.bankAccount.create({ data: { employeeId: r.employeeId, accountNo: encrypt(v.accountNo), accountBidx: blindIndex('bank_account', v.accountNo), last4: v.accountNo.slice(-4), ifsc: v.ifsc, isPrimary: true } });
+      await tx.bankAccount.create({ data: { employeeId: r.employeeId, accountNo: encrypt(bank.accountNo), accountBidx: blindIndex('bank_account', bank.accountNo), last4: bank.accountNo.slice(-4), ifsc: bank.ifsc, isPrimary: true } });
     }
     await tx.profileChangeRequest.update({ where: { id: r.id }, data: { status: 'approved' } });
     await audit(tx, ctx, m, { action: 'apply', module: 'employees.profile_change', entityId: r.publicId, newValue: { field: r.field } });

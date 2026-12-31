@@ -27,6 +27,22 @@ const Actions = ({ onCancel, busy, label = 'Save' }: { onCancel: () => void; bus
 
 /* ======================= Contact details (employee overview) ======================= */
 
+function bankValue(f: Record<string, string>) {
+  const accountNo = (f.accountNo ?? '').replace(/ /g, '').toUpperCase();
+  return { accountNo, ifsc: accountNo.startsWith('AE') ? '' : f.ifsc };
+}
+
+function BankFields({ f, set }: { f: Record<string, string>; set: (key: string) => React.ChangeEventHandler<HTMLInputElement> }) {
+  const { accountNo } = bankValue(f);
+  return <>
+    <Field label={tt("Account number or IBAN")} hint={tt("Enter 9–18 digits or a UAE IBAN starting with AE")}>
+      <Input required pattern="(?:[0-9]{9,18}|[Aa][Ee][0-9]{21})" maxLength={40} className="font-mono uppercase"
+        value={accountNo} onChange={set('accountNo')} />
+    </Field>
+    {!accountNo.startsWith('AE') && <Field label={tt("IFSC")}><Input required pattern="[A-Za-z]{4}0[A-Za-z0-9]{6}" className="font-mono uppercase" value={f.ifsc ?? ''} onChange={set('ifsc')} /></Field>}
+  </>;
+}
+
 /** FR-EMP-003: addresses, emergency contacts, bank (masked). */
 export function ContactsCard({ employeeId, self }: { employeeId: string; self?: boolean }) {
   const can = useCan();
@@ -44,7 +60,7 @@ export function ContactsCard({ employeeId, self }: { employeeId: string; self?: 
     e.preventDefault();
     s.run(async () => {
       const path = { address: 'addresses', contact: 'emergency-contacts', bank: 'bank-accounts' }[mode!];
-      const body = mode === 'bank' ? { accountNo: f.accountNo, ifsc: f.ifsc, isPrimary: f.isPrimary !== 'no' }
+      const body = mode === 'bank' ? { ...bankValue(f), isPrimary: f.isPrimary !== 'no' }
         : Object.fromEntries(Object.entries(f).filter(([, v]) => v).map(([k, v]) => [k, k === 'phone' ? v.replace(/[\s()-]/g, '') : v]));
       await api(`/employees/${employeeId}/${path}`, { method: 'POST', body });
       toast.ok('Added'); qc.invalidateQueries({ queryKey: ['contacts', employeeId] }); setMode(null);
@@ -94,8 +110,7 @@ export function ContactsCard({ employeeId, self }: { employeeId: string; self?: 
             <Field label={tt("Phone")} hint={tt("With country code, e.g. +91 98765 43210")}><Input required type="tel" pattern="\+?[0-9 ()-]{7,20}" value={f.phone ?? ''} onChange={set('phone')} /></Field>
           </>}
           {mode === 'bank' && <>
-            <Field label={tt("Account number")} hint="9–18 digits; stored encrypted"><Input required pattern="\d{9,18}" inputMode="numeric" className="font-mono" value={f.accountNo ?? ''} onChange={set('accountNo')} /></Field>
-            <Field label={tt("IFSC")}><Input required pattern="[A-Za-z]{4}0[A-Za-z0-9]{6}" className="font-mono uppercase" value={f.ifsc ?? ''} onChange={set('ifsc')} /></Field>
+            <BankFields f={f} set={set} />
             <Field label={tt("Primary account")}><Select value={f.isPrimary ?? 'yes'} onChange={set('isPrimary')}><option value="yes">{tt("Yes, pay salary here")}</option><option value="no">{tt("No")}</option></Select></Field>
           </>}
           <ErrorText error={s.err} />
@@ -122,7 +137,7 @@ export function MyChangeRequests() {
     e.preventDefault();
     s.run(async () => {
       const value = field === 'legalName' ? { firstName: f.firstName, ...(f.lastName && { lastName: f.lastName }) }
-        : field === 'bankAccount' ? { accountNo: f.accountNo, ifsc: f.ifsc } : f.value;
+        : field === 'bankAccount' ? bankValue(f) : f.value;
       await api('/me/profile-change-requests', { method: 'POST', idempotent: true, body: { field, value } });
       toast.ok('Sent to HR for approval'); qc.invalidateQueries({ queryKey: ['my-pcr'] }); setField(null);
     });
@@ -142,8 +157,7 @@ export function MyChangeRequests() {
           {field === 'panNumber' && <Field label={tt("New PAN")} hint={tt("e.g. ABCDE1234F")}><Input required pattern="[A-Za-z]{5}[0-9]{4}[A-Za-z]" className="font-mono uppercase" value={f.value ?? ''} onChange={set('value')} /></Field>}
           {field === 'aadhaarNumber' && <Field label={tt("New Aadhaar")} hint={tt("12 digits")}><Input required pattern="\d{12}" inputMode="numeric" className="font-mono" value={f.value ?? ''} onChange={set('value')} /></Field>}
           {field === 'bankAccount' && <>
-            <Field label={tt("Account number")} hint={tt("9–18 digits")}><Input required pattern="\d{9,18}" inputMode="numeric" className="font-mono" value={f.accountNo ?? ''} onChange={set('accountNo')} /></Field>
-            <Field label={tt("IFSC")}><Input required pattern="[A-Za-z]{4}0[A-Za-z0-9]{6}" className="font-mono uppercase" value={f.ifsc ?? ''} onChange={set('ifsc')} /></Field>
+            <BankFields f={f} set={set} />
           </>}
           <p className="text-xs text-muted">{tt("The new value is stored encrypted and applied only after approval.")}</p>
           <ErrorText error={s.err} />

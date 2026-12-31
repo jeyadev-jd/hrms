@@ -1,5 +1,7 @@
 /** Arabic UI text (FR-LOC-001). Keys are the English strings; missing keys fall back to English. Needs review by a native speaker. */
 export const AR: Record<string, string> = {
+  "Account number or IBAN": "رقم الحساب أو رقم الآيبان",
+  "Enter 9–18 digits or a UAE IBAN starting with AE": "أدخل من 9 إلى 18 رقمًا أو رقم آيبان إماراتيًا يبدأ بـ AE",
   "12 digits": "12 رقمًا",
   "40 non-metro, 50 metro": "40 خارج المدن الكبرى، 50 داخلها",
   "87A income limit": "حد الدخل للمادة 87A",
