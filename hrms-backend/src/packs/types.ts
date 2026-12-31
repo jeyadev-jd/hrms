@@ -101,6 +101,10 @@ export interface JurisdictionPack {
   defaultWeekend: number[];
   /** Settings this pack declares (FR-CFG-002); merged into the settings registry. */
   settings: SettingDecl[];
+  /** Salary components a new client starts with. */
+  defaultComponents: { code: string; name: string; kind: 'earning' | 'deduction'; calc?: 'fixed' | 'balance'; isPfWage?: boolean; sortOrder: number }[];
+  /** Statutory tables kept as data (rates, slabs). Adds what is missing; must not change existing rows. */
+  setup?(tx: Tx): Promise<void>;
   /** Map a salary component to wage classes the calculators use. */
   componentClasses(c: { code: string; isPfWage: boolean; isEsiWage: boolean }): string[];
   /** NK-3: bank identifiers and overtime basis belong to the employee's pack. */

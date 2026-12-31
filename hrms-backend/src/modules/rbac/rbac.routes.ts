@@ -6,11 +6,11 @@ import { meta } from '../../lib/context';
 import { audit } from '../../lib/audit';
 import { conflict, forbidden, notFound } from '../../lib/errors';
 import { enqueue } from '../../lib/jobs';
-import { randomToken, sha256 } from '../../lib/crypto';
+import { randomToken } from '../../lib/crypto';
 import { pageArgs, pageQuery, pageResult } from '../../lib/pagination';
 import { permit } from '../../middleware/core';
 import { hashPassword } from '../auth/passwords';
-import { appUrl, revokeAllSessions } from '../auth/sessions';
+import { revokeAllSessions } from '../auth/sessions';
 import { invalidatePermissions } from './rbac.service';
 import { ACTIONS, RESOURCES } from './catalog';
 import { expectVersion, versionField } from '../../lib/version';
@@ -113,9 +113,7 @@ rbacRouter.post('/users', permit('users:create'), async (req, res) => {
       if (e.userId) throw conflict('Employee already has a login');
       await tx.employee.update({ where: { id: e.id }, data: { userId: u.id } });
     }
-    const token = randomToken();
-    await tx.passwordResetToken.create({ data: { userId: u.id, tokenHash: sha256(token), expiresAt: new Date(Date.now() + 72 * 3_600_000) } });
-    await enqueue(tx, 'email.send', { userId: u.id.toString(), subject: 'Your HRMS account', link: `${appUrl}/reset-password?token=${token}`, sensitive: true });
+    await enqueue(tx, 'auth.link', { userId: u.id.toString(), kind: 'invite' }); // HP-2: the worker makes the link
     await audit(tx, req.auth!, meta(req), { action: 'create', module: 'users', entityId: u.publicId, newValue: { email: b.email, roles: b.roles, employeeId: b.employeeId } });
     return tx.user.findUniqueOrThrow({ where: { id: u.id }, select: userSelect });
   });

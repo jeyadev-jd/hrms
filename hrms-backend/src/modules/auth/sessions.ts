@@ -9,14 +9,14 @@ import type { RequestMeta } from '../../lib/context';
 export const REFRESH_COOKIE = 'hrms_rt';
 export const CSRF_COOKIE = 'hrms_csrf';
 
-export async function createSession(db: Tx, userId: bigint, m: RequestMeta, familyId: string = crypto.randomUUID(), absolute?: Date) {
+export async function createSession(db: Tx, userId: bigint, m: RequestMeta, opts: { familyId?: string; absolute?: Date; passwordChangeExempt?: boolean } = {}) {
   const secret = randomToken();
   const now = Date.now();
   const session = await db.session.create({
     data: {
-      userId, familyId, refreshHash: sha256(secret), ip: m.ip, userAgent: m.userAgent?.slice(0, 300),
+      userId, familyId: opts.familyId ?? crypto.randomUUID(), passwordChangeExempt: opts.passwordChangeExempt ?? false, refreshHash: sha256(secret), ip: m.ip, userAgent: m.userAgent?.slice(0, 300),
       expiresAt: new Date(now + policy.refreshTtlHours * 3_600_000),
-      absoluteExpiresAt: absolute ?? new Date(now + policy.absoluteSessionHours * 3_600_000),
+      absoluteExpiresAt: opts.absolute ?? new Date(now + policy.absoluteSessionHours * 3_600_000),
     },
   });
   return { session, refreshToken: `${session.id}.${secret}` };

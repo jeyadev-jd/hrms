@@ -55,6 +55,12 @@ export const UAE: JurisdictionPack = {
     return BigInt(digits) % 97n === 1n ? { accountNo, ifsc: '' } : null;
   },
   settings: AE_SETTINGS,
+  defaultComponents: [
+    { code: 'BASIC', name: 'Basic Salary', kind: 'earning', sortOrder: 1 },
+    { code: 'HRA', name: 'Housing Allowance', kind: 'earning', sortOrder: 2 },
+    { code: 'CONV', name: 'Transport Allowance', kind: 'earning', sortOrder: 3 },
+    { code: 'SPECIAL', name: 'Other Allowance', kind: 'earning', calc: 'balance', sortOrder: 4 },
+  ],
   componentClasses: (c) => (c.code === 'BASIC' ? ['basic'] : []),
   prepare: uaeBase,
   employeeInputs: uaeEmployeeInputs,

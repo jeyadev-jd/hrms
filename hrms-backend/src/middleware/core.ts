@@ -28,7 +28,7 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
   const session = await prisma.session.findUnique({
     where: { id: p.sid },
     select: {
-      revokedAt: true, lastSeenAt: true, absoluteExpiresAt: true,
+      revokedAt: true, lastSeenAt: true, absoluteExpiresAt: true, passwordChangeExempt: true,
       user: { select: { id: true, publicId: true, isActive: true, mustChangePassword: true, employee: { select: { id: true, departmentId: true } } } },
     },
   });
@@ -46,10 +46,11 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
   req.auth = {
     userId: session.user.id, userPublicId: session.user.publicId, sessionId: p.sid,
     employeeId: session.user.employee?.id ?? null, departmentId: session.user.employee?.departmentId ?? null,
+    mustChangePassword: session.user.mustChangePassword && !session.passwordChangeExempt,
     roles, perms,
   };
   // FR-AUTH-010: forced password change blocks everything except the auth endpoints that allow it.
-  if (session.user.mustChangePassword && !req.originalUrl.startsWith('/api/v1/auth/') && req.originalUrl !== '/api/v1/me')
+  if (req.auth.mustChangePassword && !req.originalUrl.startsWith('/api/v1/auth/') && req.originalUrl !== '/api/v1/me')
     throw new AppError(403, 'PASSWORD_CHANGE_REQUIRED', 'You must set a new password first');
   next();
 }

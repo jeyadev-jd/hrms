@@ -140,6 +140,8 @@ Frontend nodes are prefixed `fe_`.
 | Uploads checked by magic bytes and virus-scanned (fail closed); signed, expiring download links | `lib/storage.ts`, `lib/scan.ts` |
 | Breached-password check (HIBP range, k-anonymity) | `modules/auth/passwords.ts` |
 | Idempotency keys on money-moving POSTs, matched on request body | `middleware/idempotency.ts` |
+| No personal values in the audit log; pay hidden from readers without pay access | `lib/audit.ts` (`sanitize`, `hidePay`) |
+| No tokens in URLs' query strings, jobs or logs | `auth.service.ts` (`createPasswordLink`), `lib/logger.ts` (`requestLog`), `deploy/nginx.conf` |
 | Dependency gate in CI (allow-list with reason and expiry) | `scripts/audit-check.mjs`, `security/audit-allowlist.json` |
 | Statutory values are data, never hard-coded | `statutory_configs`, `pt_slabs`, `tax_slabs`, settings |
 

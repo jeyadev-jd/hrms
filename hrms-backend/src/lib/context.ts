@@ -6,6 +6,8 @@ export interface AuthContext {
   sessionId: string;
   employeeId: bigint | null;
   departmentId: bigint | null;
+  /** A new local password is due; false for a session opened through single sign-on (HP-5). */
+  mustChangePassword: boolean;
   roles: string[];
   perms: Map<string, Scope>; // "resource:action" -> broadest scope
 }

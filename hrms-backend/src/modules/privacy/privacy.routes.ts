@@ -15,6 +15,8 @@ import { permit } from '../../middleware/core';
 import { defaultEntity, employeeEntityId } from '../org/entities';
 import { getPack, PACKS } from '../../packs/registry';
 import { expectVersion, versionField } from '../../lib/version';
+import { getSetting } from '../../lib/settings';
+import { eraseEmployee } from './erasure';
 
 /** FR-PRV-001..006 (DPDP Act 2023): consent, access, erasure after retention, configurable retention. */
 export const privacyRouter = Router();
@@ -22,10 +24,8 @@ export const privacyRouter = Router();
 export const NOTICE_VERSION = '2026-01';
 const PURPOSES = ['geo_location', 'birthday_display', 'photo', 'marketing'] as const;
 export interface Retention { employeeRecordYears: number; geoDays: number; deletedDocumentDays: number; auditYears: number }
-export const DEFAULT_RETENTION: Retention = { employeeRecordYears: 0, geoDays: 365, deletedDocumentDays: 30, auditYears: 8 };
-export async function retention(): Promise<Retention> {
-  return { ...DEFAULT_RETENTION, ...((await prisma.setting.findUnique({ where: { key: 'privacy.retention' } }))?.value as Partial<Retention> | undefined) };
-}
+/** HP-7: read through getSetting, so an unsaved setting uses the default that the Settings screen shows. */
+export const retention = () => getSetting<Retention>('privacy.retention');
 
 /**
  * S-08: years an employee's file must be kept after exit = the longest of the pack's employee-record and payroll
@@ -64,7 +64,7 @@ privacyRouter.post('/me/consents', async (req, res) => {
   res.status(204).end();
 });
 
-/** FR-PRV-002: machine-readable copy of the employee's own personal data. */
+/** FR-PRV-002: machine-readable copy of the employee's own personal data. ID numbers are masked (HP-6): the file leaves the system. */
 privacyRouter.get('/me/data-export', async (req, res) => {
   const employeeId = me(req);
   const e = await prisma.employee.findUniqueOrThrow({
@@ -83,7 +83,7 @@ privacyRouter.get('/me/data-export', async (req, res) => {
     profile: {
       employeeCode: e.employeeCode, firstName: e.firstName, lastName: e.lastName, workEmail: e.workEmail, phone: e.phone, gender: e.gender,
       dateOfBirth: e.dateOfBirth ? ymd(e.dateOfBirth) : null, joiningDate: ymd(e.joiningDate), department: e.department?.name, designation: e.designation?.name, location: e.location?.name,
-      pan: safe(e.panNumber), aadhaar: mask(safe(e.aadhaarNumber)), uan: e.uan, esiNumber: e.esiNumber,
+      pan: mask(safe(e.panNumber)), aadhaar: mask(safe(e.aadhaarNumber)), uan: e.uan, esiNumber: e.esiNumber,
     },
     addresses: e.addresses.map(({ line1, line2, city, state, postalCode, country, type }) => ({ type, line1, line2, city, state, postalCode, country })),
     emergencyContacts: e.emergencyContacts.map(({ name, relation, phone }) => ({ name, relation, phone })),
@@ -136,13 +136,12 @@ privacyRouter.get('/data-requests', permit('privacy:read'), async (req, res) => 
 
 /**
  * FR-PRV-003: approve → anonymise. Only after separation plus the statutory retention period
- * (payroll and tax records: 8 years by default). Payslips stay (locked, legally required) but carry only the code.
+ * (payroll and tax records: 8 years by default). Payslips keep their figures and carry only the code (erasure.ts).
  */
 privacyRouter.post('/data-requests/:id/decide', permit('privacy:update'), async (req, res) => {
   const { id } = parse(idParam, req.params);
   const b = parse(z.object({ approve: z.boolean(), note: reqStr(1000) }).strict(), req.body);
   const r = await retention();
-  const files: string[] = [];
   await withTx(async (tx) => {
     const d = await tx.dataRequest.findUnique({ where: { publicId: id }, include: { employee: true } });
     if (!d) throw notFound('Request');
@@ -153,23 +152,11 @@ privacyRouter.post('/data-requests/:id/decide', permit('privacy:update'), async 
       const e = d.employee;
       const until = keepUntil(e.lastWorkingDate, (await retentionFor(tx, e.id, r)).years);
       if (!until || until > new Date()) throw unprocessable(`Records must be kept until ${until ? ymd(until) : 'separation + retention period'}`, 'RETENTION');
-      const docs = await tx.document.findMany({ where: { employeeId: e.id }, select: { storageKey: true } });
-      files.push(...docs.map((x) => x.storageKey));
-      await tx.document.updateMany({ where: { employeeId: e.id }, data: { deletedAt: new Date(), fileName: 'erased' } });
-      await tx.employeeAddress.deleteMany({ where: { employeeId: e.id } });
-      await tx.emergencyContact.deleteMany({ where: { employeeId: e.id } });
-      await tx.bankAccount.deleteMany({ where: { employeeId: e.id } });
-      await tx.attendanceEvent.updateMany({ where: { employeeId: e.id }, data: { geoLat: null, geoLng: null, ip: null, deviceHash: null } });
-      await tx.employee.update({
-        where: { id: e.id },
-        data: { firstName: 'Erased', lastName: e.employeeCode, workEmail: null, phone: null, dateOfBirth: null, gender: null, panNumber: null, aadhaarNumber: null, geoConsent: false, birthdayOptIn: false, anonymisedAt: new Date() },
-      });
-      if (e.userId) await tx.user.update({ where: { id: e.userId }, data: { email: `erased-${e.publicId}@invalid.local`, isActive: false, mfaSecret: null } });
+      await eraseEmployee(tx, e);
       await tx.dataRequest.update({ where: { id: d.id }, data: { status: 'approved', decidedBy: req.auth!.userId, decisionNote: b.note, completedAt: new Date() } });
     }
     await audit(tx, req.auth!, meta(req), { action: b.approve ? 'erase' : 'reject', module: 'privacy', entityId: id, newValue: { note: b.note } });
   });
-  for (const f of files) await removeObject(f);
   res.status(204).end();
 });
 

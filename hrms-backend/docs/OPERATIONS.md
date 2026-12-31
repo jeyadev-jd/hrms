@@ -54,7 +54,7 @@ Checks: database, worker heartbeat (stale after 120 s), job backlog (>10 min), f
 
 ## 5. Dependency checks
 
-`npm run audit:check` (both apps, in CI) fails on any high/critical advisory not listed in `security/audit-allowlist.json`. Every exception has a reason and an expiry date; an expired one fails CI again. Dependabot (`.github/dependabot.yml`) opens weekly update PRs.
+`npm run audit:check` (both apps, in CI) fails on any high/critical advisory not listed in `security/audit-allowlist.json`. Every exception has a reason and an expiry date; an expired one fails CI again. Routine Dependabot updates are off. Security-fix pull requests need "Dependabot security updates" switched on in the GitHub repository settings; it was off on 31 Dec 2026.
 Open exceptions: Prisma CLI tooling (needs Prisma 8), zod 3 (needs zod 4 migration; request size and array caps mitigate).
 
 ## 6. Breached passwords
@@ -67,7 +67,7 @@ New and reset passwords are checked against Have I Been Pwned (k-anonymity: only
 
 ```
 cd deploy
-cp env.prod.example .env.prod        # real secrets; never commit (.gitignore covers it)
+cp env.prod.example .env.prod        # real secrets and HRMS_VERSION; never commit (.gitignore covers it)
 mkdir certs && cp fullchain.pem privkey.pem certs/
 docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 ```
@@ -79,6 +79,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 - Every container: CPU/memory limit, `restart: unless-stopped`, logs rotated (50 MB × 20). Keep 90 days of logs by shipping them to the hosting log service (NFR-OPS-002).
 - Postgres logs statements over 500 ms; review `pg_stat_statements` weekly (NFR-DB-002).
 - Reports can read a replica: set `REPORTS_DATABASE_URL` (read-only user) (NFR-SCL-003).
+- The access log holds no query strings and no file-link tokens. nginx's error log can still show a full request line when the API is unreachable, so limit who can read it.
 - Outside the stack (hosting): disk encryption on the volume, a 1-minute uptime check on `https://<host>/health`, off-site backup target and the GPG key, key rotation every 90 days (`scripts/rotate-field-keys.ts`).
 - Checked 27 Dec 2026 by running the whole stack locally: see `../docs/NFR_VERIFICATION.md`.
 
@@ -91,3 +92,40 @@ Never against the dev or production database.
 3. `node scripts/perf/load.mjs` (per-endpoint and 200-user mix), `node scripts/perf/load-payroll.mjs payroll` (payroll for all employees).
 4. Frontend: `npx vite preview --port 4173` in `hrms-frontend`, then `node scripts/perf/page-timing.mjs`.
 Record the date and machine with each result.
+
+## 9. Setting up a new client
+
+One installation serves one client. The demo seed (`npm run db:seed`) is for development and refuses to run in production; `bootstrap-client` is the way to set up a real client.
+
+1. Deploy the stack (section 7). The database is migrated and empty.
+2. Copy `deploy/client.example.json` to `client.json` and fill it in: company, legal entity and country pack (`IN`, `AE`, `AE-DIFC`, `AE-ADGM`), employee-code format, first admin's email, locations, departments, designations, shifts, leave types. The leave quotas in the example are placeholders.
+3. Check it. This does the whole setup and rolls it back:
+   ```
+   C="docker compose -f docker-compose.prod.yml --env-file .env.prod"
+   $C run --rm -T --no-deps api node dist/bootstrap-client.js - < client.json
+   ```
+4. Run it again with `--apply`. The worker emails the admin a link, valid 72 hours, to choose a password. Without a mail server add `--print-link`: the link is shown once in the terminal; pass it on privately.
+5. The admin signs in, sets up 2-step sign-in, and creates the HR and payroll logins.
+6. Before the first payroll, the client's finance team confirms the statutory rates, tax slabs, payroll policy, overtime rules and leave rules. The defaults are not signed off.
+7. Import employees, salaries and opening leave balances (Imports screen; always do the dry run first).
+8. Turn on backups, off-site copy, alerts and the uptime check (sections 1 and 4) and run one restore drill.
+
+Running it again with the same file adds what is missing and changes nothing that exists. It refuses a database that holds another company or demo data, and it never sets a password itself.
+
+## 10. Releases, upgrades and rollback
+
+Images are named `hrms-api`, `hrms-migrate`, `hrms-backup` and `hrms-web`, tagged with `HRMS_VERSION`. `GET /health/details` shows the version that is running. Never reuse a tag for different code.
+
+**Release:** set the version in both `package.json` files, add it to `CHANGELOG.md`, merge with CI green, tag the commit `v<version>`. To build once and run elsewhere, set `HRMS_REGISTRY` and use `docker compose … --profile backup build` and `push`.
+
+**Upgrade:**
+1. Read the version's "Upgrade notes" in `CHANGELOG.md`.
+2. Back up and run the restore drill (section 1).
+3. Set the new `HRMS_VERSION` in `.env.prod`, then `docker compose -f docker-compose.prod.yml --env-file .env.prod --profile backup build` and `… up -d`.
+4. Check `/ready`, the version in `/health/details`, a sign-in, and that the worker heartbeat is fresh.
+
+Keep the previous version's images on the server until the new one has run for a while (do not `docker image prune -a`).
+
+**Rollback of the code:** set `HRMS_VERSION` back and run `… up -d --no-build`. Migrations are forward only and stay applied; they add columns and tables, so the previous version keeps working on the newer schema unless the upgrade notes say otherwise.
+
+**Rollback of the data** (only when a release damaged data; everything entered since the backup is lost): stop `api` and `worker`, keep a dump of the current state, then restore as in section 1 and start the previous version.

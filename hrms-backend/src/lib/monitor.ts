@@ -14,7 +14,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { prisma } from './prisma';
 import { env } from '../config/env';
-import { logger } from './logger';
+import { logger, logUrl } from './logger';
 import { sendMail } from './mailer';
 import { pingStorage, storageDriverName } from './storage';
 import { clamdPing } from './scan';
@@ -77,7 +77,7 @@ export async function healthDetails() {
   checks.push({ name: 'memory', ok: r.memPct < 80, detail: `${r.memPct}% of ${r.memLimitMb} MB`, value: r.memPct });
   checks.push({ name: 'cpu', ok: r.cpuPct < 80, detail: `${r.cpuPct}% (1-min load / ${r.cpus} cpu)`, value: r.cpuPct });
   const status = checks.every((c) => c.ok) ? 'ok' : checks.find((c) => c.name === 'database' && !c.ok) ? 'down' : 'degraded';
-  return { status, checkedAt: new Date().toISOString(), checks };
+  return { version: env.HRMS_VERSION, status, checkedAt: new Date().toISOString(), checks };
 }
 
 export async function metricsText() {
@@ -164,7 +164,7 @@ export function reportServerError(err: unknown, requestId: unknown, path: string
   const last = errorSeen.get(key) ?? 0;
   if (Date.now() - last < 15 * 60_000) return false;
   errorSeen.set(key, Date.now());
-  void sendAlert(`HRMS server error: ${name}`, `${msg}\npath: ${path.replace(/[0-9a-f-]{36}/g, ':id')}\nrequest id: ${String(requestId)}`);
+  void sendAlert(`HRMS server error: ${name}`, `${msg}\npath: ${logUrl(path).replace(/[0-9a-f-]{36}/g, ':id')}\nrequest id: ${String(requestId)}`);
   return true;
 }
 
@@ -176,18 +176,22 @@ export function reportServerError(err: unknown, requestId: unknown, path: string
 export async function securityScan(windowMin = 15) {
   const since = new Date(Date.now() - windowMin * 60_000);
   const alerts: string[] = [];
+  // HP-6: throttled per account or address, so one noisy account does not hide an alert about another.
+  const keys: string[] = [];
+  const add = (text: string, key = text.replace(/^\d+/, 'n')) => { alerts.push(text); keys.push(`sec:${key}`); };
   const failed = await prisma.auditLog.groupBy({ by: ['actorId'], where: { action: 'login_failed', createdAt: { gte: since }, actorId: { not: null } }, _count: true });
-  for (const f of failed) if (f._count >= 10) alerts.push(`${f._count} failed sign-ins for user #${f.actorId} in ${windowMin} min`);
+  for (const f of failed) if (f._count >= 10) add(`${f._count} failed sign-ins for user #${f.actorId} in ${windowMin} min`);
   const ips = await prisma.auditLog.groupBy({ by: ['ip'], where: { action: { in: ['login_failed', 'mfa_failed', 'sso_failed'] }, createdAt: { gte: since }, ip: { not: null } }, _count: true });
-  for (const f of ips) if (f._count >= 25) alerts.push(`${f._count} failed sign-ins from one IP in ${windowMin} min`);
+  for (const f of ips) if (f._count >= 25) add(`${f._count} failed sign-ins from one IP in ${windowMin} min`, `ip:${f.ip}`);
   const denied = await prisma.auditLog.groupBy({ by: ['actorId'], where: { action: 'access_denied', createdAt: { gte: since }, actorId: { not: null } }, _count: true });
-  for (const f of denied) if (f._count >= 20) alerts.push(`${f._count} refused requests by user #${f.actorId} in ${windowMin} min`);
+  for (const f of denied) if (f._count >= 20) add(`${f._count} refused requests by user #${f.actorId} in ${windowMin} min`);
   const exports = await prisma.auditLog.groupBy({ by: ['actorId'], where: { action: { in: ['export', 'export_queued', 'download'] }, createdAt: { gte: since }, actorId: { not: null } }, _count: true });
-  for (const f of exports) if (f._count >= 30) alerts.push(`${f._count} exports/downloads by user #${f.actorId} in ${windowMin} min`);
+  for (const f of exports) if (f._count >= 30) add(`${f._count} exports/downloads by user #${f.actorId} in ${windowMin} min`);
   const reuse = await prisma.auditLog.count({ where: { action: 'refresh_reuse', createdAt: { gte: since } } });
-  if (reuse) alerts.push(`${reuse} refresh-token reuse event(s): a session token may be stolen`);
-  for (const a of alerts) {
-    const key = `sec:${a.replace(/\d+/g, 'n')}`;
+  if (reuse) add(`${reuse} refresh-token reuse event(s): a session token may be stolen`);
+  for (const [k, at] of errorSeen) if (Date.now() - at > 3_600_000) errorSeen.delete(k);
+  for (const [i, a] of alerts.entries()) {
+    const key = keys[i];
     if (Date.now() - (errorSeen.get(key) ?? 0) < windowMin * 60_000) continue;
     errorSeen.set(key, Date.now());
     await sendAlert('HRMS security alert', a);

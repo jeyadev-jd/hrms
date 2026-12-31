@@ -49,7 +49,7 @@ authRouter.post('/refresh', csrf, async (req, res) => {
 });
 
 authRouter.post('/logout', csrf, async (req, res) => {
-  await svc.logout(null, req.cookies?.[REFRESH_COOKIE], meta(req));
+  await svc.logout(req.cookies?.[REFRESH_COOKIE], meta(req));
   clearAuthCookies(res);
   res.status(204).end();
 });

@@ -1,6 +1,6 @@
 {
   "name": "hrms-backend",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "",
   "main": "index.js",
   "scripts": {
@@ -11,7 +11,9 @@
     "worker": "tsx src/worker.ts",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
+    "client:bootstrap": "tsx src/bootstrap-client.ts",
     "test": "vitest run",
+    "test:parallel": "scripts/test-parallel.sh",
     "contract:check": "scripts/contract-check.sh",
     "contract:update": "scripts/contract-check.sh --update",
     "audit:check": "node scripts/audit-check.mjs",

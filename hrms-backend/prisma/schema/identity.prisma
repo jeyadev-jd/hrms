@@ -17,6 +17,8 @@ model User {
   passwordHash       String    @map("password_hash")
   isActive           Boolean   @default(true) @map("is_active")
   mfaSecret          String?   @map("mfa_secret") // AES-GCM encrypted
+  /// HP-6: time step of the last accepted one-time code; the same or an older code is refused.
+  mfaLastStep Int? @map("mfa_last_step")
   mfaEnabled         Boolean   @default(false) @map("mfa_enabled")
   failedAttempts     Int       @default(0) @map("failed_attempts")
   lockedUntil        DateTime? @map("locked_until") @db.Timestamptz
@@ -53,6 +55,8 @@ model Session {
   absoluteExpiresAt DateTime  @map("absolute_expires_at") @db.Timestamptz
   revokedAt         DateTime? @map("revoked_at") @db.Timestamptz
   replacedBy        String?   @map("replaced_by") @db.Uuid
+  /// HP-5: opened through single sign-on, so the forced change of the local password does not apply.
+  passwordChangeExempt Boolean @default(false) @map("password_change_exempt")
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)

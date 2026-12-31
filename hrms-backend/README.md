@@ -9,7 +9,7 @@ cp .env.example .env            # then generate the two 32-byte keys (command is
 docker compose up -d            # PostgreSQL 16 on 127.0.0.1:5544
 npm install
 npx prisma migrate deploy
-npm run db:seed                 # roles, permissions, approval flows, SYNTHETIC demo users
+npm run db:seed                 # development only: shared setup + SYNTHETIC demo users (a real client: docs/OPERATIONS.md section 9)
 npm run dev                     # API on :4000
 npm run worker                  # outbox jobs + scheduled maintenance (separate process)
 npm test                        # integration tests against the hrms_test database

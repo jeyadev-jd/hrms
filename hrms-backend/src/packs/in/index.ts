@@ -13,6 +13,7 @@ import { BUILT_IN_REGIMES, ageAdjusted, ageAtTaxYearEnd, cappedSections, financi
 import { amountInWords } from './gst';
 import { GST_CLAIM_TAX } from './claim-tax';
 import { INDIA_FILES } from './files';
+import { IN_COMPONENTS, setupIndia } from './setup';
 import { prisma } from '../../lib/prisma';
 
 export interface GratuityPolicy { enabled: boolean; minYears: number; fixedTermMinYears: number; daysPerYear: number; divisor: number; cap: number }
@@ -52,6 +53,8 @@ export const INDIA: JurisdictionPack = {
     return /^\d{9,18}$/.test(accountNo) && /^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc) ? { accountNo, ifsc } : null;
   },
   settings: IN_SETTINGS,
+  defaultComponents: [...IN_COMPONENTS],
+  setup: setupIndia,
   componentClasses: (c) => [...(c.isPfWage ? ['pf'] : []), ...(c.isEsiWage ? ['esi'] : []), ...(['BASIC', 'DA'].includes(c.code) ? ['basic'] : [])],
   async prepare({ period }) {
     return { rates: await ratesFor(period), regimes: await taxRegimes(), lwfRules: await lwfRules(), wageRule: await getSetting('payroll.wageRule'), bonus: await getSetting('payroll.bonus'), gratuity: await getSetting('payroll.gratuity'), policy: await getSetting('payroll.policy') };

@@ -1,0 +1,15 @@
+{
+  "company": { "name": "Example Pvt Ltd", "timeZone": "Asia/Kolkata", "financialYearStartMonth": 4 },
+  "entity": { "code": "EXAMPLE-IN", "name": "Example Pvt Ltd", "pack": "IN", "registrations": {} },
+  "employeeCode": { "prefix": "EMP", "width": 5 },
+  "admin": { "email": "admin@example.com" },
+  "locations": [{ "name": "Chennai", "state": "Tamil Nadu" }],
+  "departments": [{ "code": "HR", "name": "Human Resources" }, { "code": "ENG", "name": "Engineering" }],
+  "designations": [{ "code": "HRM", "name": "HR Manager" }],
+  "shifts": [{ "name": "General", "startTime": "09:30", "endTime": "18:30", "breakMinutes": 60, "graceMinutes": 10 }],
+  "leaveTypes": [
+    { "code": "CL", "name": "Casual Leave", "annualQuota": 12 },
+    { "code": "SL", "name": "Sick Leave", "annualQuota": 12, "carryForwardLimit": 6 },
+    { "code": "EL", "name": "Earned Leave", "annualQuota": 15, "carryForwardLimit": 30, "encashable": true }
+  ]
+}

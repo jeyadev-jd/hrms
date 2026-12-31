@@ -1,12 +1,14 @@
 import crypto from 'node:crypto';
 import { grantsNeedMfa } from '../rbac/catalog';
 import { generateSecret, generateURI, verifySync } from 'otplib';
-import { prisma, withTx } from '../../lib/prisma';
+import { prisma, withTx, type Tx } from '../../lib/prisma';
 import { AppError, badRequest, unauthorized } from '../../lib/errors';
 import { audit } from '../../lib/audit';
 import { decrypt, encrypt, randomToken, sha256 } from '../../lib/crypto';
 import { signToken, verifyToken } from '../../lib/token';
 import { enqueue, notify } from '../../lib/jobs';
+import { sendMail } from '../../lib/mailer';
+import { failUnknown, unknownLockedFor } from './lockout';
 import { policy } from '../../config/env';
 import type { AuthContext, RequestMeta } from '../../lib/context';
 import { burnTime, hashPassword, passwordSchema, verifyPassword } from './passwords';
@@ -17,12 +19,25 @@ type LoginResult =
   | { kind: 'session'; accessToken: string; refreshToken: string; expiresAt: Date; mustChangePassword: boolean }
   | { kind: 'mfa'; ticket: string; setupRequired: boolean };
 
-async function startSession(userId: bigint, publicId: string, mustChangePassword: boolean, m: RequestMeta): Promise<LoginResult> {
+/** FR-AUTH-004: one atomic step, so parallel wrong attempts are all counted. Locks the account at the limit. */
+async function recordFailure(userId: bigint) {
+  const rows = await prisma.$queryRaw<{ locked: boolean }[]>`
+    UPDATE users SET
+      locked_until = CASE WHEN failed_attempts + 1 >= ${policy.maxFailedLogins} THEN now() + make_interval(mins => ${policy.lockMinutes}::int) ELSE locked_until END,
+      failed_attempts = CASE WHEN failed_attempts + 1 >= ${policy.maxFailedLogins} THEN 0 ELSE failed_attempts + 1 END
+    WHERE id = ${userId} RETURNING failed_attempts = 0 AS locked`;
+  return rows[0]?.locked ?? false;
+}
+
+const lockedError = (seconds: number) => new AppError(429, 'ACCOUNT_LOCKED', 'Too many failed attempts. Try again later.', undefined, Math.max(1, Math.ceil(seconds)));
+const lockedSeconds = (until: Date | null) => (until && until > new Date() ? (until.getTime() - Date.now()) / 1000 : 0);
+
+async function startSession(userId: bigint, publicId: string, mustChangePassword: boolean, m: RequestMeta, passwordChangeExempt = false): Promise<LoginResult> {
   return withTx(async (tx) => {
-    const { session, refreshToken } = await createSession(tx, userId, m);
+    const { session, refreshToken } = await createSession(tx, userId, m, { passwordChangeExempt });
     await tx.user.update({ where: { id: userId }, data: { failedAttempts: 0, lockedUntil: null, lastLoginAt: new Date() } });
     await audit(tx, null, m, { actorId: userId, action: 'login', module: 'auth', entityId: publicId });
-    return { kind: 'session', accessToken: accessTokenFor(publicId, session.id), refreshToken, expiresAt: session.expiresAt, mustChangePassword };
+    return { kind: 'session', accessToken: accessTokenFor(publicId, session.id), refreshToken, expiresAt: session.expiresAt, mustChangePassword: mustChangePassword && !passwordChangeExempt };
   });
 }
 
@@ -36,22 +51,26 @@ export async function login(email: string, password: string, m: RequestMeta): Pr
   };
 
   if (!user || !user.isActive) {
+    // HP-6: an address without an account locks in the same way, so the lock does not reveal who has one.
+    const wait = await unknownLockedFor(email);
+    if (wait) {
+      await fail(user?.id ?? null, 'locked');
+      throw lockedError(wait);
+    }
     await burnTime(password);
+    await failUnknown(email);
     await fail(user?.id ?? null, user ? 'inactive' : 'unknown_email');
     throw unauthorized('Invalid email or password');
   }
-  if (user.lockedUntil && user.lockedUntil > new Date()) {
+  const wait = lockedSeconds(user.lockedUntil);
+  if (wait) {
     await fail(user.id, 'locked');
-    const retryAfter = Math.ceil((user.lockedUntil.getTime() - Date.now()) / 1000);
-    throw new AppError(429, 'ACCOUNT_LOCKED', 'Too many failed attempts. Try again later.', undefined, retryAfter);
+    throw lockedError(wait);
   }
 
   const { ok, rehash } = await verifyPassword(user.passwordHash, password);
   if (!ok) {
-    // FR-AUTH-004: per-account counter in the database; atomic increment.
-    const u = await prisma.user.update({ where: { id: user.id }, data: { failedAttempts: { increment: 1 } }, select: { failedAttempts: true } });
-    if (u.failedAttempts >= policy.maxFailedLogins)
-      await prisma.user.update({ where: { id: user.id }, data: { failedAttempts: 0, lockedUntil: new Date(Date.now() + policy.lockMinutes * 60_000) } });
+    await recordFailure(user.id);
     await fail(user.id, 'bad_password');
     throw unauthorized('Invalid email or password');
   }
@@ -76,41 +95,45 @@ export async function afterPrimaryAuth(
     // C-01: single-use ticket. The row is consumed by a successful verify; wrong codes count toward lockout.
     const jti = crypto.randomUUID();
     await prisma.mfaTicket.create({ data: { jti, userId: user.id, expiresAt: new Date(Date.now() + policy.mfaTicketTtlSec * 1000) } });
-    const ticket = signToken({ typ: 'mfa', sub: user.publicId, jti }, policy.mfaTicketTtlSec);
+    const ticket = signToken({ typ: 'mfa', sub: user.publicId, jti, sso: opts.skipPasswordChange ?? false }, policy.mfaTicketTtlSec);
     return { kind: 'mfa', ticket, setupRequired: !user.mfaEnabled };
   }
-  return startSession(user.id, user.publicId, opts.skipPasswordChange ? false : user.mustChangePassword, m);
+  return startSession(user.id, user.publicId, user.mustChangePassword, m, opts.skipPasswordChange);
 }
 
 async function userFromTicket(ticket: string) {
-  const { sub, jti } = verifyToken<{ sub: string; jti?: string }>(ticket, 'mfa');
+  const { sub, jti, sso } = verifyToken<{ sub: string; jti?: string; sso?: boolean }>(ticket, 'mfa');
   const user = await prisma.user.findUnique({ where: { publicId: sub } });
   if (!user || !user.isActive || !jti) throw unauthorized();
   const t = await prisma.mfaTicket.findUnique({ where: { jti } });
   if (!t || t.userId !== user.id || t.consumedAt || t.expiresAt <= new Date()) throw unauthorized('Sign-in step expired. Sign in again.');
-  if (user.lockedUntil && user.lockedUntil > new Date()) throw new AppError(429, 'ACCOUNT_LOCKED', 'Too many failed attempts. Try again later.');
-  return { user, jti };
+  const wait = lockedSeconds(user.lockedUntil);
+  if (wait) throw lockedError(wait);
+  return { user, jti, sso: sso === true };
 }
 
 export async function mfaSetup(ticket: string) {
   const { user } = await userFromTicket(ticket);
   if (user.mfaEnabled) throw new AppError(409, 'MFA_ALREADY_ENABLED', 'MFA is already set up');
   const secret = generateSecret();
-  await prisma.user.update({ where: { id: user.id }, data: { mfaSecret: encrypt(secret) } });
+  await prisma.user.update({ where: { id: user.id }, data: { mfaSecret: encrypt(secret), mfaLastStep: null } });
   return { secret, otpauthUri: generateURI({ issuer: 'HRMS', label: user.email, secret }) };
 }
 
 export async function mfaVerify(ticket: string, code: string, m: RequestMeta) {
-  const { user, jti } = await userFromTicket(ticket);
+  const { user, jti, sso } = await userFromTicket(ticket);
   if (!user.mfaSecret) throw badRequest('MFA has not been set up');
-  const valid = verifySync({ secret: decrypt(user.mfaSecret), token: code, epochTolerance: 30 }).valid;
-  if (!valid) {
+  const check = verifySync({ secret: decrypt(user.mfaSecret), token: code, epochTolerance: 30 });
+  // HP-6 / RFC 6238 5.2: a code works once. Claiming its time step in one statement also stops two parallel uses.
+  const step = check.valid ? (check as { timeStep: number }).timeStep : null;
+  const fresh = step !== null && await prisma.$executeRaw`UPDATE users SET mfa_last_step = ${step} WHERE id = ${user.id} AND (mfa_last_step IS NULL OR mfa_last_step < ${step})` === 1;
+  if (check.valid && !fresh) {
+    await audit(prisma, null, m, { actorId: user.id, action: 'mfa_failed', module: 'auth', entityId: user.publicId, newValue: { reason: 'code_reused' }, result: 'failure' });
+    throw unauthorized('This code was already used. Wait for the next one.');
+  }
+  if (!check.valid) {
     // C-01: wrong codes count toward the same lockout as wrong passwords; a lock also burns the ticket.
-    const u = await prisma.user.update({ where: { id: user.id }, data: { failedAttempts: { increment: 1 } }, select: { failedAttempts: true } });
-    if (u.failedAttempts >= policy.maxFailedLogins) {
-      await prisma.user.update({ where: { id: user.id }, data: { failedAttempts: 0, lockedUntil: new Date(Date.now() + policy.lockMinutes * 60_000) } });
-      await prisma.mfaTicket.updateMany({ where: { jti, consumedAt: null }, data: { consumedAt: new Date() } });
-    }
+    if (await recordFailure(user.id)) await prisma.mfaTicket.updateMany({ where: { jti, consumedAt: null }, data: { consumedAt: new Date() } });
     await audit(prisma, null, m, { actorId: user.id, action: 'mfa_failed', module: 'auth', entityId: user.publicId, result: 'failure' });
     throw unauthorized('Invalid code');
   }
@@ -121,7 +144,7 @@ export async function mfaVerify(ticket: string, code: string, m: RequestMeta) {
     await prisma.user.update({ where: { id: user.id }, data: { mfaEnabled: true } });
     await audit(prisma, null, m, { actorId: user.id, action: 'mfa_enabled', module: 'auth', entityId: user.publicId });
   }
-  return startSession(user.id, user.publicId, user.mustChangePassword, m);
+  return startSession(user.id, user.publicId, user.mustChangePassword, m, sso);
 }
 
 /** FR-AUTH-006/007: rotate refresh token; reuse of a rotated token revokes the whole family. */
@@ -129,7 +152,7 @@ export async function refresh(token: string | undefined, m: RequestMeta) {
   if (!token) throw unauthorized();
   const [sid, secret] = token.split('.');
   if (!sid || !secret || !/^[0-9a-f-]{36}$/.test(sid)) throw unauthorized();
-  const s = await prisma.session.findUnique({ where: { id: sid }, include: { user: { select: { publicId: true, isActive: true } } } });
+  const s = await prisma.session.findUnique({ where: { id: sid }, include: { user: { select: { publicId: true, isActive: true, mustChangePassword: true } } } });
   if (!s || s.refreshHash !== sha256(secret)) throw unauthorized();
 
   if (s.revokedAt) {
@@ -149,29 +172,37 @@ export async function refresh(token: string | undefined, m: RequestMeta) {
     // Conditional revoke guards against two concurrent refreshes with the same token.
     const r = await tx.session.updateMany({ where: { id: s.id, revokedAt: null }, data: { revokedAt: new Date() } });
     if (r.count !== 1) throw unauthorized();
-    const next = await createSession(tx, s.userId, m, s.familyId, s.absoluteExpiresAt);
+    const next = await createSession(tx, s.userId, m, { familyId: s.familyId, absolute: s.absoluteExpiresAt, passwordChangeExempt: s.passwordChangeExempt });
     await tx.session.update({ where: { id: s.id }, data: { replacedBy: next.session.id } });
-    return { accessToken: accessTokenFor(s.user.publicId, next.session.id), refreshToken: next.refreshToken, expiresAt: next.session.expiresAt };
+    return { accessToken: accessTokenFor(s.user.publicId, next.session.id), refreshToken: next.refreshToken, expiresAt: next.session.expiresAt, mustChangePassword: s.user.mustChangePassword && !s.passwordChangeExempt };
   });
 }
 
-export async function logout(ctx: AuthContext | null, token: string | undefined, m: RequestMeta) {
-  const sid = ctx?.sessionId ?? token?.split('.')[0];
-  if (!sid || !/^[0-9a-f-]{36}$/.test(sid)) return;
+/** HP-1: the whole refresh token must match. The session id alone is not a secret and must not end a session. */
+export async function logout(token: string | undefined, m: RequestMeta) {
+  const [sid, secret] = token?.split('.') ?? [];
+  if (!sid || !secret || !/^[0-9a-f-]{36}$/.test(sid)) return;
   const s = await prisma.session.findUnique({ where: { id: sid } });
-  if (!s) return;
+  if (!s || s.refreshHash !== sha256(secret)) return;
   await prisma.session.updateMany({ where: { familyId: s.familyId, revokedAt: null }, data: { revokedAt: new Date() } });
-  await audit(prisma, ctx, m, { actorId: s.userId, action: 'logout', module: 'auth', entityId: s.id });
+  await audit(prisma, null, m, { actorId: s.userId, action: 'logout', module: 'auth', entityId: s.id });
 }
 
 export async function changePassword(ctx: AuthContext, current: string, next: string, m: RequestMeta) {
   passwordSchema.parse(next);
   if (current === next) throw badRequest('New password must differ from the current one');
   const user = await prisma.user.findUniqueOrThrow({ where: { id: ctx.userId } });
-  if (!(await verifyPassword(user.passwordHash, current)).ok) throw unauthorized('Current password is incorrect');
+  // HP-6: a stolen access token must not allow unlimited guesses at the password.
+  const wait = lockedSeconds(user.lockedUntil);
+  if (wait) throw lockedError(wait);
+  if (!(await verifyPassword(user.passwordHash, current)).ok) {
+    await recordFailure(user.id);
+    await audit(prisma, ctx, m, { action: 'password_change_failed', module: 'auth', entityId: user.publicId, result: 'failure' });
+    throw unauthorized('Current password is incorrect');
+  }
   const hash = await hashPassword(next);
   return withTx(async (tx) => {
-    await tx.user.update({ where: { id: user.id }, data: { passwordHash: hash, mustChangePassword: false } });
+    await tx.user.update({ where: { id: user.id }, data: { passwordHash: hash, mustChangePassword: false, failedAttempts: 0 } });
     await revokeAllSessions(tx, user.id);
     const { session, refreshToken } = await createSession(tx, user.id, m);
     await audit(tx, ctx, m, { action: 'password_change', module: 'auth', entityId: user.publicId });
@@ -185,15 +216,35 @@ export async function changePassword(ctx: AuthContext, current: string, next: st
 export async function forgotPassword(email: string, m: RequestMeta) {
   const user = await prisma.user.findUnique({ where: { email }, select: { id: true, isActive: true } });
   if (!user || !user.isActive) return;
-  const token = randomToken();
   await withTx(async (tx) => {
     await tx.passwordResetToken.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: new Date() } });
-    await tx.passwordResetToken.create({
-      data: { userId: user.id, tokenHash: sha256(token), expiresAt: new Date(Date.now() + policy.resetTokenMinutes * 60_000) },
-    });
-    await enqueue(tx, 'email.send', { userId: user.id.toString(), subject: 'Reset your HRMS password', link: `${appUrl}/reset-password?token=${token}`, sensitive: true });
+    await enqueue(tx, 'auth.link', { userId: user.id.toString(), kind: 'reset' });
     await audit(tx, null, m, { actorId: user.id, action: 'password_reset_requested', module: 'auth', entityId: user.id });
   });
+}
+
+export type LinkKind = 'reset' | 'invite';
+
+/** Creates a single-use link; only the hash is stored. The token sits in the URL fragment, which no server or log sees. */
+export async function createPasswordLink(db: Tx, userId: bigint, kind: LinkKind) {
+  const token = randomToken();
+  const minutes = kind === 'invite' ? policy.inviteTokenHours * 60 : policy.resetTokenMinutes;
+  const row = await db.passwordResetToken.create({ data: { userId, tokenHash: sha256(token), expiresAt: new Date(Date.now() + minutes * 60_000) } });
+  return { id: row.id, url: `${appUrl}/reset-password#token=${token}` };
+}
+
+/** HP-2: runs in the worker. The link is made here, so a usable token is never stored in a job. */
+export async function sendPasswordLink(userId: bigint, kind: LinkKind) {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, isActive: true, mustChangePassword: true } });
+  if (!user?.isActive || user.email.endsWith('@invalid.local')) return;
+  if (kind === 'invite' && !user.mustChangePassword) return; // the person has set a password already
+  const link = await createPasswordLink(prisma, userId, kind);
+  try {
+    await sendMail(user.email, kind === 'invite' ? 'Your HRMS account' : 'Reset your HRMS password', link.url);
+  } catch (err) {
+    await prisma.passwordResetToken.update({ where: { id: link.id }, data: { usedAt: new Date() } }); // the retry makes a new one
+    throw err;
+  }
 }
 
 export async function resetPassword(token: string, next: string, m: RequestMeta) {

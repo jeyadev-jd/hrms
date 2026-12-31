@@ -12,6 +12,8 @@ import { localDate, toDate, ymd } from './lib/dates';
 import { ledgerMismatches, lockBalance, post } from './modules/leave/ledger';
 import { recomputeDay } from './modules/attendance/attendance.service';
 import { revokeAllSessions } from './modules/auth/sessions';
+import { sendPasswordLink } from './modules/auth/auth.service';
+import { removeObject } from './lib/storage';
 import { approversNow } from './modules/approvals/approvals.service';
 import './modules/leave/leave.service'; // registers approval handlers used by escalation descriptions
 import { recoverStaleImports, runImport } from './modules/imports/imports';
@@ -52,6 +54,10 @@ const handlers: Record<string, Handler> = {
     await sendMail(user.email, tpl ? fill(tpl.subject) : String(p.subject), (p.link as string | null) ?? null, tpl ? fill(tpl.body) : (p.body as string | undefined));
     logger.info({ to: user.email.replace(/^(.).*@/, '$1***@'), subject: p.subject }, 'email sent');
   },
+  /** HP-2: password reset and invite emails. The payload names the user and the kind of link, never the link. */
+  async 'auth.link'(p) { await sendPasswordLink(BigInt(p.userId as string), p.kind === 'invite' ? 'invite' : 'reset'); },
+  /** HP-3: delete stored files after the change that dropped them has committed. */
+  async 'files.remove'(p) { for (const key of p.keys as string[]) await removeObject(key); },
   /** FR-DIM-003: imports run in the background. */
   async 'import.run'(p) {
     await runImport(p.importId as string);
@@ -135,7 +141,7 @@ export const maintenance: Record<string, () => Promise<void>> = {
     await deleteInBatches('password_reset_tokens', Prisma.sql`expires_at < ${cutoff}`);
     await deleteInBatches('notifications', Prisma.sql`read_at < ${new Date(Date.now() - 180 * 86_400_000)}`);
     await deleteInBatches('idempotency_keys', Prisma.sql`created_at < ${new Date(Date.now() - 86_400_000)}`);
-    await deleteInBatches('jobs', Prisma.sql`status = 'done' AND created_at < ${cutoff}`);
+    await deleteInBatches('jobs', Prisma.sql`status IN ('done', 'failed') AND created_at < ${cutoff}`);
   },
   /**
    * W-05: a worker that died mid-job leaves it "running". A live worker renews run_at (heartbeat), so after

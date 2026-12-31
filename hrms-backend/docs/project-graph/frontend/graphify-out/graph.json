@@ -14691,7 +14691,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "../hrms-frontend/src/pages/ChangePassword.tsx",
-      "source_location": "L18",
+      "source_location": "L19",
       "weight": 1.0,
       "source": "fe_lib_auth_useauth",
       "target": "fe_pages_changepassword_changepassword"
@@ -18033,7 +18033,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "../hrms-frontend/src/pages/ChangePassword.tsx",
-      "source_location": "L47",
+      "source_location": "L48",
       "weight": 1.0,
       "source": "fe_lib_i18n_tt",
       "target": "fe_pages_changepassword_changepassword"
@@ -23121,5 +23121,5 @@
       "source_file": "/home/jeyadev/hrms/hrms-backend/docs/SRS_COVERAGE.md"
     }
   ],
-  "built_at_commit": "cd483cc4021980bc4fd27c4121c1d9f3e3e139dd"
+  "built_at_commit": "bfd70477a0720dc316df62d0cb448e6fd62be98b"
 }

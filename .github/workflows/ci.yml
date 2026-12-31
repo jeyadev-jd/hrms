@@ -92,6 +92,27 @@ jobs:
           for want in /=200 /ready=200 /metrics=404 /health/details=404 /api/v1/me=401; do
             got="$(get "${want%=*}")"; echo "${want%=*} $got"; [ "$got" = "${want#*=}" ]
           done
+      - name: Logs hold no link tokens (HP-6)
+        run: |
+          for u in "https://hrms.example.com/api/v1/files/LEAKTEST.sig?x=LEAKTEST" "http://hrms.example.com/?x=LEAKTEST"; do
+            curl -sk --resolve hrms.example.com:443:127.0.0.1 --resolve hrms.example.com:80:127.0.0.1 -o /dev/null "$u"
+          done
+          sleep 1
+          docker compose -f docker-compose.prod.yml --env-file .env.prod logs web api > /tmp/stack.log
+          grep -q 'files/\[redacted\]' /tmp/stack.log
+          if grep LEAKTEST /tmp/stack.log; then echo "a token reached the logs"; exit 1; fi
+      - name: A new client can be set up and its admin can sign in
+        run: |
+          set -o pipefail
+          dc="docker compose -f docker-compose.prod.yml --env-file .env.prod"
+          boot() { $dc run --rm -T --no-deps api node dist/bootstrap-client.js - "$@" < client.example.json; }
+          boot
+          out="$(boot --apply --print-link)"; token="${out##*#token=}"; [ "$token" != "$out" ]
+          post() { curl -sk --resolve hrms.example.com:443:127.0.0.1 -H 'Content-Type: application/json' -d "$2" "https://hrms.example.com/api/v1/auth/$1"; }
+          pw="$(openssl rand -hex 16)"
+          post reset-password "{\"token\":\"$token\",\"newPassword\":\"$pw\"}"
+          post login "{\"email\":\"admin@example.com\",\"password\":\"$pw\"}" > /tmp/login.json; grep -q '"mfaSetupRequired":true' /tmp/login.json
+          out="$(boot --apply --print-link)"; [[ "$out" == *'already has a password'* ]]
       - name: Backup and restore drill
         run: |
           docker compose -f docker-compose.prod.yml --env-file .env.prod run --rm backup

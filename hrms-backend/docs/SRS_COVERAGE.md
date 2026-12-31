@@ -98,7 +98,7 @@ A requirement counts as linked when its ID appears in a code comment. Unlinked d
 | FR-ESS-005: Employees shall view the organisation directory (name, designation,                 S      | `src/modules/employees/employees.routes.ts` |
 | FR-ESS-006: Birthdays and work anniversaries shall be shown on the dashboard if the             C      | `src/modules/dashboard/dashboard.routes.ts`, `tests/partials.test.ts` |
 | FR-INT-001: Integrity            Multi-record changes are atomic; database constraints prevent invalid | — |
-| FR-LET-001: HR shall generate offer, appointment, confirmation, experience and relieving        S      | `prisma/seed.ts`, `src/modules/documents/documents.routes.ts` |
+| FR-LET-001: HR shall generate offer, appointment, confirmation, experience and relieving        S      | `src/modules/documents/documents.routes.ts` |
 | FR-LET-002: Generated letters shall be stored in the employee’s document vault and               S     | — |
 | FR-LEV-001: HR shall configure leave types with code, paid/unpaid, annual quota, accrual         M     | `src/modules/leave/leave.routes.ts`, `src/pages/admin/LeaveTypes.tsx` |
 | FR-LEV-002: Every credit, debit, carry-forward and lapse shall be written to an append-only      M     | `src/modules/leave/ledger.ts` |
@@ -156,7 +156,7 @@ A requirement counts as linked when its ID appears in a code comment. Unlinked d
 | FR-PRT-001: Portability          Runs anywhere Docker runs; no vendor-specific managed service is | — |
 | FR-PRV-001: The system shall record employee consent and notice for optional data such              M  | `src/modules/attendance/attendance.service.ts`, `src/modules/employees/employees.routes.ts`, `src/modules/privacy/privacy.routes.ts` |
 | FR-PRV-002: An employee shall be able to download a copy of their own personal data.                S  | `src/modules/privacy/privacy.routes.ts` |
-| FR-PRV-003: On a valid erasure request after the legal retention period, personal fields shall      S  | `src/modules/privacy/privacy.routes.ts` |
+| FR-PRV-003: On a valid erasure request after the legal retention period, personal fields shall      S  | `src/modules/privacy/erasure.ts`, `src/modules/privacy/privacy.routes.ts` |
 | FR-PRV-004: Personal data (phone, email, ID numbers, bank details) shall be masked in               M  | `src/lib/logger.ts`, `src/modules/privacy/privacy.routes.ts` |
 | FR-PRV-005: Development and testing shall use synthetic or anonymised data only;                    M  | `prisma/seed.ts`, `src/modules/privacy/privacy.routes.ts` |
 | FR-PRV-006: Retention periods for each data category shall be configurable and enforced       S        | `src/modules/privacy/privacy.routes.ts`, `src/worker.ts` |

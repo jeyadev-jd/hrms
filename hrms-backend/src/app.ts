@@ -8,7 +8,7 @@ import cookieParser from 'cookie-parser';
 import pinoHttp from 'pino-http';
 import rateLimit from 'express-rate-limit';
 import { env } from './config/env';
-import { logger } from './lib/logger';
+import { logger, requestLog } from './lib/logger';
 import { prisma } from './lib/prisma';
 import { authenticate, errorHandler, problem, requestId } from './middleware/core';
 import { contractMiddleware } from './lib/contract';
@@ -23,7 +23,7 @@ export function createApp() {
   app.set('trust proxy', 1); // behind nginx (SRS 4.1 edge)
 
   app.use(requestId);
-  app.use(pinoHttp({ logger, genReqId: (req) => (req as express.Request).id, autoLogging: { ignore: (req) => req.url === '/health' } }));
+  app.use(pinoHttp({ logger, ...requestLog, genReqId: (req) => (req as express.Request).id, autoLogging: { ignore: (req) => req.url === '/health' } }));
   // NFR-SEC-006 security headers; API serves JSON only.
   app.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } }, referrerPolicy: { policy: 'no-referrer' } }));
   // NFR-SEC-005 CORS: configured origins only, with credentials.

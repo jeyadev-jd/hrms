@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma, withTx } from '../../lib/prisma';
+import { prisma, withTx, type Tx } from '../../lib/prisma';
 import { parse, idParam, optStr, reqStr, ymdStr } from '../../lib/validate';
 import { RequestType } from '@prisma/client';
 import { notify } from '../../lib/jobs';
@@ -48,6 +48,16 @@ approvalsRouter.get('/approval-flows', permit('approval_flows:read'), async (_re
   });
 });
 
+/** HP-4 / D-07: the audit entry names an approver by public id, in the same shape as the new value. */
+async function flowForAudit(tx: Tx, f: { isActive: boolean; version: number; steps: { approverRule: string; managerDepth: number; requireAll: boolean; userId: bigint | null; minDays: Prisma.Decimal | null; escalateAfterH: number | null; role: { name: string } | null }[] }) {
+  const users = await tx.user.findMany({ where: { id: { in: f.steps.flatMap((s) => (s.userId === null ? [] : [s.userId])) } }, select: { id: true, publicId: true } });
+  const publicId = new Map(users.map((u) => [u.id, u.publicId]));
+  return {
+    isActive: f.isActive, version: f.version,
+    steps: f.steps.map((s) => ({ approverRule: s.approverRule, managerDepth: s.managerDepth, requireAll: s.requireAll, role: s.role?.name ?? null, userId: s.userId === null ? null : publicId.get(s.userId) ?? null, minDays: s.minDays === null ? null : Number(s.minDays), escalateAfterH: s.escalateAfterH })),
+  };
+}
+
 approvalsRouter.put('/approval-flows/:type', permit('approval_flows:update'), async (req, res) => {
   const { type } = parse(z.object({ type: z.enum(['leave', 'regularisation', 'profile_change', 'payroll', 'reimbursement', 'overtime', 'comp_off', 'probation', 'separation']) }).strict(), req.params);
   const b = parse(z.object({
@@ -62,7 +72,7 @@ approvalsRouter.put('/approval-flows/:type', permit('approval_flows:update'), as
   }).strict(), req.body);
 
   await withTx(async (tx) => {
-    const before = await tx.approvalFlow.findUnique({ where: { requestType: type }, include: { steps: true } });
+    const before = await tx.approvalFlow.findUnique({ where: { requestType: type }, include: { steps: { orderBy: { level: 'asc' }, include: { role: { select: { name: true } } } } } });
     await expectVersion(tx, 'approval_flows', Prisma.sql`request_type::text = ${type}`, b.version);
     // Steps live in their own table, so bump the flow's version explicitly (D-07).
     const flow = before
@@ -77,7 +87,7 @@ approvalsRouter.put('/approval-flows/:type', permit('approval_flows:update'), as
       if (s.userId && !user) throw notFound('User');
       await tx.approvalStep.create({ data: { flowId: flow.id, level: i + 1, approverRule: s.approverRule, roleId: role?.id, userId: user?.id, minDays: s.minDays, escalateAfterH: s.escalateAfterH, managerDepth: s.managerDepth, requireAll: s.requireAll } });
     }
-    await audit(tx, req.auth!, meta(req), { action: 'update', module: 'approval_flows', entityId: type, oldValue: before, newValue: b });
+    await audit(tx, req.auth!, meta(req), { action: 'update', module: 'approval_flows', entityId: type, oldValue: before && await flowForAudit(tx, before), newValue: b });
   });
   res.status(204).end();
 });

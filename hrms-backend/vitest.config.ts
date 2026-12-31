@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import { TEST_DB } from './tests/test-db';
 
 export default defineConfig({
   test: {
@@ -6,8 +7,8 @@ export default defineConfig({
     globalSetup: ['./tests/global-setup.ts'],
     env: {
       NODE_ENV: 'test',
-      STORAGE_DIR: './storage-test',
-      DATABASE_URL: 'postgresql://hrms:hrms_dev_password@127.0.0.1:5544/hrms_test?connection_limit=5',
+      STORAGE_DIR: process.env.TEST_STORAGE_DIR ?? './storage-test',
+      DATABASE_URL: `${TEST_DB}?connection_limit=5`,
     },
     fileParallelism: false,
     testTimeout: 30_000,

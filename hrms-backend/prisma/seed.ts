@@ -1,10 +1,12 @@
-/** Seeds roles, permissions, default approval flows, settings and SYNTHETIC demo data only (FR-PRV-005). */
+/**
+ * DEMO DATA for development and tests: the shared setup (src/provisioning/setup.ts) plus synthetic people and entities
+ * (FR-PRV-005). Never for a real client; use src/bootstrap-client.ts there.
+ */
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 import argon2 from 'argon2';
-import { DEFAULT_ROLES } from '../src/modules/rbac/catalog';
-import { DEFAULT_PT_SLABS } from '../src/modules/payroll/statutory';
-import { BUILT_IN_REGIMES } from '../src/modules/payroll/tds';
+import { setupCore } from '../src/provisioning/setup';
+import { getPack } from '../src/packs/registry';
 
 const prisma = new PrismaClient();
 const hash = (p: string) => argon2.hash(p, { type: argon2.argon2id, memoryCost: 19_456, timeCost: 2, parallelism: 1 });
@@ -15,55 +17,10 @@ async function main() {
     throw new Error('Demo data can only be seeded in development or test environments');
   }
 
-  for (const [name, def] of Object.entries(DEFAULT_ROLES)) {
-    const role = await prisma.role.upsert({ where: { name }, create: { name, description: def.description, isSystem: true, requiresMfa: def.requiresMfa }, update: { requiresMfa: def.requiresMfa } });
-    for (const [resource, actions, scope] of def.grants)
-      for (const action of actions) {
-        const p = await prisma.permission.upsert({ where: { resource_action: { resource, action } }, create: { resource, action }, update: {} });
-        await prisma.rolePermission.upsert({ where: { roleId_permissionId: { roleId: role.id, permissionId: p.id } }, create: { roleId: role.id, permissionId: p.id, scope }, update: { scope } });
-      }
-  }
-
-  // Default flows (Section 15 item 4): leave -> manager, then HR for > 5 days; regularisation -> manager; profile change -> HR.
-  const hrRole = await prisma.role.findUniqueOrThrow({ where: { name: 'HR Admin' } });
-  const financeRole = await prisma.role.findUniqueOrThrow({ where: { name: 'Payroll Officer' } });
-  const flows: [ 'leave' | 'regularisation' | 'profile_change' | 'reimbursement' | 'overtime' | 'comp_off' | 'probation' | 'separation', { approverRule: 'manager' | 'role'; roleId?: bigint; minDays?: number; escalateAfterH?: number }[]][] = [
-    ['leave', [{ approverRule: 'manager', escalateAfterH: 48 }, { approverRule: 'role', roleId: hrRole.id, minDays: 5.5, escalateAfterH: 48 }]],
-    ['regularisation', [{ approverRule: 'manager', escalateAfterH: 48 }]],
-    ['profile_change', [{ approverRule: 'role', roleId: hrRole.id, escalateAfterH: 72 }]],
-    // D24: finance (Payroll Officer) approves after the manager and owns the input-tax-credit flag.
-    ['reimbursement', [{ approverRule: 'manager', escalateAfterH: 48 }, { approverRule: 'role', roleId: financeRole.id, escalateAfterH: 48 }]],
-    ['overtime', [{ approverRule: 'manager', escalateAfterH: 48 }]],
-    ['comp_off', [{ approverRule: 'manager', escalateAfterH: 48 }]],
-    ['probation', [{ approverRule: 'role', roleId: hrRole.id, escalateAfterH: 72 }]],
-    ['separation', [{ approverRule: 'manager', escalateAfterH: 48 }, { approverRule: 'role', roleId: hrRole.id, escalateAfterH: 72 }]],
-  ];
-  for (const [requestType, steps] of flows) {
-    const flow = await prisma.approvalFlow.upsert({ where: { requestType }, create: { requestType }, update: {} });
-    if (await prisma.approvalStep.count({ where: { flowId: flow.id } })) continue;
-    for (const [i, s] of steps.entries()) await prisma.approvalStep.create({ data: { flowId: flow.id, level: i + 1, ...s } });
-  }
-
+  await prisma.$transaction((tx) => setupCore(tx, getPack('IN')), { timeout: 60_000 });
   await prisma.setting.upsert({ where: { key: 'employee.codePattern' }, create: { key: 'employee.codePattern', value: { prefix: 'EMP', width: 5 } }, update: {} });
   await prisma.setting.upsert({ where: { key: 'company.profile' }, create: { key: 'company.profile', value: { name: 'Demo Company', financialYearStartMonth: 4, timeZone: 'Asia/Kolkata' } }, update: {} });
-
-  // ---- payroll configuration (Indian defaults; confirm with the client's finance team) ----
-  const components = [
-    { code: 'BASIC', name: 'Basic Salary', kind: 'earning', isPfWage: true, sortOrder: 1 },
-    { code: 'DA', name: 'Dearness Allowance', kind: 'earning', isPfWage: true, sortOrder: 2 },
-    { code: 'HRA', name: 'House Rent Allowance', kind: 'earning', sortOrder: 3 },
-    { code: 'CONV', name: 'Conveyance Allowance', kind: 'earning', sortOrder: 4 },
-    { code: 'LTA', name: 'Leave Travel Allowance', kind: 'earning', sortOrder: 5 },
-    { code: 'SPECIAL', name: 'Special Allowance', kind: 'earning', calc: 'balance', sortOrder: 6 },
-  ] as const;
-  for (const c of components) await prisma.salaryComponent.upsert({ where: { code: c.code }, create: c, update: {} });
-  if (!(await prisma.ptSlab.count()))
-    await prisma.ptSlab.createMany({ data: DEFAULT_PT_SLABS.map((p) => ({ state: p.state, minSalary: p.min, maxSalary: p.max, amount: p.amount, month: p.month ?? null, gender: p.gender ?? null, validFrom: d('2024-04-01') })) });
-  for (const r of BUILT_IN_REGIMES)
-    await prisma.taxSlabConfig.upsert({ where: { fyStartYear_regime: { fyStartYear: r.fyStartYear, regime: r.regime } }, create: { ...r, slabs: r.slabs }, update: {} });
   await prisma.setting.upsert({ where: { key: 'payroll.policy' }, create: { key: 'payroll.policy', value: { missingAttendanceIsLop: true } }, update: {} });
-
-  if (process.env.SEED_DEMO === 'false') return;
   await prisma.setting.upsert({ where: { key: 'company.gst' }, create: { key: 'company.gst', value: { gstin: demoGstin('33', 'AABCD1234E'), legalName: 'Demo Company Pvt Ltd' } }, update: {} });
 
   // ---- synthetic demo org ----
@@ -80,20 +37,8 @@ async function main() {
     { code: 'CL', name: 'Casual Leave', annualQuota: 12, carryForwardLimit: 0 },
     { code: 'SL', name: 'Sick Leave', annualQuota: 12, carryForwardLimit: 6 },
     { code: 'EL', name: 'Earned Leave', annualQuota: 15, carryForwardLimit: 30, encashable: true, eligibility: { allowDuringProbation: false } },
-    { code: 'LOP', name: 'Loss of Pay', annualQuota: 0, isPaid: false },
   ];
   for (const t of types) await prisma.leaveType.upsert({ where: { code: t.code }, create: t, update: {} });
-  await prisma.leaveType.upsert({ where: { code: 'CO' }, create: { code: 'CO', name: 'Compensatory Off', annualQuota: 0, isPaid: true }, update: {} });
-
-  // Letter templates (FR-LET-001). Placeholders: {{employee.name}} etc.; HR edits them at /letter-templates.
-  const letters: { code: string; name: string; docType: string; body: string }[] = [
-    { code: 'offer', name: 'Offer Letter', docType: 'offer_letter', body: 'Date: {{today}}\n\nDear {{employee.name}},\n\nWe are pleased to offer you the position of {{employee.designation}} in the {{employee.department}} department at {{company.name}}, based at {{employee.location}}.\n\nYour annual cost to company will be {{employee.ctcAnnual}}. Your expected date of joining is {{employee.joiningDate}}.\n\nPlease sign and return a copy of this letter to confirm your acceptance.\n\nFor {{company.name}}\n\nAuthorised Signatory' },
-    { code: 'appointment', name: 'Appointment Letter', docType: 'appointment_letter', body: 'Date: {{today}}\n\nDear {{employee.name}} ({{employee.code}}),\n\nWe confirm your appointment as {{employee.designation}} with effect from {{employee.joiningDate}}. You will be on probation until {{employee.probationEndDate}}.\n\nYour terms of employment are governed by the company policies in force from time to time.\n\nFor {{company.name}}\n\nAuthorised Signatory' },
-    { code: 'confirmation', name: 'Confirmation Letter', docType: 'confirmation_letter', body: 'Date: {{today}}\n\nDear {{employee.name}} ({{employee.code}}),\n\nWe are pleased to confirm your services as {{employee.designation}} on successful completion of your probation.\n\nFor {{company.name}}\n\nAuthorised Signatory' },
-    { code: 'experience', name: 'Experience Certificate', docType: 'experience_letter', body: 'Date: {{today}}\n\nTO WHOMSOEVER IT MAY CONCERN\n\nThis is to certify that {{employee.name}} ({{employee.code}}) worked with {{company.name}} as {{employee.designation}} from {{employee.joiningDate}} to {{employee.lastWorkingDate}}.\n\nWe wish them the very best for the future.\n\nFor {{company.name}}\n\nAuthorised Signatory' },
-    { code: 'relieving', name: 'Relieving Letter', docType: 'relieving_letter', body: 'Date: {{today}}\n\nDear {{employee.name}} ({{employee.code}}),\n\nThis is to confirm that you have been relieved from your duties as {{employee.designation}} at the close of business on {{employee.lastWorkingDate}}, and all dues have been settled.\n\nFor {{company.name}}\n\nAuthorised Signatory' },
-  ];
-  for (const l of letters) await prisma.letterTemplate.upsert({ where: { code: l.code }, create: l, update: {} });
 
   const demoPassword = process.env.SEED_PASSWORD ?? 'Demo-Passw0rd!';
   const people = [

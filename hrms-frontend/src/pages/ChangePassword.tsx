@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { Button, Field, ErrorText, PasswordInput } from '../components/ui';
@@ -9,12 +9,13 @@ import { call } from '../lib/api-client';
 import { tt } from '../lib/i18n';
 import { returnLocation } from '../lib/return-location';
 
-/** Used for the forced first-login change and for reset links (?token=). */
+/** Used for the forced first-login change and for reset links (#token=; links sent before 31 Dec 2026 use ?token=). */
 export default function ChangePassword() {
   const nav = useNavigate();
-  const { state } = useLocation();
-  const [params] = useSearchParams();
-  const token = params.get('token');
+  const { state, hash, search } = useLocation();
+  const [token] = useState(() => new URLSearchParams(hash.slice(1)).get('token') ?? new URLSearchParams(search).get('token'));
+  // HP-6: take the token out of the address bar and the browser history once it is read.
+  useEffect(() => { if (token) window.history.replaceState(window.history.state, '', window.location.pathname); }, [token]);
   const signedIn = useAuth((s) => !!s.token);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');

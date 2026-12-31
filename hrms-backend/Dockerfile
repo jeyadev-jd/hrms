@@ -15,6 +15,8 @@ COPY package*.json ./
 RUN npm ci && npx prisma --version >/dev/null
 COPY prisma ./prisma
 RUN addgroup -S app && adduser -S app -G app
+ARG HRMS_VERSION=dev
+LABEL org.opencontainers.image.version=$HRMS_VERSION org.opencontainers.image.title=hrms-migrate
 USER app
 CMD ["npx", "prisma", "migrate", "deploy"]
 
@@ -28,6 +30,8 @@ RUN apk add --no-cache bash coreutils findutils gnupg nodejs npm tar \
 # Same user id as the API image: both use the storage and backup volumes.
 COPY --from=migrate /app ./
 COPY scripts/backup ./scripts/backup
+ARG HRMS_VERSION=dev
+LABEL org.opencontainers.image.version=$HRMS_VERSION org.opencontainers.image.title=hrms-backup
 USER app
 ENTRYPOINT []
 CMD ["scripts/backup/backup.sh"]
@@ -42,6 +46,9 @@ COPY --from=build /app/prisma ./prisma
 COPY package.json ./
 # A new named volume takes over the owner of the folder it is mounted on; without this it would belong to root.
 RUN mkdir -p /data/storage /data/backups && chown -R app:app /data
+ARG HRMS_VERSION=dev
+LABEL org.opencontainers.image.version=$HRMS_VERSION org.opencontainers.image.title=hrms-api
+ENV HRMS_VERSION=$HRMS_VERSION
 USER app
 EXPOSE 4000
 HEALTHCHECK CMD wget -qO- http://127.0.0.1:4000/health || exit 1

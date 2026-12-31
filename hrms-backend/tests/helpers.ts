@@ -28,6 +28,8 @@ export async function login(email: string, password = PASSWORD): Promise<Session
     }
     res = await request(app).post('/api/v1/auth/mfa/verify').send({ ticket, code: generateSync({ secret: mfaSecrets.get(email)! }) });
   }
+  // HP-6: a code works once. Tests sign in several times within one 30-second step.
+  await prisma.user.update({ where: { email }, data: { mfaLastStep: null } });
   if (res.status !== 200) throw new Error(`login ${email}: ${res.status} ${JSON.stringify(res.body)}`);
   const cookies = parseCookies(res);
   return { token: res.body.accessToken, cookies, csrf: cookies.find((c) => c.startsWith('hrms_csrf='))!.split('=')[1] };

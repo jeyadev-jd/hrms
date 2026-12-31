@@ -3,6 +3,8 @@ import { z } from 'zod';
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  // Set in the image by its build (HRMS_VERSION build argument); shown in /health/details.
+  HRMS_VERSION: z.string().max(60).default('dev'),
   PORT: z.coerce.number().int().default(4000),
   DATABASE_URL: z.string().url(),
   ACCESS_TOKEN_SECRET: z.string().min(32),
@@ -89,6 +91,7 @@ export const policy = {
   maxFailedLogins: 5,
   lockMinutes: 15,
   resetTokenMinutes: 30,
+  inviteTokenHours: 72,
   mfaTicketTtlSec: 5 * 60,
   idempotencyHours: 24,
 };

@@ -5428,6 +5428,15 @@
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
+   "source": "srs_fr_prv_003",
+   "target": "privacy_erasure",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/privacy/erasure.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
    "source": "srs_fr_prv_001",
    "target": "privacy_privacy_routes",
    "weight": 1.0,
@@ -6113,15 +6122,6 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_prv_005",
-   "target": "prisma_seed",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "prisma/seed.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_let_001",
    "target": "prisma_seed",
    "weight": 1.0,
    "confidence_score": 1.0,

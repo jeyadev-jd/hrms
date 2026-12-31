@@ -6,7 +6,7 @@ import { Prisma } from '@prisma/client';
 import { prisma, withTx } from '../../lib/prisma';
 import { parse, idParam, optStr, ymdStr } from '../../lib/validate';
 import { meta } from '../../lib/context';
-import { audit } from '../../lib/audit';
+import { audit, hidePay } from '../../lib/audit';
 import { forbidden, notFound } from '../../lib/errors';
 import { cursorQuery, encodeCursor } from '../../lib/pagination';
 import { toDate } from '../../lib/dates';
@@ -23,11 +23,11 @@ platformRouter.get('/me', async (req, res) => {
   const ctx = req.auth!;
   const u = await prisma.user.findUniqueOrThrow({
     where: { id: ctx.userId },
-    select: { publicId: true, email: true, mfaEnabled: true, mustChangePassword: true, lastLoginAt: true,
+    select: { publicId: true, email: true, mfaEnabled: true, lastLoginAt: true,
       employee: { select: { publicId: true, employeeCode: true, firstName: true, lastName: true, department: { select: { name: true } }, designation: { select: { name: true } } } } },
   });
   res.json({
-    id: u.publicId, email: u.email, mfaEnabled: u.mfaEnabled, mustChangePassword: u.mustChangePassword, lastLoginAt: u.lastLoginAt,
+    id: u.publicId, email: u.email, mfaEnabled: u.mfaEnabled, mustChangePassword: ctx.mustChangePassword, lastLoginAt: u.lastLoginAt,
     employee: u.employee ? { id: u.employee.publicId, code: u.employee.employeeCode, name: [u.employee.firstName, u.employee.lastName].filter(Boolean).join(' '), department: u.employee.department?.name ?? null, designation: u.employee.designation?.name ?? null } : null,
     roles: ctx.roles,
     permissions: Object.fromEntries(ctx.perms),
@@ -72,8 +72,10 @@ platformRouter.get('/audit-logs', permit('audit:read'), async (req, res) => {
   const items = rows.slice(0, q.limit);
   // D-07: public ids only; the cursor is opaque.
   const actors = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(items.map((a) => a.actorId).filter((x): x is bigint => x !== null))] } }, select: { id: true, publicId: true } })).map((u) => [u.id.toString(), u.publicId]));
+  // HP-4 / D12: the audit trail must not show pay to someone without the right to see pay (e.g. the Auditor).
+  const show = req.auth!.perms.has('salary_structures:read') && req.auth!.perms.get('salary_structures:read') === 'all' ? (v: unknown) => v : hidePay;
   res.json({
-    items: items.map((a) => ({ id: a.publicId, at: a.createdAt, actorId: a.actorId ? actors.get(a.actorId.toString()) ?? null : null, role: a.role, action: a.action, module: a.module, entityId: a.entityId, oldValue: a.oldValue, newValue: a.newValue, ip: a.ip, requestId: a.requestId, result: a.result })),
+    items: items.map((a) => ({ id: a.publicId, at: a.createdAt, actorId: a.actorId ? actors.get(a.actorId.toString()) ?? null : null, role: a.role, action: a.action, module: a.module, entityId: a.entityId, oldValue: show(a.oldValue), newValue: show(a.newValue), ip: a.ip, requestId: a.requestId, result: a.result })),
     nextCursor: rows.length > q.limit ? encodeCursor(items.at(-1)!.id) : null,
   });
 });

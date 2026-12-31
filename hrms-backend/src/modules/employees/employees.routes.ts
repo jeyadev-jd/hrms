@@ -265,7 +265,7 @@ employeesRouter.patch('/employees/:id/emergency-contacts/:itemId', permit('emplo
     if (!row) throw notFound('Contact');
     await expectVersion(tx, 'emergency_contacts', Prisma.sql`id = ${row.id}`, version);
     const u = await tx.emergencyContact.update({ where: { id: row.id }, data: b });
-    await audit(tx, req.auth!, meta(req), { action: 'update', module: 'employees.contact', entityId: row.publicId, oldValue: { name: row.name, relation: row.relation }, newValue: { name: b.name, relation: b.relation, phoneChanged: !!b.phone } });
+    await audit(tx, req.auth!, meta(req), { action: 'update', module: 'employees.contact', entityId: row.publicId, newValue: { nameChanged: !!b.name && b.name !== row.name, relationChanged: !!b.relation && b.relation !== row.relation, phoneChanged: !!b.phone } });
     return u;
   });
   res.json({ id: c.publicId, name: c.name, relation: c.relation, phone: c.phone, version: c.version });
