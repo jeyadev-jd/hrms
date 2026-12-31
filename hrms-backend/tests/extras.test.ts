@@ -85,6 +85,35 @@ describe('announcements and policies', () => {
 });
 
 describe('overtime and comp-off', () => {
+  // FR-AUD-001/002: rejected attempts must not create successful cancellation entries.
+  it('audits an overtime cancellation once and closes the pending approval', async () => {
+    const e = await prisma.employee.findUniqueOrThrow({ where: { publicId: ids.EMP00004 } });
+    const date = toDate(ymd(ago(10, d => d.getUTCDay() === 2)));
+    await prisma.attendanceDay.upsert({
+      where: { employeeId_date: { employeeId: e.id, date } },
+      create: { employeeId: e.id, date, status: 'present', workedMinutes: 540, overtimeMinutes: 60 },
+      update: { overtimeMinutes: 60 },
+    });
+    const created = await api(emp).post('/overtime-requests', { date: ymd(date), reason: 'Late shift' });
+    expect(created.status).toBe(201);
+    const publicId = created.body.id;
+    const url = `/overtime-requests/${publicId}/cancel`;
+    const where = { action: 'cancel', module: 'overtime', entityId: publicId };
+    expect((await api(emp2).post(url)).status).toBe(404);
+    expect(await prisma.auditLog.count({ where })).toBe(0);
+    const attempts = await Promise.all([api(emp).post(url), api(emp).post(url)]);
+    expect(attempts.map(r => r.status).sort()).toEqual([204, 409]);
+    const request = await prisma.overtimeRequest.findUniqueOrThrow({ where: { publicId } });
+    expect(request.status).toBe('cancelled');
+    const approval = await prisma.approvalRequest.findFirstOrThrow({ where: { overtimeId: request.id } });
+    expect(approval.status).toBe('cancelled');
+    const logs = await prisma.auditLog.findMany({ where });
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatchObject({
+      actorId: e.userId, oldValue: { status: 'pending' }, newValue: { status: 'cancelled' },
+    });
+  });
+
   it('overtime claim → manager approval → OT earning adjustment', async () => {
     const d = ago(3, (x) => x.getUTCDay() >= 1 && x.getUTCDay() <= 5);
     const e = await prisma.employee.findUniqueOrThrow({ where: { publicId: ids.EMP00004 } });
