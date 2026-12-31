@@ -33,7 +33,9 @@ export async function withTx<T>(fn: (tx: Tx) => Promise<T>, opts?: { serializabl
         timeout: 10_000,
       });
     } catch (err) {
-      const code = (err as { code?: string }).code ?? (err as { meta?: { code?: string } }).meta?.code;
+      const failure = err as { code?: string; meta?: { code?: string } };
+      // Raw balance locks report PostgreSQL serialization failures inside Prisma P2010.
+      const code = failure.code === 'P2010' ? failure.meta?.code : failure.code ?? failure.meta?.code;
       if (attempt < 3 && code && RETRYABLE.has(code)) continue;
       throw err;
     }
