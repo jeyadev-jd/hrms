@@ -120,24 +120,24 @@ export default function Attendance() {
         </div>
       </div>
       <div className="mt-4"><OvertimeCard defaultDate={sel} /></div>
-      <RegulariseModal open={regOpen} onClose={() => setRegOpen(false)} defaultDate={sel ?? today()} />
+      {regOpen && <RegulariseModal onClose={() => setRegOpen(false)} defaultDate={sel ?? today()} />}
     </>
   );
 }
 
-function RegulariseModal({ open, onClose, defaultDate }: { open: boolean; onClose: () => void; defaultDate: string }) {
+function RegulariseModal({ onClose, defaultDate }: { onClose: () => void; defaultDate: string }) {
   const [f, setF] = useState({ date: defaultDate, inTime: '', outTime: '', reason: '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null);
     try {
-      await api('/attendance/regularisations', { method: 'POST', idempotent: true, body: { date: f.date, reason: f.reason, ...(f.inTime && { inTime: f.inTime }), ...(f.outTime && { outTime: f.outTime }) } });
+      await api('/attendance/regularisations', { method: 'POST', idempotent: true, body: { date: f.date, reason: f.reason.trim(), ...(f.inTime && { inTime: f.inTime }), ...(f.outTime && { outTime: f.outTime }) } });
       toast.ok('Sent for approval'); onClose();
     } catch (e) { setErr(e); } finally { setBusy(false); }
   };
   return (
-    <Modal open={open} onClose={onClose} title={tt("Regularise attendance")}>
+    <Modal open onClose={() => { if (!busy) onClose(); }} title={tt("Regularise attendance")}>
       <form onSubmit={submit} className="space-y-3">
         <Field label={tt("Date")}><Input type="date" max={today()} required value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -146,7 +146,7 @@ function RegulariseModal({ open, onClose, defaultDate }: { open: boolean; onClos
         </div>
         <Field label={tt("Reason")}><Textarea required minLength={5} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder={tt("Forgot to check out")} /></Field>
         <ErrorText error={err} />
-        <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={onClose}>{tt("Cancel")}</Button><Button variant="primary" loading={busy}>{tt("Submit")}</Button></div>
+        <div className="flex justify-end gap-2"><Button type="button" variant="ghost" disabled={busy} onClick={onClose}>{tt("Cancel")}</Button><Button variant="primary" loading={busy} disabled={(!f.inTime && !f.outTime) || f.reason.trim().length < 5}>{tt("Submit")}</Button></div>
       </form>
     </Modal>
   );
