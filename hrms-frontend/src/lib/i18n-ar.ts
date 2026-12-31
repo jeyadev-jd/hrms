@@ -385,6 +385,7 @@ export const AR: Record<string, string> = {
   "Professional tax": "ضريبة المهنة",
   "Profile changes": "تغييرات الملف",
   "Proofs": "الإثباتات",
+  "Proof is no longer available.": "لم يعد المستند متاحًا.",
   "Proposed last working day": "آخر يوم عمل مقترح",
   "Publish": "نشر",
   "Publish policy": "نشر السياسة",

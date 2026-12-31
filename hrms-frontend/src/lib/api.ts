@@ -94,7 +94,11 @@ export async function uploadFile<T = unknown>(path: string, file: File, retry = 
 /** Open a signed link returned by the API (documents). */
 export async function openSigned(path: string) {
   const r = await api<{ url: string }>(path, { method: 'POST' });
-  const a = Object.assign(document.createElement('a'), { href: r.url, rel: 'noopener' });
+  openFileLink(r.url);
+}
+
+export function openFileLink(url: string) {
+  const a = Object.assign(document.createElement('a'), { href: url, rel: 'noopener' });
   a.click();
 }
 
