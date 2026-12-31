@@ -1,10 +1,11 @@
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { ArrowRight, Check, CalendarOff, Clock3, UserCheck, Users, X } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { hm, time, DL } from '../lib/format';
-import { Button, Card, Badge, Status, PageLoader, Empty, Stat, PageHeader } from '../components/ui';
+import { Button, Card, Badge, Status, PageLoader, Empty, Stat, PageHeader, Modal, Field, Textarea, ErrorText } from '../components/ui';
 import { PunchButton } from './Attendance';
 import { toast } from '../components/toast';
 import { call } from '../lib/api-client';
@@ -26,11 +27,29 @@ export default function Dashboard() {
   const me = useAuth((s) => s.me)!;
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({ queryKey: ['dashboard'], queryFn: () => api<Dash>('/dashboard') });
+  const [rejectId, setRejectId] = useState<string | null>(null);
+  const [comment, setComment] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   if (isLoading || !data) return <PageLoader />;
   const first = me.employee?.name.split(' ')[0] ?? '';
 
+  // C-02: rejection requires a comment.
   const decide = async (id: string, d: 'approve' | 'reject') => {
-    try { await call('/approvals/{id}/{decision}', 'post', { path: { id, decision: d }, body: {} }); toast.ok(d === 'approve' ? tt("Approved") : tt("Rejected")); qc.invalidateQueries(); } catch (e) { toast.err(e); }
+    if (busy || (d === 'reject' && !comment.trim())) return;
+    setBusy(id);
+    setError(null);
+    try {
+      await call('/approvals/{id}/{decision}', 'post', { path: { id, decision: d }, body: d === 'reject' ? { comment: comment.trim() } : {} });
+      if (d === 'reject') setRejectId(null);
+      toast.ok(d === 'approve' ? tt("Approved") : tt("Rejected"));
+      void qc.invalidateQueries();
+    } catch (e) {
+      if (d === 'reject') setError(e);
+      else toast.err(e);
+    } finally {
+      setBusy(null);
+    }
   };
 
   return (
@@ -88,11 +107,21 @@ export default function Dashboard() {
           <div key={a.id} className="flex flex-wrap items-center gap-3 border-b border-line/70 px-4 py-2.5 last:border-0">
             <Badge>{a.type.replace('_', ' ')}</Badge>
             <span className="min-w-0 flex-1 truncate">{a.title}</span>
-            <Button size="sm" variant="primary" onClick={() => decide(a.id, 'approve')}><Check className="size-3.5" />{tt("Approve")}</Button>
-            <Button size="sm" variant="ghost" onClick={() => decide(a.id, 'reject')} aria-label={tt("Reject")}><X className="size-3.5" /></Button>
+            <Button size="sm" variant="primary" disabled={!!busy} onClick={() => decide(a.id, 'approve')}><Check className="size-3.5" />{tt("Approve")}</Button>
+            <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => { setRejectId(a.id); setComment(''); setError(null); }} aria-label={tt("Reject")}><X className="size-3.5" /></Button>
           </div>
         )) : <Empty text="Nothing pending." />}
       </Card>
+      <Modal open={rejectId !== null} onClose={() => { if (!busy) setRejectId(null); }} title={tt("Reject")}>
+        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (rejectId) void decide(rejectId, 'reject'); }}>
+          <Field label={tt("Reason")}><Textarea autoFocus required maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} /></Field>
+          <ErrorText error={error} />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" disabled={!!busy} onClick={() => setRejectId(null)}>{tt("Cancel")}</Button>
+            <Button variant="danger" loading={!!busy} disabled={!comment.trim()}>{tt("Reject")}</Button>
+          </div>
+        </form>
+      </Modal>
       <Celebrations items={(data as { celebrations?: Parameters<typeof Celebrations>[0]['items'] }).celebrations} />
       <MyInterviews />
     </div>
