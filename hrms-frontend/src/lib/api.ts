@@ -15,38 +15,79 @@ export class ApiError extends Error {
 const BASE = '/api/v1';
 const csrf = () => document.cookie.split('; ').find((c) => c.startsWith('hrms_csrf='))?.split('=')[1] ?? '';
 
-let refreshing: Promise<boolean> | null = null;
+let refreshing: { revision: number; promise: Promise<boolean> } | null = null;
+let signingOut: Promise<void> | undefined;
+const state = useAuth.getState;
+
+function withCookieLock<T>(action: () => Promise<T>): Promise<T> {
+  return navigator.locks ? navigator.locks.request('hrms-session-cookie', action) : action();
+}
 
 /** Rotate the session using the httpOnly refresh cookie. Deduplicated across concurrent 401s. */
 export function refreshSession(): Promise<boolean> {
-  // No CSRF cookie means no session to restore; skip the request instead of earning a 403.
-  if (!csrf()) return Promise.resolve(false);
-  refreshing ??= fetch(`${BASE}/auth/refresh`, { method: 'POST', headers: { 'X-CSRF-Token': csrf() }, credentials: 'same-origin' })
-    .then(async (r) => {
-      if (!r.ok) return false;
-      const b = await r.json();
-      useAuth.getState().setToken(b.accessToken, b.mustChangePassword);
-      return true;
-    })
-    .catch(() => false)
-    .finally(() => { refreshing = null; });
-  return refreshing;
+  const { revision } = state();
+  if (signingOut) return Promise.resolve(false);
+  if (refreshing?.revision === revision) return refreshing.promise;
+  const promise = withCookieLock(async () => {
+    const csrfToken = csrf();
+    if (!csrfToken || state().revision !== revision) return false;
+    const r = await fetch(`${BASE}/auth/refresh`, { method: 'POST', headers: { 'X-CSRF-Token': csrfToken }, credentials: 'same-origin' });
+    if (!r.ok) return false;
+    const b = await r.json();
+    if (state().revision !== revision) return false;
+    state().setToken(b.accessToken, b.mustChangePassword);
+    return true;
+  }).catch(() => false).finally(() => {
+    if (refreshing?.promise === promise) refreshing = null;
+  });
+  refreshing = { revision, promise };
+  return promise;
+}
+
+export function signOut() {
+  if (signingOut) return signingOut;
+  const pending = refreshing?.promise;
+  state().clear();
+  signingOut = Promise.resolve(pending).then(() => withCookieLock(async () => {
+    const csrfToken = csrf();
+    if (csrfToken) await fetch(`${BASE}/auth/logout`, { method: 'POST', headers: { 'X-CSRF-Token': csrfToken }, credentials: 'same-origin' });
+  })).catch(() => undefined).finally(() => { signingOut = undefined; });
+  return signingOut;
+}
+
+async function authenticatedRequest(send: (token: string | null) => Promise<Response>) {
+  const { token, revision } = state();
+  const checkSession = () => {
+    if (state().revision !== revision) throw new ApiError(401, 'SESSION_CHANGED', 'The session has changed.');
+  };
+  let response = await send(token);
+  checkSession();
+  // A late 401 for an older token can reuse the already-refreshed token.
+  if (response.status === 401 && ((state().token && state().token !== token) || await refreshSession())) {
+    checkSession();
+    response = await send(state().token);
+    checkSession();
+  }
+  if (response.status === 401 && state().revision === revision) state().clear();
+  return response;
 }
 
 type Opts = { method?: string; body?: unknown; idempotent?: boolean; raw?: boolean };
 
-export async function api<T = unknown>(path: string, opts: Opts = {}, retry = true): Promise<T> {
-  const token = useAuth.getState().token;
+export async function api<T = unknown>(path: string, opts: Opts = {}): Promise<T> {
   const headers: Record<string, string> = {};
-  if (token) headers.Authorization = `Bearer ${token}`;
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+  // FR-VAL-007: a retry of this submission uses the same key.
   if (opts.idempotent) headers['Idempotency-Key'] = crypto.randomUUID();
-  const res = await fetch(`${BASE}${path}`, { method: opts.method ?? 'GET', headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body), credentials: 'same-origin' });
-
-  if (res.status === 401 && retry && !path.startsWith('/auth/')) {
-    if (await refreshSession()) return api<T>(path, opts, false);
-    useAuth.getState().clear();
-  }
+  const body = opts.body === undefined ? undefined : JSON.stringify(opts.body);
+  const send = (token: string | null) => fetch(`${BASE}${path}`, {
+    method: opts.method ?? 'GET', body, credentials: 'same-origin',
+    headers: { ...headers, ...(token && { Authorization: `Bearer ${token}` }) },
+  });
+  const changesCookie = ['/auth/login', '/auth/mfa/verify', '/auth/change-password'].includes(path);
+  if (changesCookie) await signingOut;
+  const res = changesCookie ? await withCookieLock(() => send(state().token))
+    : path.startsWith('/auth/') ? await send(state().token) : await authenticatedRequest(send);
   if (!res.ok) {
     const b = await res.json().catch(() => ({}));
     throw new ApiError(res.status, b.code ?? 'ERROR', b.message ?? (res.status === 500 ? `Something went wrong (ref ${b.requestId ?? '-'})` : 'Request failed'), b.fields);
@@ -77,13 +118,11 @@ export const qs = (o: Record<string, unknown>) => {
 };
 
 /** Raw-body file upload; metadata goes in the query string (backend reads express.raw). */
-export async function uploadFile<T = unknown>(path: string, file: File, retry = true): Promise<T> {
-  const token = useAuth.getState().token;
-  const res = await fetch(`${BASE}${path}`, {
+export async function uploadFile<T = unknown>(path: string, file: File): Promise<T> {
+  const res = await authenticatedRequest((token) => fetch(`${BASE}${path}`, {
     method: 'POST', body: file, credentials: 'same-origin',
     headers: { 'Content-Type': 'application/octet-stream', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-  });
-  if (res.status === 401 && retry && (await refreshSession())) return uploadFile<T>(path, file, false);
+  }));
   if (!res.ok) {
     const b = await res.json().catch(() => ({}));
     throw new ApiError(res.status, b.code ?? 'ERROR', b.message ?? 'Upload failed', b.fields);
