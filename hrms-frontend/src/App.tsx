@@ -54,8 +54,8 @@ function Boot() {
 function RequireAuth() {
   const { me, mustChangePassword } = useAuth();
   const loc = useLocation();
-  if (!me) return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
-  if (mustChangePassword && loc.pathname !== '/change-password') return <Navigate to="/change-password" replace />;
+  if (!me) return <Navigate to="/login" replace state={{ from: loc.pathname + loc.search + loc.hash }} />;
+  if (mustChangePassword && loc.pathname !== '/change-password') return <Navigate to="/change-password" replace state={{ from: loc.pathname + loc.search + loc.hash }} />;
   return <Outlet />;
 }
 

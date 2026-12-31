@@ -3,7 +3,7 @@ import { NavLink, Outlet, useNavigate, Link, useLocation, useNavigation } from '
 import { useIsFetching, useIsMutating, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Network,
   LayoutGrid, Clock, CalendarDays, Inbox, Users, Wallet, Receipt, FileText, ShieldAlert, ScrollText, Building2, Bell, Search, Menu, X, LogOut, KeyRound, ChevronDown, Languages, Megaphone, BarChart3, FileUp, Lock, Settings2, Landmark, ClipboardList, ClipboardCheck, Target, GraduationCap, Laptop, UserPlus, Activity, ListChecks, Download } from 'lucide-react';
-import { api} from '../lib/api';
+import { api, signOut } from '../lib/api';
 import { useAuth, useCan } from '../lib/auth';
 import { cx } from '../components/ui';
 import { call } from '../lib/api-client';
@@ -237,10 +237,9 @@ function UserMenu({ name, sub }: { name: string; sub: string }) {
   const nav = useNavigate();
   const ref = useOutside(() => setOpen(false));
   const logout = async () => {
-    const csrf = document.cookie.split('; ').find((c) => c.startsWith('hrms_csrf='))?.split('=')[1] ?? '';
-    await fetch('/api/v1/auth/logout', { method: 'POST', headers: { 'X-CSRF-Token': csrf } }).catch(() => undefined);
-    useAuth.getState().clear();
+    const pending = signOut();
     nav('/login', { replace: true });
+    await pending;
   };
   return (
     <div className="relative" ref={ref}>

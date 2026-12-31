@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { Button, Field, ErrorText, PasswordInput } from '../components/ui';
@@ -7,10 +7,12 @@ import { AuthFrame, finishLogin } from './Login';
 import { toast } from '../components/toast';
 import { call } from '../lib/api-client';
 import { tt } from '../lib/i18n';
+import { returnLocation } from '../lib/return-location';
 
 /** Used for the forced first-login change and for reset links (?token=). */
 export default function ChangePassword() {
   const nav = useNavigate();
+  const { state } = useLocation();
   const [params] = useSearchParams();
   const token = params.get('token');
   const signedIn = useAuth((s) => !!s.token);
@@ -33,7 +35,7 @@ export default function ChangePassword() {
         const r = await api<{ accessToken: string }>('/auth/change-password', { method: 'POST', body: { currentPassword: current, newPassword: next } });
         await finishLogin(r.accessToken);
         toast.ok('Password changed');
-        nav('/', { replace: true });
+        nav(returnLocation(state?.from), { replace: true });
       }
     } catch (e) { setErr(e); } finally { setBusy(false); }
   }

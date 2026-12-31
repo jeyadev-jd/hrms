@@ -15,6 +15,8 @@ interface AuthState {
   mustChangePassword: boolean;
   me: Me | null;
   ready: boolean;
+  revision: number;
+  beginSession: (token: string) => void;
   setToken: (t: string, mustChange?: boolean) => void;
   setMe: (m: Me) => void;
   setReady: () => void;
@@ -22,11 +24,12 @@ interface AuthState {
 }
 
 export const useAuth = create<AuthState>((set) => ({
-  token: null, mustChangePassword: false, me: null, ready: false,
+  token: null, mustChangePassword: false, me: null, ready: false, revision: 0,
+  beginSession: (token) => set((s) => ({ token, me: null, revision: s.revision + 1 })),
   setToken: (token, mustChange) => set((s) => ({ token, mustChangePassword: mustChange ?? s.mustChangePassword })),
   setMe: (me) => set({ me, mustChangePassword: me.mustChangePassword }),
   setReady: () => set({ ready: true }),
-  clear: () => set({ token: null, me: null, mustChangePassword: false }),
+  clear: () => set((s) => ({ token: null, me: null, mustChangePassword: false, revision: s.revision + 1 })),
 }));
 
 const RANK = { own: 1, team: 2, dept: 3, all: 4 } as const;

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { QRCodeSVG } from 'qrcode.react';
 import { api } from '../lib/api';
 import { useAuth, type Me } from '../lib/auth';
@@ -7,12 +7,15 @@ import { Button, Input, Field, ErrorText, PasswordInput } from '../components/ui
 import { GmLogo } from '../components/GmLogo';
 import { call } from '../lib/api-client';
 import { tt } from '../lib/i18n';
+import { returnLocation } from '../lib/return-location';
 
 type Step = { kind: 'password' } | { kind: 'mfa'; ticket: string; setup: { secret: string; otpauthUri: string } | null } | { kind: 'forgot' };
 
 export async function finishLogin(accessToken: string) {
-  useAuth.getState().setToken(accessToken);
-  useAuth.getState().setMe(await api<Me>('/me'));
+  useAuth.getState().beginSession(accessToken);
+  const profile = await api<Me>('/me');
+  useAuth.getState().setMe(profile);
+  return profile;
 }
 
 export function AuthFrame({ children }: { children: React.ReactNode }) {
@@ -47,6 +50,12 @@ const SSO_ERRORS: Record<string, string> = {
 
 export default function Login() {
   const nav = useNavigate();
+  const { state } = useLocation();
+  const [destination] = useState(() => {
+    if (state?.from) return returnLocation(state.from);
+    if (!window.location.hash) return '/';
+    try { return returnLocation(sessionStorage.getItem('hrms-sso-return')); } catch { return '/'; }
+  });
   const [step, setStep] = useState<Step>({ kind: 'password' });
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -62,7 +71,8 @@ export default function Login() {
     api<{ enabled: boolean; label: string }>('/auth/sso/config').then(setSso).catch(() => setSso(null));
     const h = new URLSearchParams(window.location.hash.slice(1));
     if (!h.size) return;
-    window.history.replaceState(null, '', window.location.pathname); // drop the ticket from the address bar
+    window.history.replaceState(window.history.state, '', window.location.pathname);
+    try { sessionStorage.removeItem('hrms-sso-return'); } catch { /* Storage is optional. */ }
     const t = h.get('sso_ticket'), e = h.get('sso_error');
     if (e) setSsoErr(SSO_ERRORS[e] ?? tt('Single sign-on failed. Try again or use your password.'));
     if (t) run(async () => {
@@ -84,14 +94,14 @@ export default function Login() {
       setStep({ kind: 'mfa', ticket: r.ticket!, setup });
       return;
     }
-    await finishLogin(r.accessToken!);
-    nav('/', { replace: true });
+    const profile = await finishLogin(r.accessToken!);
+    nav(profile.mustChangePassword ? '/change-password' : destination, { replace: true, state: { from: destination } });
   }); };
 
   const submitCode = (e: FormEvent) => { e.preventDefault(); if (step.kind !== 'mfa') return; run(async () => {
     const r = await call('/auth/mfa/verify', 'post', { body: { ticket: step.ticket, code } });
-    await finishLogin(r.accessToken);
-    nav('/', { replace: true });
+    const profile = await finishLogin(r.accessToken);
+    nav(profile.mustChangePassword ? '/change-password' : destination, { replace: true, state: { from: destination } });
   }); };
 
   const submitForgot = (e: FormEvent) => { e.preventDefault(); run(async () => {
@@ -115,7 +125,9 @@ export default function Login() {
           {sso?.enabled && (
             <>
               <div className="flex items-center gap-3 text-xs text-muted"><span className="h-px flex-1 bg-line" />{tt("or")}<span className="h-px flex-1 bg-line" /></div>
-              <a href="/api/v1/auth/sso/start" className="flex h-10 w-full items-center justify-center rounded-lg border border-line font-semibold hover:bg-surface-2">{sso.label}</a>
+              <a href="/api/v1/auth/sso/start" onClick={() => {
+                try { sessionStorage.setItem('hrms-sso-return', destination); } catch { /* Storage is optional. */ }
+              }} className="flex h-10 w-full items-center justify-center rounded-lg border border-line font-semibold hover:bg-surface-2">{sso.label}</a>
             </>
           )}
           {ssoErr && <p role="alert" className="text-label font-medium text-danger">{ssoErr}</p>}
