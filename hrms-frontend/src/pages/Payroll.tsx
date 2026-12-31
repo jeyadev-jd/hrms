@@ -108,7 +108,7 @@ function Adjustments() {
   return (
     <Card pad={false} className="mt-4" title={tt("Adjustments")}
       action={<div className="flex items-center gap-2">
-        <Input type="month" aria-label={tt("Month")} value={period} onChange={(e) => setPeriod(e.target.value)} className="h-8 w-40" />
+        <Input type="month" aria-label={tt("Month")} value={period} onChange={(e) => { setPeriod(e.target.value); setPage(1); }} className="h-8 w-40" />
         {can('payroll_runs:create', 'all') && <Button size="sm" variant="primary" onClick={() => { setForm({ ...blankAdj }); setKindSel('earning'); }}><Plus className="size-3.5" />{tt("Add")}</Button>}
       </div>}>
       <Table stackOnMobile head={['Employee', 'Item', 'Type', 'Amount', 'Source', '']} emptyText={isLoading ? '' : 'No adjustments for this month.'} empty={data?.items.length === 0}>
