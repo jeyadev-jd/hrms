@@ -82,6 +82,11 @@ model AttendanceEvent {
 }
 
 model AttendanceDay {
+  /// FR-LEV-008: only a leave-generated attendance marker can be cleared on cancellation.
+  leaveRequestId BigInt? @map("leave_request_id")
+  leaveRequest LeaveRequest? @relation(fields: [leaveRequestId], references: [id], onDelete: Restrict)
+
+  @@index([leaveRequestId])
   id               BigInt    @id @default(autoincrement())
   employeeId       BigInt    @map("employee_id")
   date             DateTime  @db.Date

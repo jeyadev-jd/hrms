@@ -4,9 +4,10 @@ import { prisma, withTx, type Tx } from '../../lib/prisma';
 import { audit } from '../../lib/audit';
 import { notify } from '../../lib/jobs';
 import { badRequest, conflict, notFound, unprocessable } from '../../lib/errors';
-import { eachDay, toDate, ymd } from '../../lib/dates';
+import { eachDay, localDate, toDate, ymd } from '../../lib/dates';
 import type { AuthContext, RequestMeta } from '../../lib/context';
 import { registerApprovalHandler, startApproval, cancelApproval } from '../approvals/approvals.service';
+import { recomputeDay } from '../attendance/attendance.service';
 import { nonWorkingDays } from '../attendance/calendar.service';
 import { lockBalance, post } from './ledger';
 
@@ -131,14 +132,38 @@ export async function apply(ctx: AuthContext, m: RequestMeta, input: ApplyInput)
 const keyOf = (r: LeaveRequest) => ({ employeeId: r.employeeId, leaveTypeId: r.leaveTypeId, year: r.startDate.getUTCFullYear() });
 const userOf = async (tx: Tx, employeeId: bigint) => (await tx.employee.findUnique({ where: { id: employeeId }, select: { userId: true } }))?.userId;
 
-/** Mark (unlocked) attendance days as on leave for an approved request. */
-async function markAttendance(tx: Tx, r: LeaveRequest, status: 'on_leave' | 'absent') {
-  for (const d of eachDay(ymd(r.startDate), ymd(r.endDate))) {
+// FR-LEV-004/007: charging leave under a sandwich policy does not change the work calendar.
+async function markAttendance(tx: Tx, r: LeaveRequest) {
+  const start = ymd(r.startDate), end = ymd(r.endDate);
+  const off = await nonWorkingDays(tx, r.employeeId, start, end);
+  const status = r.isHalfDay ? 'half_day' : 'on_leave';
+  for (const d of eachDay(start, end)) {
+    if (off.has(d)) continue;
     await tx.$executeRaw`
-      INSERT INTO attendance_days (employee_id, date, status, updated_at) VALUES (${r.employeeId}, ${toDate(d)}, ${status}::"DayStatus", now())
-      ON CONFLICT (employee_id, date) DO UPDATE SET status = EXCLUDED.status, updated_at = now()
-      WHERE attendance_days.is_locked = false AND attendance_days.worked_minutes = 0`;
+      INSERT INTO attendance_days (employee_id, date, status, leave_request_id, updated_at)
+      VALUES (${r.employeeId}, ${toDate(d)}, ${status}::"DayStatus", ${r.id}, now())
+      ON CONFLICT (employee_id, date) DO UPDATE
+        SET status = EXCLUDED.status, leave_request_id = EXCLUDED.leave_request_id, updated_at = now()
+      WHERE NOT attendance_days.is_locked AND attendance_days.status = 'absent'
+        AND attendance_days.first_in IS NULL AND attendance_days.last_out IS NULL
+        AND attendance_days.worked_minutes = 0`;
   }
+}
+
+// FR-LEV-008: remove only this request's empty markers. Never predict a future absence.
+async function clearLeaveAttendance(tx: Tx, r: LeaveRequest) {
+  const employee = await tx.employee.findUniqueOrThrow({
+    where: { id: r.employeeId }, select: { location: { select: { timeZone: true } } },
+  });
+  const today = toDate(localDate(new Date(), employee.location?.timeZone ?? 'Asia/Kolkata'));
+  const where = {
+    employeeId: r.employeeId, leaveRequestId: r.id, isLocked: false,
+    firstIn: null, lastOut: null, workedMinutes: 0,
+  };
+  await tx.attendanceDay.deleteMany({ where: { ...where, date: { gte: today } } });
+  // A manager may decide after the leave started. Restore completed days from their punch history.
+  const past = await tx.attendanceDay.findMany({ where: { ...where, date: { lt: today } }, select: { date: true } });
+  for (const day of past) await recomputeDay(tx, r.employeeId, ymd(day.date));
 }
 
 registerApprovalHandler('leave', {
@@ -160,12 +185,12 @@ registerApprovalHandler('leave', {
       await post(tx, key, 'debit', days, { leaveRequestId: r.id, createdBy: ctx.userId });
       await tx.leaveRequest.update({ where: { id: r.id }, data: { status: 'approved' } });
       await history(tx, r, 'approved', ctx.userId);
-      await markAttendance(tx, r, 'on_leave');
+      await markAttendance(tx, r);
     } else if (r.status === 'cancel_requested') {
       await post(tx, key, 'debit', -days, { leaveRequestId: r.id, createdBy: ctx.userId, note: 'cancellation' });
       await tx.leaveRequest.update({ where: { id: r.id }, data: { status: 'cancelled' } });
       await history(tx, r, 'cancelled', ctx.userId, 'cancellation approved');
-      await markAttendance(tx, r, 'absent');
+      await clearLeaveAttendance(tx, r);
     } else throw conflict('Leave request is not awaiting a decision');
     await audit(tx, ctx, m, { action: 'approve', module: 'leave', entityId: r.publicId, oldValue: { status: r.status }, newValue: { status: r.status === 'pending' ? 'approved' : 'cancelled' } });
     await notify(tx, await userOf(tx, r.employeeId), { type: 'leave_decision', title: `Your ${r.leaveType.code} ${r.status === 'pending' ? 'leave' : 'cancellation'} was approved`, link: `/leave/requests/${r.publicId}` });
