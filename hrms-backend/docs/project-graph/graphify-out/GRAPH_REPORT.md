@@ -1,11 +1,11 @@
 # Graph Report - .  (2026-12-27)
 
 ## Corpus Check
-- 228 files · ~0 words
+- 229 files · ~0 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 2108 nodes · 4794 edges · 131 communities (116 shown, 15 thin omitted)
+- 2112 nodes · 4812 edges · 131 communities (116 shown, 15 thin omitted)
 - Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 155 edges (avg confidence: 0.81)
 - Token cost: 0 input · 0 output
 
@@ -660,3 +660,5 @@ _Questions this graph is uniquely positioned to answer:_
   _683 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Community 0` be split into smaller, more focused modules?**
   _Cohesion score 0.0726775956284153 - nodes in this community are weakly interconnected._
+## NK-7 · FR-ATT-006
+Open punches are provisional until local shift end. The worker revisits overnight shifts and only paired minutes count toward full attendance after shift end. See tests/attendance-punch-dates.test.ts.

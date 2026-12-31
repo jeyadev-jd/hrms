@@ -119,15 +119,30 @@ const maintenance: Record<string, () => Promise<void>> = {
    * before payroll reads them. Locked days are skipped by recomputeDay itself.
    */
   async attendanceDays() {
+    const now = new Date();
     const emps = await prisma.employee.findMany({
       where: { deletedAt: null, status: { in: ['active', 'on_notice'] } },
-      select: { id: true, joiningDate: true, lastWorkingDate: true, location: { select: { timeZone: true } } },
+      select: {
+        id: true, joiningDate: true, lastWorkingDate: true, location: { select: { timeZone: true } },
+        // NK-7: yesterday's shift may still be running at the nightly check.
+        // Fetch recent candidates in bulk for a second pass after overnight shifts end.
+        attendanceDays: {
+          where: { date: { gte: new Date(now.getTime() - 4 * 86_400_000) }, status: 'present', isLocked: false, firstIn: { not: null } },
+          select: { date: true, shift: { select: { crossesMidnight: true, startTime: true, endTime: true } } },
+        },
+      },
     });
     for (const e of emps) {
-      const today = localDate(new Date(), e.location?.timeZone ?? 'Asia/Kolkata');
-      const y = ymd(new Date(toDate(today).getTime() - 86_400_000));
-      if (y < ymd(e.joiningDate) || (e.lastWorkingDate && y > ymd(e.lastWorkingDate))) continue;
-      await withTx((tx) => recomputeDay(tx, e.id, y)).catch((err) => logger.warn({ err: (err as Error).message, employeeId: e.id.toString() }, 'day build failed'));
+      const today = localDate(now, e.location?.timeZone ?? 'Asia/Kolkata');
+      const yesterday = ymd(new Date(toDate(today).getTime() - 86_400_000));
+      const prior = ymd(new Date(toDate(today).getTime() - 2 * 86_400_000));
+      const dates = [yesterday];
+      if (e.attendanceDays.some(({ date, shift }) => ymd(date) === prior && shift &&
+        (shift.crossesMidnight || shift.endTime <= shift.startTime))) dates.push(prior);
+      for (const date of dates) {
+        if (date < ymd(e.joiningDate) || (e.lastWorkingDate && date > ymd(e.lastWorkingDate))) continue;
+        await withTx((tx) => recomputeDay(tx, e.id, date)).catch((err) => logger.warn({ err: (err as Error).message, employeeId: e.id.toString() }, 'day build failed'));
+      }
     }
   },
   /**
