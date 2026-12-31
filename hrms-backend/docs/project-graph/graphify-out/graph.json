@@ -21539,7 +21539,7 @@
       "label": "tplCode",
       "file_type": "code",
       "source_file": "src/modules/platform/platform.routes.ts",
-      "source_location": "L120",
+      "source_location": "L132",
       "_origin": "ast",
       "id": "platform_platform_routes_tplcode",
       "community": 25,
@@ -22544,6 +22544,17 @@
       "id": "modules_manifest_mountedrouters",
       "community": 76,
       "norm_label": "mountedrouters()"
+    },
+    {
+      "id": "src_modules_platform_platform_routes_mergesetting",
+      "label": "mergeSetting()",
+      "file_type": "code",
+      "source_file": "src/modules/platform/platform.routes.ts",
+      "source_location": "L93",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 25,
+      "norm_label": "mergesetting()"
     }
   ],
   "links": [
@@ -73813,6 +73824,33 @@
       "source": "modules_manifest",
       "target": "modules_manifest_mountedrouters",
       "confidence_score": 1.0
+    },
+    {
+      "source": "srs_fr_set_001",
+      "target": "src_modules_platform_platform_routes_mergesetting",
+      "relation": "implemented_by",
+      "source_file": "src/modules/platform/platform.routes.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "platform_platform_routes",
+      "target": "src_modules_platform_platform_routes_mergesetting",
+      "relation": "calls",
+      "source_file": "src/modules/platform/platform.routes.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "srs_fr_set_001",
+      "target": "tests_admin_screens_test",
+      "relation": "tested_by",
+      "source_file": "tests/admin-screens.test.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
     }
   ],
   "hyperedges": [

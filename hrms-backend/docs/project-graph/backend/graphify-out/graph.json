@@ -10166,7 +10166,7 @@
       "label": "tplCode",
       "file_type": "code",
       "source_file": "src/modules/platform/platform.routes.ts",
-      "source_location": "L120",
+      "source_location": "L132",
       "_origin": "ast",
       "community": 27,
       "norm_label": "tplcode",
@@ -10931,6 +10931,17 @@
       "community": 52,
       "norm_label": "mountedrouters()",
       "id": "modules_manifest_mountedrouters"
+    },
+    {
+      "id": "src_modules_platform_platform_routes_mergesetting",
+      "label": "mergeSetting()",
+      "file_type": "code",
+      "source_file": "src/modules/platform/platform.routes.ts",
+      "source_location": "L93",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 27,
+      "norm_label": "mergesetting()"
     }
   ],
   "links": [
@@ -38443,6 +38454,15 @@
       "confidence_score": 1.0,
       "source": "modules_manifest",
       "target": "modules_manifest_mountedrouters"
+    },
+    {
+      "source": "platform_platform_routes",
+      "target": "src_modules_platform_platform_routes_mergesetting",
+      "relation": "calls",
+      "source_file": "src/modules/platform/platform.routes.ts",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
     }
   ],
   "hyperedges": [
