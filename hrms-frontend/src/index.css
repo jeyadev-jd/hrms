@@ -20,6 +20,7 @@
   --color-line-2: #edf1f6;
   --color-control: #c9d3df;
   --color-canvas: #f7f9fc;
+  --color-surface-2: var(--color-canvas);
   --color-danger: #b92e35;
   --color-warn: #a5660a;
   --color-info: #2164ab;

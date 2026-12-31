@@ -17,22 +17,19 @@ export async function finishLogin(accessToken: string) {
 
 export function AuthFrame({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[minmax(0,42%)_1fr]">
-      <div className="relative hidden overflow-hidden bg-[#050505] lg:block">
-        <div className="absolute inset-0 bg-[radial-gradient(120%_70%_at_50%_0%,#262826_0%,#0b0c0b_55%,#050505_100%)]" />
-        <div className="absolute inset-0 flex items-center justify-center pb-10"><GmLogo className="w-[min(62%,21.25rem)]" /></div>
-        <div className="pointer-events-none absolute bottom-21.5 start-1/2 h-10 w-3/4 -translate-x-1/2 rounded-full bg-logo/25 blur-2xl" />
-        <div className="absolute inset-x-10 bottom-24 h-px bg-[linear-gradient(90deg,transparent,rgba(125,191,120,.9)_50%,transparent)]" />
-        <p className="absolute bottom-10 start-10 end-10 font-display text-[1.375rem] font-semibold leading-snug text-white">
-          Human Resource Management System
-        </p>
+    <div className="grid min-h-dvh bg-white lg:grid-cols-[minmax(0,42%)_minmax(0,1fr)]">
+      <div className="hidden min-w-0 flex-col justify-between bg-ink px-10 py-10 text-white lg:flex">
+        <div className="flex flex-1 items-center justify-center">
+          <GmLogo className="w-full max-w-72" />
+        </div>
+        <p className="border-t border-white/20 pt-5 font-display text-lg font-semibold">{tt("Human Resource Management System")}</p>
       </div>
-      <div className="flex items-center justify-center bg-white px-5 py-6 sm:px-6">
-        <div className="w-full max-w-[21.25rem]">
-          <div className="mb-8 inline-block rounded-lg bg-ink p-3 lg:hidden"><GmLogo className="w-20" /></div>
+      <main className="flex min-w-0 items-center justify-center px-5 py-10 sm:px-8">
+        <div className="w-full max-w-sm">
+          <div className="mb-7 inline-flex rounded-lg bg-ink p-3 lg:hidden"><GmLogo className="w-20" /></div>
           {children}
         </div>
-      </div>
+      </main>
     </div>
   );
 }
