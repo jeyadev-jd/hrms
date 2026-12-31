@@ -87,7 +87,7 @@ function ApplyModal({ open, onClose, balances }: { open: boolean; onClose: () =>
     enabled: open && Boolean(type) && validRange,
     staleTime: 0,
   });
-  const pv = preview.data;
+  const pv = open && type && validRange && !preview.isFetching ? preview.data : undefined;
   const days = pv?.totalDays ?? null;
 
   const submit = async (e: React.FormEvent) => {

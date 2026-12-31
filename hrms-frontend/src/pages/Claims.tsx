@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Plus, XCircle } from 'lucide-react';
 import { api, qs } from '../lib/api';
@@ -79,14 +79,16 @@ function ClaimModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const qc = useQueryClient();
   const blank = { category: 'travel', supplyKind: 'service', billNumber: '', billDate: today(), vendorName: '', vendorGstin: '', buyerGstin: '', hsnSac: '', taxableValue: '', gstRate: 0, description: '' };
   const [f, setF] = useState(blank);
-  const [gst, setGst] = useState<{ ok: boolean; reason?: string; state?: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
 
-  useEffect(() => {
-    if (f.vendorGstin.length !== 15) return setGst(null);
-    api<{ ok: boolean; reason?: string; state: string | null }>(`/gst/validate/${f.vendorGstin.toUpperCase()}`).then(setGst).catch(() => setGst(null));
-  }, [f.vendorGstin]);
+  // The result belongs only to the GSTIN that was submitted for validation.
+  const gstin = f.vendorGstin.trim().toUpperCase();
+  const { data: gst } = useQuery({
+    queryKey: ['gstin-validation', gstin],
+    enabled: open && /^[A-Z0-9]{15}$/.test(gstin),
+    queryFn: () => call('/gst/validate/{gstin}', 'get', { path: { gstin } }) as Promise<{ ok: boolean; reason?: string; state: string | null }>,
+  });
 
   const tax = useMemo(() => { const t = Number(f.taxableValue) || 0; const g = Math.round(t * f.gstRate) / 100; return { g, total: t + g }; }, [f.taxableValue, f.gstRate]);
 
@@ -114,7 +116,7 @@ function ClaimModal({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
         <Field label={tt("Vendor GSTIN")} hint={tt("Needed to claim GST")} error={gst && !gst.ok ? `Invalid (${gst.reason})` : undefined}>
           <div className="relative">
-            <Input value={f.vendorGstin} maxLength={15} onChange={(e) => setF({ ...f, vendorGstin: e.target.value.toUpperCase(), gstRate: e.target.value ? f.gstRate : 0 })} className="font-mono uppercase" placeholder={tt("33AAAAA0000A1Z5")} />
+            <Input value={f.vendorGstin} maxLength={15} onChange={(e) => setF({ ...f, vendorGstin: e.target.value.toUpperCase(), gstRate: 0 })} className="font-mono uppercase" placeholder={tt("33AAAAA0000A1Z5")} />
             {gst && <span className="absolute end-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1 text-xs">{gst.ok ? <><CheckCircle2 className="size-4 text-brand-600" />{gst.state}</> : <XCircle className="size-4 text-danger" />}</span>}
           </div>
         </Field>
