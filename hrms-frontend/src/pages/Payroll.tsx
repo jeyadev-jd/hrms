@@ -124,7 +124,7 @@ function Adjustments() {
         ))}
       </Table>
       {data && <Pager page={data.page} pageSize={data.pageSize} total={data.total} onPage={setPage} />}
-      <Modal open={!!form} onClose={() => setForm(null)} title={`New adjustment · ${monthLabel(`${period}-01`)}`} width="max-w-lg">
+      <Modal open={!!form} onClose={() => setForm(null)} title={`${tt("New adjustment")} · ${monthLabel(period)}`} width="max-w-lg">
         {form && <form onSubmit={add} className="grid gap-3 sm:grid-cols-2">
           <Field label={tt("Employee")} className="col-span-full"><EmployeeSelect required value={form.employeeId} onChange={(employeeId) => setForm((f) => f && { ...f, employeeId })} /></Field>
           <Field label={tt("Type")}><Select value={kindSel} onChange={(e) => setKindSel(e.target.value as 'earning' | 'deduction')}><option value="earning">{tt("Earning")}</option><option value="deduction">Deduction (recovery)</option></Select></Field>
