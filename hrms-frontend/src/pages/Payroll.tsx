@@ -218,10 +218,10 @@ export function PayrollRun() {
   return (
     <>
       <Link to="/payroll" className="mb-3 inline-flex items-center gap-1 text-label font-semibold text-muted hover:text-ink"><ArrowLeft className="size-3.5" />{tt("Payroll runs")}</Link>
-      <PageHeader title={monthLabel(r.period)} actions={can('payroll_runs:update', 'all') && <>
-        {['draft', 'review'].includes(r.status) && <Button loading={busy === 'process'} onClick={() => act('process')} variant={r.status === 'draft' ? 'primary' : 'secondary'}>{r.status === 'draft' ? tt("Process") : tt("Re-process")}</Button>}
-        {r.status === 'review' && <Button variant="primary" loading={busy === 'finalise'} onClick={() => act('finalise')}>{tt("Finalise")}</Button>}
-        {r.status === 'finalised' && <Button variant="primary" onClick={() => setPaid(true)}>{tt("Mark paid")}</Button>}
+      <PageHeader title={monthLabel(r.period)} actions={<>
+        {['draft', 'review'].includes(r.status) && can('payroll_runs:update', 'all') && <Button loading={busy === 'process'} onClick={() => act('process')} variant={r.status === 'draft' ? 'primary' : 'secondary'}>{r.status === 'draft' ? tt("Process") : tt("Re-process")}</Button>}
+        {r.status === 'review' && can('payroll_runs:finalise', 'all') && <Button variant="primary" loading={busy === 'finalise'} onClick={() => act('finalise')}>{tt("Finalise")}</Button>}
+        {r.status === 'finalised' && can('payroll_runs:mark_paid', 'all') && <Button variant="primary" onClick={() => setPaid(true)}>{tt("Mark paid")}</Button>}
       </>} />
 
       <ol className="mb-5 flex flex-wrap items-center gap-2 text-label">
