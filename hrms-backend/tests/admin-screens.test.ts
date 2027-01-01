@@ -84,11 +84,47 @@ describe('configuration screens', () => {
     expect((await api(admin).put('/approval-flows/payroll', { steps, version: flow.version })).status).toBe(409);
   });
 
+  // JD-10 / FR-PAY-003: each state has its own effective date and a complete set of bands.
+  it('returns only the effective slab version per state, including monthly and gender overrides', async () => {
+    const now = new Date();
+    const date = (offset: number, day: number) =>
+      new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, day)).toISOString().slice(0, 10);
+    const band = (amount: number) => ({ minSalary: 0, maxSalary: null, amount });
+    const current = [
+      { minSalary: 0, maxSalary: 9999, amount: 0 },
+      { minSalary: 10000, maxSalary: null, amount: 120 },
+      { minSalary: 10000, maxSalary: null, amount: 175, month: 2, gender: 'female' },
+    ];
+    const save = async (state: string, from: string, rows: typeof current) => {
+      expect((await api(pay).put(`/payroll/statutory/pt/${state}?validFrom=${from}`, rows)).status).toBe(204);
+    };
+    await save('JD10-A', date(-3, 1), [band(50)]);
+    await save('JD10-B', date(-2, 1), [band(80)]);
+    await save('JD10-A', date(-1, 15), [band(90)]);
+    await save('JD10-A', now.toISOString().slice(0, 10), current);
+    await save('JD10-A', date(1, 1), [band(200)]);
+    await save('JD10-C', date(1, 1), [band(300)]);
+    const read = async (offset?: number) => {
+      const query = offset === undefined ? '' : `?period=${date(offset, 1).slice(0, 7)}`;
+      const r = await api(pay).get('/payroll/statutory' + query);
+      expect(r.status).toBe(200);
+      return r.body.ptSlabs.filter((s: { state: string }) => s.state.startsWith('JD10-'));
+    };
+    const row = (state: string, amount: number) => ({ state, ...band(amount), gender: null, month: null });
+    expect(await read()).toEqual([
+      ...current.map(s => ({ state: 'JD10-A', gender: null, month: null, ...s })), row('JD10-B', 80),
+    ]);
+    expect(await read(-1)).toEqual([row('JD10-A', 90), row('JD10-B', 80)]);
+    expect(await read(-3)).toEqual([row('JD10-A', 50)]);
+    expect(await read(1)).toEqual([row('JD10-A', 200), row('JD10-B', 80), row('JD10-C', 300)]);
+  });
+
   it('statutory: rates, PT and tax slabs', async () => {
     const s = await api(pay).get('/payroll/statutory');
     expect(s.status).toBe(200);
     expect((await api(pay).put('/payroll/statutory/rates', { validFrom: '2027-04-01', rates: (({ validFrom: _v, ...r }) => r)(s.body.rates) })).status).toBe(204);
-    const st = s.body.ptSlabs[0].state;
+    // A seeded state: the JD10-* ones already have a version dated today, which a finalised payroll may have frozen.
+    const st = s.body.ptSlabs.find((x: { state: string }) => !x.state.startsWith('JD10-')).state;
     const slabs = s.body.ptSlabs.filter((x: { state: string }) => x.state === st).map(({ state: _s, gender, ...r }: Record<string, unknown>) => ({ ...r, ...(gender ? { gender } : {}) }));
     expect((await api(pay).put(`/payroll/statutory/pt/${encodeURIComponent(st)}`, slabs)).status).toBe(204);
     const t = s.body.taxSlabs[0];

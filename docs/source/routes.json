@@ -91,7 +91,7 @@
   "body": [],
   "query": [],
   "status": "200",
-  "resp": "object {",
+  "resp": "object { ...result, types, hasMore: q.page * q.",
   "file": "src/modules/approvals/approvals.routes.ts"
  },
  {
@@ -3362,6 +3362,32 @@
   "query": [],
   "status": "200",
   "resp": "object await svc.processRun(req.auth!, meta(req",
+  "file": "src/modules/payroll/payroll.routes.ts"
+ },
+ {
+  "module": "payroll",
+  "method": "POST",
+  "path": "/api/v1/payroll-runs/:id/unlock-attendance",
+  "perms": [
+   "payroll_runs:update"
+  ],
+  "idem": false,
+  "auth": true,
+  "body": [
+   {
+    "name": "processedAt",
+    "type": "date",
+    "optional": false
+   },
+   {
+    "name": "reason",
+    "type": "text",
+    "optional": false
+   }
+  ],
+  "query": [],
+  "status": "200",
+  "resp": "object await svc.unlockAttendance(req.auth!, me",
   "file": "src/modules/payroll/payroll.routes.ts"
  },
  {

@@ -11,6 +11,34 @@ import { evaluatePunch } from '../anomaly/anomaly.service';
 import { expectVersion } from '../../lib/version';
 import { Prisma } from '@prisma/client';
 
+// JD-5 / FR-ATT-010: track only days this run actually acquired. Manual
+// locks (including legacy rows with no owner) are never released by payroll.
+export async function lockRunDays(tx: Tx, ctx: AuthContext, m: RequestMeta, runId: bigint, from: string, to: string, employeeIds: bigint[]) {
+  const where = { date: { gte: toDate(from), lte: toDate(to) }, employeeId: { in: employeeIds } };
+  const acquired = await tx.attendanceDay.updateManyAndReturn({
+    where: { ...where, isLocked: false }, data: { isLocked: true, payrollLockId: runId }, select: { id: true },
+  });
+  // An entity move or a changed cut-off may overlap an earlier window.
+  // A review must not rely on another editable run's reversible lock.
+  const overlap = await tx.attendanceDay.findFirst({
+    where: { ...where, payrollLockId: { not: runId }, payrollLock: { status: { in: ['processing', 'review'] } } }, select: { id: true },
+  });
+  if (overlap) throw unprocessable('Another payroll run has locked this attendance window', 'LOCKED');
+  await audit(tx, ctx, m, { action: 'lock', module: 'attendance', entityId: `${from}..${to}`, newValue: { rows: acquired.length, employees: employeeIds.length, runId: String(runId) } });
+  return acquired.map(day => day.id);
+}
+
+export async function releaseRunDays(tx: Tx, runId: bigint, acquired?: bigint[]) {
+  if (!acquired) {
+    const result = await tx.attendanceDay.updateMany({
+      where: { payrollLockId: runId }, data: { isLocked: false, payrollLockId: null },
+    });
+    return result.count;
+  }
+  // A failed re-process must retain every day held by the prior review.
+  return tx.$executeRaw`UPDATE attendance_days SET is_locked = FALSE, payroll_lock_id = NULL, updated_at = now()
+    WHERE payroll_lock_id = ${runId} AND id = ANY(${acquired}::bigint[])`;
+}
 
 function nextDate(date: string) {
   const day = toDate(date);

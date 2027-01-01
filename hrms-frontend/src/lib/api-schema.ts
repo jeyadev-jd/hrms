@@ -259,7 +259,11 @@ export interface ApiPaths {
   };
   "/approvals/pending": {
     get: {
-      query: Record<string, never>;
+      query: {
+        page?: number;
+        pageSize?: number;
+        type?: "leave" | "regularisation" | "profile_change" | "payroll" | "reimbursement" | "overtime" | "comp_off" | "probation" | "separation";
+      };
       body: never;
       response: {
         hasMore: boolean;
@@ -271,6 +275,10 @@ export interface ApiPaths {
           link: string;
           createdAt: string;
         }[];
+        page: number;
+        pageSize: number;
+        total: number;
+        types: string[];
       };
     };
   };
@@ -3527,6 +3535,18 @@ export interface ApiPaths {
       };
     };
   };
+  "/payroll-runs/{id}/unlock-attendance": {
+    post: {
+      query: Record<string, never>;
+      body: {
+        processedAt: string;
+        reason: string;
+      };
+      response: {
+        unlocked: number;
+      };
+    };
+  };
   "/payroll/adjustments": {
     get: {
       query: {
@@ -5296,4 +5316,4 @@ export type ApiMethod<P extends ApiPath> = keyof ApiPaths[P] & ('get' | 'post' |
 export type ApiResponse<P extends ApiPath, M extends ApiMethod<P> = ApiMethod<P> & 'get'> = ApiPaths[P][M] extends { response: infer R } ? R : never;
 export type ApiBody<P extends ApiPath, M extends ApiMethod<P>> = ApiPaths[P][M] extends { body: infer B } ? B : never;
 export type ApiQuery<P extends ApiPath, M extends ApiMethod<P>> = ApiPaths[P][M] extends { query: infer Q } ? Q : never;
-export const API_OPERATION_COUNT = 244;
+export const API_OPERATION_COUNT = 245;

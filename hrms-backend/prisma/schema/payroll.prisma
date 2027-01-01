@@ -178,6 +178,7 @@ model PayrollRun {
   legalEntity LegalEntity?        @relation(fields: [legalEntityId], references: [id], onDelete: Restrict)
   payslips    Payslip[]
   adjustments PayrollAdjustment[]
+  lockedDays  AttendanceDay[]
 
   @@index([period])
   @@map("payroll_runs")

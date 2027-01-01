@@ -95,7 +95,7 @@ export async function overtimeAmount(tx: Tx, employeeId: bigint, date: Date, min
   if (!s) return 0;
   const entity = await tx.legalEntity.findUniqueOrThrow({ where: { id: await employeeEntityId(tx, employeeId) } });
   const pack = getPack(packCodeFor(entity, date));
-  const ordinary = s.lines.filter(l => pack.componentClasses(l.component).includes(pack.overtime.wageClass))
+  const ordinary = s.lines.filter(l => l.component.kind === 'earning' && pack.componentClasses(l.component).includes(pack.overtime.wageClass))
     .reduce((a, l) => a + Number(l.monthlyAmount), 0);
   const policy = await getSetting<{ daysPerMonth: number; hoursPerDay: number; rateMultiplier: number }>(pack.overtime.setting, tx);
   return Math.round((ordinary / policy.daysPerMonth / policy.hoursPerDay) * policy.rateMultiplier * (minutes / 60) * 100) / 100;
@@ -103,8 +103,8 @@ export async function overtimeAmount(tx: Tx, employeeId: bigint, date: Date, min
 
 registerApprovalHandler('overtime', {
   permission: 'overtime:approve',
-  async describe(a) {
-    const r = await prisma.overtimeRequest.findUnique({ where: { id: a.overtimeId! }, include: { employee: { select: { firstName: true } } } });
+  async describe(tx, a) {
+    const r = await tx.overtimeRequest.findUnique({ where: { id: a.overtimeId! }, include: { employee: { select: { firstName: true } } } });
     return { title: `${r?.employee.firstName}: overtime ${r ? `${Math.floor(r.minutes / 60)}h ${r.minutes % 60}m on ${ymd(r.date)}` : ''}`, link: '/attendance' };
   },
   async onApproved(tx, a, ctx, m) {
@@ -166,8 +166,8 @@ export async function compOffType(tx: Tx) {
 
 registerApprovalHandler('comp_off', {
   permission: 'overtime:approve',
-  async describe(a) {
-    const r = await prisma.compOffRequest.findUnique({ where: { id: a.compOffId! }, include: { employee: { select: { firstName: true } } } });
+  async describe(tx, a) {
+    const r = await tx.compOffRequest.findUnique({ where: { id: a.compOffId! }, include: { employee: { select: { firstName: true } } } });
     return { title: `${r?.employee.firstName}: comp-off ${r ? Number(r.days) : ''} day for ${r ? ymd(r.workDate) : ''}`, link: '/attendance' };
   },
   async onApproved(tx, a, ctx, m) {
@@ -246,8 +246,8 @@ workforceRouter.get('/employees/:id/probation', permit('probation:read'), async 
 
 registerApprovalHandler('probation', {
   permission: 'probation:approve',
-  async describe(a) {
-    const r = await prisma.probationAction.findUnique({ where: { id: a.probationActionId! }, include: { employee: { select: { firstName: true, employeeCode: true } } } });
+  async describe(tx, a) {
+    const r = await tx.probationAction.findUnique({ where: { id: a.probationActionId! }, include: { employee: { select: { firstName: true, employeeCode: true } } } });
     return { title: `Probation: ${r?.outcome} ${r?.employee.firstName} (${r?.employee.employeeCode})`, link: '/employees' };
   },
   async onApproved(tx, a, ctx, m) {
@@ -334,8 +334,8 @@ import { recordExitStatus } from '../employees/employees.service';
 import { createChecklist } from '../checklists/checklists';
 registerApprovalHandler('separation', {
   permission: 'employees:update',
-  async describe(a) {
-    const r = await prisma.separationRequest.findUnique({ where: { id: a.separationRequestId! }, include: { employee: { select: { firstName: true, employeeCode: true } } } });
+  async describe(tx, a) {
+    const r = await tx.separationRequest.findUnique({ where: { id: a.separationRequestId! }, include: { employee: { select: { firstName: true, employeeCode: true } } } });
     return { title: `Resignation: ${r?.employee.firstName} (${r?.employee.employeeCode}), last day ${r ? ymd(r.lastWorkingDate) : ''}`, link: '/approvals' };
   },
   async onApproved(tx, a, ctx, m) {

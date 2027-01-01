@@ -13,6 +13,7 @@ Versions follow `HRMS_VERSION`, the tag on the production images. Newest first.
 ### Changed
 - `prisma/seed.ts` holds demo data only. The setup every installation needs is in `src/provisioning/setup.ts`. Running the seed again no longer resets the permissions of existing roles.
 - Phase 1 fixes from the December 2026 audit: see `docs/PHASE1_MERGE_AND_DEVOPS.md`.
+- Payroll and approvals, JD-1 to JD-11: a run whose inputs changed after review must be processed again; nobody is settled twice; settlement debits encashed leave; salary changes inside a month are split by date; deduction components are deducted; a reviewed run can be returned to draft to correct attendance; approvals are paged. Runs in review before this version must be processed again before finalising.
 
 ### Security and privacy
 - HP-1: sign-out needs the whole refresh token, not only the session id.

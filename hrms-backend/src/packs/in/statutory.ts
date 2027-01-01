@@ -35,6 +35,22 @@ export async function ratesFor(period: string): Promise<StatutoryRates & { valid
 
 export type PtSlabRow = Prisma.PtSlabGetPayload<object>;
 
+/** JD-10 / FR-PAY-003: select the latest effective date per state, then
+ * return every band and exception on that date in the same database read. */
+export function effectivePtSlabs(asOf: Date) {
+  return prisma.$queryRaw<Omit<PtSlabRow, 'id' | 'validFrom'>[]>`
+    SELECT s.state, s.min_salary AS "minSalary", s.max_salary AS "maxSalary",
+           s.amount, s.month, s.gender
+    FROM pt_slabs s
+    JOIN (
+      SELECT state, MAX(valid_from) AS valid_from
+      FROM pt_slabs
+      WHERE valid_from <= ${asOf}::date
+      GROUP BY state
+    ) active USING (state, valid_from)
+    ORDER BY s.state, s.min_salary, s.month NULLS FIRST, s.gender NULLS FIRST, s.id`;
+}
+
 /** Monthly professional tax for a state, gross and month (state slabs, month-specific rows win). */
 export function professionalTax(slabs: PtSlabRow[], monthlyGross: number, month: number, gender?: string | null): number {
   if (monthlyGross <= 0) return 0;

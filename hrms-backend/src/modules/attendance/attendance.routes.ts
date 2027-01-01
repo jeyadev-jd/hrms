@@ -149,8 +149,8 @@ attendanceRouter.get('/attendance/regularisations', permit('attendance:read'), a
 
 registerApprovalHandler('regularisation', {
   permission: 'attendance:approve',
-  async describe(a) {
-    const r = await prisma.attendanceRegularisation.findUnique({ where: { id: a.regularisationId! }, include: { employee: { select: { firstName: true } } } });
+  async describe(tx, a) {
+    const r = await tx.attendanceRegularisation.findUnique({ where: { id: a.regularisationId! }, include: { employee: { select: { firstName: true } } } });
     return { title: `${r?.employee.firstName}: attendance regularisation for ${r ? ymd(r.date) : ''}`, link: '/attendance/regularisations' };
   },
   async onApproved(tx, a, ctx, m) {

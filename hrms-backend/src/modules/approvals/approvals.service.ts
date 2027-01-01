@@ -11,7 +11,8 @@ export interface ApprovalHandler {
   permission: string; // e.g. 'leave_requests:approve' - HR with scope 'all' may act at any level
   onApproved(tx: Tx, req: ApprovalRequest, ctx: AuthContext, m: RequestMeta): Promise<void>;
   onRejected(tx: Tx, req: ApprovalRequest, ctx: AuthContext, m: RequestMeta, comment?: string): Promise<void>;
-  describe(req: ApprovalRequest): Promise<{ title: string; link: string }>;
+  // JD-8 / FR-NOT-002: notification titles must see writes in the caller's transaction.
+  describe(db: Tx, req: ApprovalRequest): Promise<{ title: string; link: string }>;
 }
 const handlers = new Map<RequestType, ApprovalHandler>();
 export const registerApprovalHandler = (t: RequestType, h: ApprovalHandler) => handlers.set(t, h);
@@ -33,39 +34,67 @@ async function stepsFor(db: Tx, type: RequestType, days?: number): Promise<{ flo
   return { flowId: flow.id, steps: steps.length ? steps : [flow.steps[0]] };
 }
 
-/** S-04: the nth manager up the reporting line (1 = direct manager). Stops at the top; a loop is cut. */
-async function nthManagerUser(db: Tx | typeof prisma, employeeId: bigint, depth: number): Promise<bigint | null> {
-  let cur: bigint | null = employeeId; const seen = new Set<string>();
-  let user: bigint | null = null;
-  for (let i = 0; i < depth && cur; i++) {
-    if (seen.has(cur.toString())) return null;
-    seen.add(cur.toString());
-    const e: { manager: { id: bigint; userId: bigint | null } | null } | null = await db.employee.findUnique({ where: { id: cur }, select: { manager: { select: { id: true, userId: true } } } });
-    cur = e?.manager?.id ?? null; user = e?.manager?.userId ?? null;
-    if (!cur) return null;
+// JD-11 / FR-APR-003: resolve a batch using the same rules as a locked decision.
+type Assignment = { step: VirtualStep; requesterId: bigint };
+async function resolveBases(db: Tx, assignments: Assignment[]) {
+  const requesterIds = [...new Set(assignments.map(a => a.requesterId))];
+  const roleIds = [...new Set(assignments.flatMap(a => a.step.roleId ? [a.step.roleId] : []))];
+  const employees = await db.employee.findMany({
+    where: { id: { in: requesterIds } },
+    select: { id: true, userId: true, managerId: true, department: { select: { head: { select: { userId: true } } } } },
+  });
+  const owners = new Map(employees.map(e => [e.id, e]));
+  const roles = new Map<bigint, bigint[]>();
+  if (roleIds.length) {
+    const members = await db.userRole.findMany({
+      where: { roleId: { in: roleIds }, user: { isActive: true } }, select: { roleId: true, userId: true },
+    });
+    for (const m of members) {
+      if (!roles.has(m.roleId)) roles.set(m.roleId, []);
+      roles.get(m.roleId)!.push(m.userId);
+    }
   }
-  return user;
+
+  // S-04: fetch one reporting level at a time, stopping at a missing manager or cycle.
+  const chains = assignments.map(({ requesterId, step }) => ({
+    id: owners.get(requesterId)?.managerId, seen: new Set([requesterId]),
+    depth: step.approverRule === 'manager' ? step.managerDepth ?? 1 : 0, user: null as bigint | null,
+  }));
+  for (let level = 1; ; level++) {
+    const active = chains.filter(c => c.depth >= level && c.id && !c.seen.has(c.id));
+    if (!active.length) break;
+    const managers = await db.employee.findMany({
+      where: { id: { in: [...new Set(active.map(c => c.id!))] } }, select: { id: true, userId: true, managerId: true },
+    });
+    const byId = new Map(managers.map(m => [m.id, m]));
+    for (const c of active) {
+      const manager = byId.get(c.id!);
+      c.seen.add(c.id!);
+      if (level === c.depth) c.user = manager?.userId ?? null;
+      c.id = manager?.managerId;
+    }
+  }
+  const bases = assignments.map(({ requesterId, step }, i) => {
+    const owner = owners.get(requesterId);
+    if (!owner) throw notFound('Employee');
+    const candidates = step.approverRule === 'manager' ? [chains[i].user]
+      : step.approverRule === 'dept_head' ? [owner.department?.head?.userId]
+      : step.approverRule === 'user' ? [step.userId]
+      : step.roleId ? roles.get(step.roleId) ?? [] : [];
+    const ids = candidates.filter((id): id is bigint => !!id && id !== owner.userId);
+    return { ids, requesterUserId: owner.userId };
+  });
+  if (bases.some(b => !b.ids.length)) {
+    const admins = await db.userRole.findMany({
+      where: { role: { name: 'HR Admin' }, user: { isActive: true } }, select: { userId: true },
+    });
+    for (const b of bases) if (!b.ids.length) b.ids = admins.map(a => a.userId).filter(id => id !== b.requesterUserId);
+  }
+  return bases;
 }
 
-/** Approvers named by the step itself (no delegates). Falls back to HR Admins when nobody resolves. */
-async function baseApprovers(db: Tx | typeof prisma, step: VirtualStep, requesterEmployeeId: bigint): Promise<{ ids: bigint[]; requesterUserId: bigint | null }> {
-  const emp = await db.employee.findUniqueOrThrow({
-    where: { id: requesterEmployeeId },
-    select: { userId: true, manager: { select: { userId: true } }, department: { select: { head: { select: { userId: true } } } } },
-  });
-  let ids: (bigint | null | undefined)[] = [];
-  if (step.approverRule === 'manager') ids = [(step.managerDepth ?? 1) > 1 ? await nthManagerUser(db, requesterEmployeeId, step.managerDepth!) : emp.manager?.userId];
-  else if (step.approverRule === 'dept_head') ids = [emp.department?.head?.userId];
-  else if (step.approverRule === 'user') ids = [step.userId];
-  else if (step.approverRule === 'role' && step.roleId)
-    ids = (await db.userRole.findMany({ where: { roleId: step.roleId, user: { isActive: true } }, select: { userId: true } })).map((u) => u.userId);
-
-  let out = ids.filter((x): x is bigint => !!x && x !== emp.userId); // FR-APR-003
-  if (!out.length) {
-    out = (await db.userRole.findMany({ where: { role: { name: 'HR Admin' }, user: { isActive: true } }, select: { userId: true } }))
-      .map((u) => u.userId).filter((x) => x !== emp.userId);
-  }
-  return { ids: [...new Set(out)], requesterUserId: emp.userId };
+async function baseApprovers(db: Tx, step: VirtualStep, requesterId: bigint) {
+  return (await resolveBases(db, [{ step, requesterId }]))[0];
 }
 
 /** User ids allowed to decide a step for a requester: the step's approvers plus today's delegates. */
@@ -87,13 +116,17 @@ async function allApproved(tx: Tx, req: ApprovalRequest, step: VirtualStep): Pro
 }
 
 /** FR-APR-005: users who stand in for these approvers today (active, not revoked, type matches). */
-async function delegatesFor(db: Tx | typeof prisma, approvers: bigint[], type: RequestType | undefined, requesterUserId: bigint | null) {
-  if (!approvers.length) return [];
+async function activeDelegations(db: Tx, where: Prisma.ApprovalDelegationWhereInput) {
   const today = new Date(new Date().toISOString().slice(0, 10));
-  const rows = await db.approvalDelegation.findMany({
-    where: { fromUserId: { in: approvers }, revokedAt: null, startsOn: { lte: today }, endsOn: { gte: today }, toUser: { isActive: true } },
-    select: { toUserId: true, requestTypes: true },
+  return db.approvalDelegation.findMany({
+    where: { ...where, revokedAt: null, startsOn: { lte: today }, endsOn: { gte: today }, toUser: { isActive: true } },
+    select: { fromUserId: true, toUserId: true, requestTypes: true },
   });
+}
+
+async function delegatesFor(db: Tx, approvers: bigint[], type: RequestType | undefined, requesterUserId: bigint | null) {
+  if (!approvers.length) return [];
+  const rows = await activeDelegations(db, { fromUserId: { in: approvers } });
   return rows.filter((r) => !type || r.requestTypes.length === 0 || r.requestTypes.includes(type))
     .map((r) => r.toUserId).filter((u) => u !== requesterUserId);
 }
@@ -104,7 +137,7 @@ export async function startApproval(tx: Tx, type: RequestType, requesterEmployee
     data: { flowId, requestType: type, requesterId: requesterEmployeeId, currentLevel: steps[0].level, stepsSnapshot: pin(steps), ...target },
   });
   const h = handlers.get(type);
-  const d = h ? await h.describe(req) : { title: `New ${type} request`, link: '/approvals' };
+  const d = h ? await h.describe(tx, req) : { title: `New ${type} request`, link: '/approvals' };
   for (const uid of await approversFor(tx, { ...steps[0], requestType: type }, requesterEmployeeId))
     await notify(tx, uid, { type: 'approval_pending', title: d.title, link: '/approvals' });
   return req;
@@ -123,6 +156,7 @@ async function currentStep(tx: Tx | typeof prisma, req: ApprovalRequest, days?: 
 }
 
 async function requestDays(tx: Tx | typeof prisma, req: ApprovalRequest) {
+  if (Array.isArray(req.stepsSnapshot) && req.stepsSnapshot.length) return undefined;
   if (!req.leaveRequestId) return undefined;
   const l = await tx.leaveRequest.findUnique({ where: { id: req.leaveRequestId }, select: { totalDays: true } });
   return l ? Number(l.totalDays) : undefined;
@@ -159,7 +193,16 @@ export async function decide(ctx: AuthContext, m: RequestMeta, publicId: string,
     if (decision === 'approve' && step.requireAll
       && await tx.approvalAction.count({ where: { approvalRequestId: req.id, level: req.currentLevel, actorId: ctx.userId } }))
       throw conflict('You have already approved this step', 'ALREADY_DECIDED');
-    await tx.approvalAction.create({ data: { approvalRequestId: req.id, stepId: step.id, level: req.currentLevel, actorId: ctx.userId, decision, comment } });
+    // JD-11: only an outside, all-scope approval overrides a parallel quorum.
+    // Assigned users and delegates still vote normally, even if privileged.
+    const override = decision === 'approve' && !!step.requireAll && can(ctx, h.permission, 'all')
+      && !(await approversFor(tx, step, req.requesterId)).includes(ctx.userId);
+    // JD-7 / S-04: a flow edit replaces its step rows, even during a decision.
+    // The request and level identify the pinned rule. Its original ID is
+    // historical data, never a foreign key to the editable flow.
+    await tx.approvalAction.create({ data: {
+      approvalRequestId: req.id, stepId: null, level: req.currentLevel, actorId: ctx.userId, decision, comment,
+    } });
 
     let status: ApprovalStatus = req.status;
     let level = req.currentLevel;
@@ -167,12 +210,12 @@ export async function decide(ctx: AuthContext, m: RequestMeta, publicId: string,
       status = 'rejected';
       await tx.approvalRequest.update({ where: { id: req.id }, data: { status } });
       await h.onRejected(tx, { ...req, status }, ctx, m, comment);
-    } else if (step.requireAll && !(await allApproved(tx, req, step))) {
+    } else if (step.requireAll && !override && !(await allApproved(tx, req, step))) {
       // S-04 parallel step: wait for the other approvers; the request stays at this level.
     } else if (next) {
-      await tx.approvalRequest.update({ where: { id: req.id }, data: { currentLevel: next.level } });
+      const advanced = await tx.approvalRequest.update({ where: { id: req.id }, data: { currentLevel: next.level } });
       level = next.level;
-      const d = await h.describe(req);
+      const d = await h.describe(tx, advanced);
       for (const uid of await approversFor(tx, next, req.requesterId))
         await notify(tx, uid, { type: 'approval_pending', title: d.title, link: '/approvals' });
     } else {
@@ -182,25 +225,56 @@ export async function decide(ctx: AuthContext, m: RequestMeta, publicId: string,
     }
     await audit(tx, ctx, m, {
       action: decision, module: `approval.${req.requestType}`, entityId: req.publicId,
-      oldValue: { status: req.status, level: req.currentLevel }, newValue: { status, level, comment },
+      oldValue: { status: req.status, level: req.currentLevel, stepId: step.id?.toString() ?? null }, newValue: { status, level, comment, ...(override ? { override: true } : {}) },
     });
     return { id: req.publicId, status, currentLevel: level };
   });
 }
 
-/** FR-DSH-005 / FR-ESS-004: pending items the caller can act on now. */
-export async function pendingFor(ctx: AuthContext, limit = 50) {
-  const mine: { request: ApprovalRequest; title: string; link: string }[] = [];
-  // Oldest first. Read on until the list is full: requests for other approvers must not hide the caller's own.
-  for (let after = 0n; ;) {
-    const rows = await prisma.approvalRequest.findMany({ where: { status: 'pending', id: { gt: after } }, orderBy: { id: 'asc' }, take: 200 });
-    for (const r of rows) {
-      if (mine.length >= limit) return mine;
-      if (await canAct(ctx, r)) mine.push({ request: r, ...(await handlers.get(r.requestType)!.describe(r)) });
+/** JD-11 / FR-DSH-005 / FR-ESS-004: page after determining eligibility, never before. */
+export async function pendingPage(ctx: AuthContext, page: number, pageSize: number, type?: RequestType, preview = false) {
+  const selected: ApprovalRequest[] = [];
+  const types = new Set<RequestType>();
+  const delegations = await activeDelegations(prisma, { toUserId: ctx.userId });
+  const offset = (page - 1) * pageSize;
+  const batchSize = 250;
+  let total = 0;
+  let cursor: bigint | undefined;
+  do {
+    const rows: (ApprovalRequest & { actions: { level: number }[] })[] = await prisma.approvalRequest.findMany({
+      where: { status: 'pending' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: batchSize, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      include: { actions: { where: { actorId: ctx.userId, decision: 'approve' }, select: { level: true } } },
+    });
+    cursor = rows.length === batchSize ? rows[rows.length - 1].id : undefined;
+    const candidates = rows.filter(r => handlers.has(r.requestType) && !r.actions.some(a => a.level === r.currentLevel));
+    if (!candidates.length) continue;
+    const assignments = await Promise.all(candidates.map(async r => ({
+      requesterId: r.requesterId, step: (await currentStep(prisma, r, await requestDays(prisma, r))).step,
+    })));
+    const bases = await resolveBases(prisma, assignments);
+    for (const [i, r] of candidates.entries()) {
+      const { ids, requesterUserId } = bases[i];
+      if (requesterUserId === ctx.userId) continue;
+      if (!can(ctx, handlers.get(r.requestType)!.permission, 'all') && !ids.includes(ctx.userId)
+        && !delegations.some(d => ids.includes(d.fromUserId) && (!d.requestTypes.length || d.requestTypes.includes(r.requestType)))) continue;
+      types.add(r.requestType);
+      if (type && type !== r.requestType) continue;
+      if (total++ >= offset && selected.length < pageSize) selected.push(r);
+      if (preview && selected.length === pageSize) break;
     }
-    if (rows.length < 200) return mine;
-    after = rows[rows.length - 1].id;
-  }
+  } while (cursor && !(preview && selected.length === pageSize));
+
+  // Same-tick findUnique calls let Prisma batch titles by target model.
+  const items = await Promise.all(selected.map(async request => ({
+    request, ...await handlers.get(request.requestType)!.describe(prisma, request),
+  })));
+  return { items, total, types: [...types] };
+}
+
+/** Dashboard preview stops after the first matching page. */
+export async function pendingFor(ctx: AuthContext, limit = 50) {
+  return (await pendingPage(ctx, 1, limit, undefined, true)).items;
 }
 
 /** FR-ESS-003: every request the employee raised, newest first, with its current status and step. */
@@ -212,7 +286,7 @@ export async function myRequests(employeeId: bigint, page: number, pageSize: num
   ]);
   const items = [];
   for (const r of rows) {
-    const d = await handlers.get(r.requestType)?.describe(r).catch(() => null);
+    const d = await handlers.get(r.requestType)?.describe(prisma, r).catch(() => null);
     const steps = (r.stepsSnapshot as unknown as unknown[] | null)?.length ?? null;
     items.push({ id: r.publicId, type: r.requestType, title: d?.title ?? r.requestType, status: r.status, level: r.currentLevel, levels: steps, createdAt: r.createdAt, updatedAt: r.updatedAt });
   }

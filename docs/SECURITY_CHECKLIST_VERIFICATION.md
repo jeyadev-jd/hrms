@@ -10,12 +10,12 @@ Checked against `Security_Checklist.pdf` (76 controls) and `Development_Security
 |---|---|---|
 | 22, 23 Role-based access (Critical) | A Payroll Officer gets 403 on `POST /employees` but 202 on an employee import, so an import can create employees without that permission | GN-1 |
 | 17 Revoke on change (High) | After a role's permissions are edited, its users' sessions stay open; 2-step sign-in is not asked for again | GN-2 |
-| 118 Branch protection (High) | `main` is not protected on GitHub | owner |
-| 116 Dependency updates (High) | The CI audit gate passes, but GitHub "Dependabot security updates" is off. One high advisory (zod 3) is allow-listed until 28 Feb 2027 | owner |
+| 118 Branch protection (High) | `main` was not protected at the time of the check. Since 1 Jan 2027 it needs a pull request, one review and passing CI, and refuses force-push and deletion. Still open: repository admins can bypass this | owner |
+| 116 Dependency updates (High) | GitHub "Dependabot security updates" was off at the time of the check; switched on on 1 Jan 2027. The CI audit gate passes. Still open: one high advisory (zod 3) is allow-listed until 28 Feb 2027 | owner |
 | 119 Pinned builds (Medium) | Base images and CI actions use version tags, not digests | open |
 | 27 Hide existence (Medium) | Another employee's record answers 403, not 404 | open |
 
-GN-3, GN-4 (scope and role checks) and the open JD payroll tasks were not re-tested here; until they are closed, sections 3 and the money checks cannot be called complete.
+GN-3 and GN-4 (scope and role checks) were not re-tested here; until they are closed, section 3 cannot be called complete. The JD payroll tasks were closed after this check, in pull request #45 (January 2027); the payroll figures still need finance sign-off.
 
 ## Passed by a live test
 

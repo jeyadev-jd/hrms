@@ -15,7 +15,7 @@ import { permit } from '../../middleware/core';
 import { idempotent } from '../../middleware/idempotency';
 import { assertEmployeeInScope, can, employeeScopeWhere } from '../rbac/rbac.service';
 import { runPack } from '../../packs/engine';
-import { DEFAULT_RATES, ptOverlap, ratesFor } from './statutory';
+import { DEFAULT_RATES, effectivePtSlabs, ptOverlap, ratesFor } from './statutory';
 import { BUILT_IN_REGIMES, slabError } from './tds';
 import * as svc from './payroll.service';
 import { evaluateFormula, formulaRefs, FormulaError } from '../../lib/formula';
@@ -134,9 +134,11 @@ payrollRouter.post('/salary-components', permit('payroll_config:create'), async 
 // ---------- statutory configuration (FR-PAY-003) ----------
 payrollRouter.get('/payroll/statutory', permit('payroll_config:read'), async (req, res) => {
   const q = parse(z.object({ period: periodStr.optional() }).strict(), req.query);
+  const today = ymd(new Date());
   const [rates, pt, tax] = await Promise.all([
-    ratesFor(q.period ?? `${ymd(new Date()).slice(0, 7)}-01`),
-    prisma.ptSlab.findMany({ orderBy: [{ state: 'asc' }, { minSalary: 'asc' }] }),
+    ratesFor(q.period ?? `${today.slice(0, 7)}-01`),
+    // JD-10: the editor shows today's rules. A requested payroll month uses its closing date.
+    effectivePtSlabs(q.period ? svc.monthBounds(q.period).end : toDate(today)),
     prisma.taxSlabConfig.findMany({ orderBy: [{ fyStartYear: 'desc' }, { regime: 'asc' }] }),
   ]);
   res.json({
@@ -262,7 +264,7 @@ payrollRouter.post('/employees/:id/salary-structures', permit('salary_structures
       include: { lines: { include: { component: true } } },
     });
     await tx.employmentHistory.create({ data: { employeeId: e.id, field: 'salary', oldValue: null, newValue: `CTC ${b.ctcAnnual}`, effectiveFrom: from, changedBy: req.auth!.userId } }); // FR-EMP-005
-    const arrears = await createArrears(tx, e.id, from, lines, req.auth!.userId, row.publicId); // N-05
+    const arrears = await createArrears(tx, e.id, from, row.lines, req.auth!.userId, row.publicId); // N-05
     await audit(tx, req.auth!, meta(req), { action: 'create', module: 'payroll.structure', entityId: row.publicId, newValue: { employee: id, ...b, lines, arrears } });
     return Object.assign(row, { arrears });
   });
@@ -299,13 +301,13 @@ payrollRouter.get('/salary-structures/:id/preview', permit('salary_structures:re
     employmentType: emp.employmentType, lastWorkingDate: null, leavesThisPeriod: false,
   };
   const lines = s.lines.map(({ component: c, monthlyAmount }) => ({
-    code: c.code, name: c.name, monthly: Number(monthlyAmount), isTaxable: c.isTaxable,
+    code: c.code, kind: c.kind, name: c.name, monthly: Number(monthlyAmount), isTaxable: c.isTaxable,
     sortOrder: c.sortOrder, classes: pack.componentClasses(c),
   }));
   const declaredDeductions = Number(s.declaredDeductions);
   const { params } = await pack.employeeInputs(prisma, {
     preview: true, employee: { ...employee, id: emp.id }, period, month, year, start, end, base,
-    structure: { taxRegime: s.taxRegime, declaredDeductions, lines }, leaveToEncash: 0, leavesThisPeriod: false,
+    structure: { taxRegime: s.taxRegime, declaredDeductions, lines: lines.filter(l => l.kind === 'earning') }, leaveToEncash: 0, leavesThisPeriod: false,
   });
   const r = runPack(pack, {
     month, year, calendarDays: days, payableDays: days, lopDays: 0, currency: pack.currency,
@@ -395,6 +397,7 @@ payrollRouter.put('/payroll-runs/:id/lop', permit('payroll_runs:update'), async 
   const { id } = parse(idParam, req.params);
   const b = parse(z.object({ employeeId: z.string().uuid(), lopDays: z.number().min(0).max(31).refine((v) => Number.isInteger(v * 2), 'steps of 0.5').nullable(), reason: reqStr(300, 3) }).strict(), req.body);
   await withTx(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM payroll_runs WHERE public_id = ${id}::uuid FOR NO KEY UPDATE`;
     const r = await tx.payrollRun.findUnique({ where: { publicId: id } });
     if (!r) throw notFound('Payroll run');
     if (!['draft', 'review'].includes(r.status)) throw conflict('Run is not editable');
@@ -410,6 +413,13 @@ payrollRouter.put('/payroll-runs/:id/lop', permit('payroll_runs:update'), async 
 payrollRouter.post('/payroll-runs/:id/process', permit('payroll_runs:update'), async (req, res) => {
   const { id } = parse(idParam, req.params);
   res.json(await svc.processRun(req.auth!, meta(req), id));
+});
+// JD-5: returning a complete entity to draft requires organisation-wide scope.
+payrollRouter.post('/payroll-runs/:id/unlock-attendance', permit('payroll_runs:update'), async (req, res) => {
+  if (!can(req.auth!, 'payroll_runs:update', 'all')) throw forbidden();
+  const { id } = parse(idParam, req.params);
+  const b = parse(z.object({ processedAt: z.string().datetime(), reason: z.string().trim().min(10).max(300) }).strict(), req.body);
+  res.json(await svc.unlockAttendance(req.auth!, meta(req), id, b.processedAt, b.reason));
 });
 payrollRouter.post('/payroll-runs/:id/finalise', permit('payroll_runs:finalise'), async (req, res) => {
   const { id } = parse(idParam, req.params);

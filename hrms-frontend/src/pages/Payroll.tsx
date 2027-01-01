@@ -141,6 +141,10 @@ function Adjustments() {
   );
 }
 
+// JD-3 / FR-PEN-004: the same conflict can occur when creating or approving a run.
+const duplicateSettlement = (e: unknown) => e instanceof ApiError && e.code === 'DUPLICATE_SETTLEMENT';
+const settlementWarning = () => tt("Another payroll run already covers this settlement. Check the existing run before continuing.");
+
 /** CR-06: off-cycle final settlement for people who have left; due date comes from the settlement setting. */
 function OffCycleModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const qc = useQueryClient();
@@ -148,24 +152,32 @@ function OffCycleModal({ open, onClose }: { open: boolean; onClose: () => void }
   const [ids, setIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
+  const duplicate = duplicateSettlement(err);
+  const close = () => { setIds([]); setErr(null); onClose(); };
   const create = async () => {
     setBusy(true); setErr(null);
     try { await call('/payroll-runs/off-cycle', 'post', { body: { employeeIds: ids, reason: 'final_settlement' }, idempotent: true }); qc.invalidateQueries({ queryKey: ['runs'] }); setIds([]); onClose(); toast.ok('Settlement run created'); }
-    catch (e) { setErr(e); } finally { setBusy(false); }
+    catch (e) {
+      setErr(e);
+      if (duplicateSettlement(e)) qc.invalidateQueries({ queryKey: ['runs'] });
+    } finally { setBusy(false); }
   };
   const people = (data?.items ?? []).filter((e) => e.lastWorkingDate);
   return (
-    <Modal open={open} onClose={onClose} title={tt("Final settlement")}>
+    <Modal open={open} onClose={close} title={tt("Final settlement")}>
       <div className="space-y-2">
         {people.length === 0 && <p className="text-muted">{tt("No one with a last working day.")}</p>}
         {people.map((e) => (
           <label key={e.id} className="flex items-center gap-2">
-            <input type="checkbox" className="size-4 accent-brand-600" checked={ids.includes(e.id)} onChange={(x) => setIds(x.target.checked ? [...ids, e.id] : ids.filter((i) => i !== e.id))} />
+            <input type="checkbox" className="size-4 accent-brand-600" disabled={busy} checked={ids.includes(e.id)} onChange={(x) => {
+              setErr(null);
+              setIds(x.target.checked ? [...ids, e.id] : ids.filter((i) => i !== e.id));
+            }} />
             <span className="font-semibold">{e.firstName} {e.lastName}</span><span className="text-xs text-muted">{e.employeeCode} · last day {e.lastWorkingDate}</span>
           </label>
         ))}
-        <ErrorText error={err} />
-        <div className="flex justify-end gap-2 pt-2"><Button variant="ghost" onClick={onClose}>{tt("Cancel")}</Button><Button variant="primary" disabled={!ids.length} loading={busy} onClick={create}>{tt("Create")}</Button></div>
+        <ErrorText error={duplicate ? new Error(settlementWarning()) : err} />
+        <div className="flex justify-end gap-2 pt-2"><Button variant="ghost" onClick={close}>{tt("Cancel")}</Button><Button variant="primary" disabled={!ids.length || duplicate} loading={busy} onClick={create}>{tt("Create")}</Button></div>
       </div>
     </Modal>
   );
@@ -189,12 +201,34 @@ export function PayrollRun() {
   const [paid, setPaid] = useState(false);
   const [ref, setRef] = useState('');
   const [self, setSelf] = useState(false);
+  const [reopen, setReopen] = useState<{ id: string; processedAt: string; reason: string } | null>(null);
+  const [staleReview, setStaleReview] = useState<Pick<Run, 'id' | 'processedAt'> | null>(null);
   const [why, setWhy] = useState('');
   const slip = useQuery({ queryKey: ['payslip', view], enabled: !!view, queryFn: () => api<Slip>(`/payslips/${view}`) });
 
   if (!run.data) return <PageLoader />;
   const r = run.data;
+  const needsProcessing = r.status === 'review' && staleReview?.id === r.id && staleReview.processedAt === r.processedAt;
   const t = r.totals;
+  // JD-5 / FR-ATT-010: submit the review the officer saw when opening the dialog.
+  const unlock = async () => {
+    if (!reopen || reopen.id !== r.id || busy) return;
+    setBusy('unlock');
+    try {
+      const result = await call('/payroll-runs/{id}/unlock-attendance', 'post', {
+        path: { id: reopen.id }, body: { processedAt: reopen.processedAt, reason: reopen.reason.trim() },
+      });
+      setReopen(null); setStaleReview(null); setPage(1); setView(null);
+      toast.ok(result.unlocked ? tt('Attendance unlocked. Run returned to draft.') : tt('Run returned to draft. No attendance locks were released.'));
+      for (const key of ['run', 'runs', 'run-slips', 'adjustments', 'attendance']) qc.invalidateQueries({ queryKey: [key] });
+    } catch (e) {
+      if (e instanceof ApiError && ['STALE_VERSION', 'LOCKED'].includes(e.code)) {
+        setReopen(null);
+        qc.invalidateQueries({ queryKey: ['run', id] });
+      }
+      toast.err(e);
+    } finally { setBusy(null); }
+  };
   const act = async (what: 'process' | 'finalise' | 'mark-paid', body?: unknown) => {
     setBusy(what);
     try {
@@ -202,9 +236,21 @@ export function PayrollRun() {
       toast.ok({ process: 'Processed', finalise: 'Finalised', 'mark-paid': 'Marked paid' }[what]);
       qc.invalidateQueries({ queryKey: ['run', id] }); qc.invalidateQueries({ queryKey: ['run-slips', id] }); qc.invalidateQueries({ queryKey: ['runs'] });
       setPaid(false); setSelf(false);
+      setStaleReview(null);
     } catch (e) {
       // D27: when the policy allows self-finalising, the API asks for a reason.
-      if (e instanceof ApiError && e.code === 'REASON_REQUIRED') setSelf(true); else toast.err(e);
+      if (e instanceof ApiError && e.code === 'REASON_REQUIRED') setSelf(true);
+      else if (duplicateSettlement(e)) {
+        setSelf(false);
+        toast.err(settlementWarning());
+        qc.invalidateQueries({ queryKey: ['runs'] });
+      } else if (e instanceof ApiError && e.code === 'PAYROLL_INPUTS_CHANGED') {
+        // JD-1 / FR-PAY-007: keep the recovery action visible until the run is processed again.
+        setSelf(false);
+        setWhy('');
+        setStaleReview({ id: r.id, processedAt: r.processedAt });
+        qc.invalidateQueries({ queryKey: ['run', id] });
+      } else toast.err(e);
     } finally { setBusy(null); }
   };
   const file = async (f: string) => { try { await download(`/payroll-runs/${id}/files/${f}`, `${f}-${r.period}.csv`); } catch (e) { toast.err(e); } };
@@ -219,8 +265,9 @@ export function PayrollRun() {
     <>
       <Link to="/payroll" className="mb-3 inline-flex items-center gap-1 text-label font-semibold text-muted hover:text-ink"><ArrowLeft className="size-3.5" />{tt("Payroll runs")}</Link>
       <PageHeader title={monthLabel(r.period)} actions={<>
+        {can('payroll_runs:update', 'all') && r.kind === 'regular' && r.status === 'review' && r.processedAt && <Button variant="secondary" disabled={!!busy} onClick={() => setReopen({ id: r.id, processedAt: r.processedAt!, reason: '' })}>{tt("Unlock attendance")}</Button>}
         {['draft', 'review'].includes(r.status) && can('payroll_runs:update', 'all') && <Button loading={busy === 'process'} onClick={() => act('process')} variant={r.status === 'draft' ? 'primary' : 'secondary'}>{r.status === 'draft' ? tt("Process") : tt("Re-process")}</Button>}
-        {r.status === 'review' && can('payroll_runs:finalise', 'all') && <Button variant="primary" loading={busy === 'finalise'} onClick={() => act('finalise')}>{tt("Finalise")}</Button>}
+        {r.status === 'review' && can('payroll_runs:finalise', 'all') && <Button variant="primary" disabled={needsProcessing || busy === 'process'} loading={busy === 'finalise'} onClick={() => act('finalise')}>{tt("Finalise")}</Button>}
         {r.status === 'finalised' && can('payroll_runs:mark_paid', 'all') && <Button variant="primary" onClick={() => setPaid(true)}>{tt("Mark paid")}</Button>}
       </>} />
 
@@ -235,7 +282,11 @@ export function PayrollRun() {
         {r.paymentRef && <span className="ms-2 text-muted">{tt("Ref")} {r.paymentRef}</span>}
       </ol>
       {r.kind === 'off_cycle' && <p className="mb-4 text-label text-muted">{tt("Off-cycle")} {r.reason === 'final_settlement' ? 'final settlement' : 'correction'} for {r.employeeCount} {r.employeeCount === 1 ? 'person' : 'people'}{r.dueDate && <> {tt("· pay by")} <b>{r.dueDate}</b></>}</p>}
-      {r.status === 'review' && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-label text-amber-800">{tt("A second person finalises unless the payroll policy allows otherwise. Once finalised, payslips can't change.")}</p>}
+      {needsProcessing ? (
+        <p role="alert" className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-label font-semibold text-amber-800">
+          {tt("Payroll inputs changed. Re-process the run and review the totals before finalising.")}
+        </p>
+      ) : r.status === 'review' && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-label text-amber-800">{tt("A second person finalises unless the payroll policy allows otherwise. Once finalised, payslips can't change.")}</p>}
       <Modal open={self} onClose={() => setSelf(false)} title={tt("Finalise your own run")}>
         <div className="space-y-3">
           <Field label={tt("Reason")} hint={tt("Recorded in the audit log")}><Input value={why} onChange={(e) => setWhy(e.target.value)} minLength={10} /></Field>
@@ -295,6 +346,18 @@ export function PayrollRun() {
 
       <Modal open={!!view} onClose={() => setView(null)} title={tt("Payslip")} width="max-w-2xl">
         {slip.data ? <SlipView s={slip.data} /> : <div className="space-y-3 py-2"><Skeleton className="h-5 w-40" /><Skeleton /><Skeleton /><Skeleton className="w-2/3" /></div>}
+      </Modal>
+      <Modal open={reopen?.id === r.id} onClose={() => setReopen(null)} title={tt('Unlock attendance')}>
+        {reopen && <form className="space-y-3" onSubmit={e => { e.preventDefault(); void unlock(); }}>
+          <p className="text-label text-muted">{tt('This returns payroll to draft and removes the current payslips. Only days locked by this run will reopen. Process payroll again after corrections.')}</p>
+          <Field label={tt('Reason (at least 10 characters)')}>
+            <Input required minLength={10} maxLength={300} value={reopen.reason} onChange={e => setReopen({ ...reopen, reason: e.target.value })} />
+          </Field>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setReopen(null)}>{tt('Cancel')}</Button>
+            <Button variant="primary" disabled={reopen.reason.trim().length < 10} loading={busy === 'unlock'}>{tt('Unlock attendance')}</Button>
+          </div>
+        </form>}
       </Modal>
       <Modal open={paid} onClose={() => setPaid(false)} title={tt("Mark as paid")}>
         <form onSubmit={(e) => { e.preventDefault(); act('mark-paid', { paymentRef: ref }); }} className="space-y-3">

@@ -30,7 +30,7 @@ export async function pensionBase(tx: Tx, employeeId: bigint, year: number, comp
   const s = await tx.salaryStructure.findFirst({
     where: { employeeId, effectiveFrom: { lte: new Date(Date.UTC(year, 0, 31)) } }, orderBy: { effectiveFrom: 'desc' }, include: { lines: { include: { component: true } } },
   }) ?? await tx.salaryStructure.findFirst({ where: { employeeId, effectiveFrom: { gte: new Date(Date.UTC(year, 0, 1)) } }, orderBy: { effectiveFrom: 'asc' }, include: { lines: { include: { component: true } } } });
-  return s ? s.lines.filter((l) => components.includes(l.component.code)).reduce((a, l) => a + Number(l.monthlyAmount), 0) : 0;
+  return s ? s.lines.filter((l) => l.component.kind === 'earning' && components.includes(l.component.code)).reduce((a, l) => a + Number(l.monthlyAmount), 0) : 0;
 }
 
 export const uaeBase = async () => ({ pension: await getSetting('ae.pension'), gratuity: await getSetting('ae.gratuity'), savings: await getSetting('ae.savings') });
@@ -41,7 +41,7 @@ export async function uaeEmployeeInputs(tx: Tx, a: Parameters<JurisdictionPack['
   // Final settlement: unused annual leave at basic per calendar day (Art. 29).
   const leave = a.leaveToEncash > 0 ? { days: a.leaveToEncash, amount: r2(uaeDailyBasic(a.structure.lines) * a.leaveToEncash) } : null;
   if (leave) adjustments.push({ code: 'LEAVE_PAY', label: `Unused leave (${leave.days} days)`, kind: 'earning', amount: leave.amount, isTaxable: false });
-  return { adjustments, params: { ...a.base, pensionBase: await pensionBase(tx, a.employee.id, a.year, b.pension.components) }, snapshot: { leavePay: leave } };
+  return { adjustments, params: { ...a.base, pensionBase: await pensionBase(tx, a.employee.id, a.year, b.pension.components) }, snapshot: { leavePay: leave, encashment: leave } };
 }
 
 export const UAE: JurisdictionPack = {

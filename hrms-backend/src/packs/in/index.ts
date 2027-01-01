@@ -9,7 +9,7 @@ import type { Adjustment, ComponentLine, JurisdictionPack } from '../types';
 import { INDIA_CALCULATORS, codeWages } from './calculators';
 import { IN_SETTINGS } from './settings';
 import { lwfFor, lwfRules, ratesFor, type LwfRule } from './statutory';
-import { BUILT_IN_REGIMES, ageAdjusted, ageAtTaxYearEnd, cappedSections, financialYearOf, hraExemption, pickRegime, type TaxRegime } from './tds';
+import { BUILT_IN_REGIMES, financialYearOf, housingPay, hraExemption, taxBasis, type TaxRegime } from './tds';
 import { amountInWords } from './gst';
 import { GST_CLAIM_TAX } from './claim-tax';
 import { INDIA_FILES } from './files';
@@ -71,31 +71,36 @@ export const INDIA: JurisdictionPack = {
 
     // YTD for TDS: finalised payslips earlier in this tax year.
     const fy = financialYearOf(a.month, a.year);
-    const ytd = a.preview ? [] : await tx.payslip.findMany({ where: { employeeId: a.employee.id, run: { status: { in: ['finalised', 'paid'] }, period: { gte: toDate(`${fy}-04-01`), lt: a.start } } }, select: { snapshot: true } });
+    // JD-9: there are no future instalments after this employee's last pay.
+    const monthsLeft = a.preview ? 12 : a.leavesThisPeriod ? 1 : 12 - ((a.month - 4 + 12) % 12);
+    const decl = a.preview ? null : await tx.taxDeclaration.findUnique({ where: { employeeId_taxYear: { employeeId: a.employee.id, taxYear: fy } } });
+    const basis = taxBasis(b.regimes, fy, a.employee.dateOfBirth, a.structure, decl);
+    const ytd = a.preview ? [] : await tx.payslip.findMany({
+      where: { employeeId: a.employee.id, run: { status: { in: ['finalised', 'paid'] }, period: { gte: toDate(`${fy}-04-01`), lt: a.start } } },
+      select: { snapshot: true, lines: monthsLeft === 1 && basis.rentPaid > 0 && {
+        where: { kind: 'earning', componentCode: { in: ['BASIC', 'DA', 'HRA'] } }, select: { componentCode: true, amount: true },
+      } },
+    });
     const st = (p: { snapshot: unknown }) => ((p.snapshot as { statutory?: Record<string, number> }).statutory ?? {});
     const ytdTaxable = ytd.reduce((s, p) => s + Number(st(p).taxableThisMonth ?? 0), 0);
     const ytdTds = ytd.reduce((s, p) => s + Number(st(p).tds ?? 0), 0);
-    const monthsLeft = a.preview ? 12 : 12 - ((a.month - 4 + 12) % 12);
-
-    // CR-11: an approved declaration decides regime and inputs; else the structure's.
-    const decl = a.preview ? null : await tx.taxDeclaration.findUnique({ where: { employeeId_taxYear: { employeeId: a.employee.id, taxYear: fy } } });
-    const approved = decl?.status === 'approved' ? decl : null;
-    const regimeType = (approved?.regime ?? a.structure.taxRegime) as 'old' | 'new';
-    const basic = a.structure.lines.filter((l) => l.code === 'BASIC' || l.code === 'DA').reduce((s, l) => s + l.monthly, 0);
-    const hra = a.structure.lines.filter((l) => l.code === 'HRA').reduce((s, l) => s + l.monthly, 0);
-    const exemptions = approved && regimeType === 'old'
-      ? hraExemption({ hraReceived: hra * 12, basic: basic * 12, rentPaid: Number(approved.rentPaidAnnual), metro: approved.metroCity }) + cappedSections(approved.sections as Record<string, number>) : 0;
-    const regime = ageAdjusted(pickRegime(b.regimes, fy, regimeType), ageAtTaxYearEnd(a.employee.dateOfBirth, fy));
+    const prior = housingPay(ytd.flatMap(p => (p.lines ?? []).map(l => ({ code: l.componentCode, amount: Number(l.amount) }))));
+    const annual = housingPay(a.structure.lines.map(l => ({ code: l.code, amount: l.monthly * 12 })));
     const ptSlabs = a.employee.region ? latestPtVersion(await tx.ptSlab.findMany({ where: { state: a.employee.region, validFrom: { lte: a.end } } })) : [];
     return {
       adjustments,
       params: {
         ...a.base, ptSlabs,
-        tax: { regime, ytdTaxableIncome: ytdTaxable, ytdTds, monthsLeftInclThis: monthsLeft, prevEmployerIncome: Number(approved?.prevEmployerIncome ?? 0), prevEmployerTds: Number(approved?.prevEmployerTds ?? 0), exemptions },
+        tax: {
+          regime: basis.regime, ytdTaxableIncome: ytdTaxable, ytdTds, monthsLeftInclThis: monthsLeft,
+          prevEmployerIncome: basis.prevEmployerIncome, prevEmployerTds: basis.prevEmployerTds,
+          exemptions: hraExemption({ ...annual, rentPaid: basis.rentPaid, metro: basis.metro }),
+          closingHousing: monthsLeft === 1 ? { ...prior, rentPaid: basis.rentPaid, metro: basis.metro } : undefined,
+        },
         lwf: lwfFor(b.lwfRules, a.employee.region, a.month),
-        declaredDeductionsOverride: approved ? 0 : undefined,
+        declaredDeductionsOverride: basis.deductions,
       },
-      snapshot: { taxRegime: regimeType, encashment: enc, gratuity: grat, declaration: approved ? approved.publicId : null },
+      snapshot: { taxRegime: basis.regime.regime, taxBasis: basis, encashment: enc, gratuity: grat, declaration: decl?.status === 'approved' ? decl.publicId : null },
     };
   },
   calculators: INDIA_CALCULATORS,

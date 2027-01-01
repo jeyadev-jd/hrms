@@ -6,11 +6,15 @@ import { r2 } from '../engine';
 import type { CalcContext, Calculator } from '../types';
 import type { StatutoryRates, PtSlabRow } from './statutory';
 import { professionalTax } from './statutory';
-import { annualTax, monthlyTds, type TaxRegime } from './tds';
+import { annualTax, housingPay, hraExemption, monthlyTds, type TaxRegime } from './tds';
 
 export interface IndiaParams {
   rates: StatutoryRates; ptSlabs: PtSlabRow[];
-  tax: { regime: TaxRegime; ytdTaxableIncome: number; ytdTds: number; monthsLeftInclThis: number; prevEmployerIncome?: number; prevEmployerTds?: number; exemptions?: number };
+  tax: {
+    regime: TaxRegime; ytdTaxableIncome: number; ytdTds: number; monthsLeftInclThis: number;
+    prevEmployerIncome?: number; prevEmployerTds?: number; exemptions?: number;
+    closingHousing?: Parameters<typeof hraExemption>[0];
+  };
   lwf?: { employee: number; employer: number };
   wageRule?: { enabled: boolean; minShare: number };
   bonus?: { enabled: boolean; rate: number; eligibilityCeiling: number; calcCeiling: number };
@@ -85,9 +89,16 @@ const tds: Calculator = {
   run(ctx) {
     const t = P(ctx).tax;
     const fixedTaxable = ctx.structure.lines.filter((c) => c.isTaxable).reduce((s, c) => s + c.monthly, 0);
-    const projected = (t.prevEmployerIncome ?? 0) + t.ytdTaxableIncome + ctx.sums.taxable + fixedTaxable * Math.max(0, t.monthsLeftInclThis - 1);
-    const declared = Number((ctx.params as { declaredDeductionsOverride?: number }).declaredDeductionsOverride ?? ctx.structure.flags.declaredDeductions ?? 0) + (t.exemptions ?? 0);
-    const amount = ctx.sums.gross > 0 ? monthlyTds({ projectedAnnualIncome: projected, deductedSoFar: t.ytdTds + (t.prevEmployerTds ?? 0), monthsLeft: t.monthsLeftInclThis, regime: t.regime, declaredDeductions: declared }) : 0;
+    const monthsLeft = ctx.employee.leavesThisPeriod ? 1 : t.monthsLeftInclThis;
+    const projected = (t.prevEmployerIncome ?? 0) + t.ytdTaxableIncome + ctx.sums.taxable + fixedTaxable * Math.max(0, monthsLeft - 1);
+    let exemptions = t.exemptions ?? 0;
+    if (t.closingHousing) {
+      const prior = t.closingHousing;
+      const current = housingPay(ctx.lines.filter(l => l.kind === 'earning'));
+      exemptions = hraExemption({ ...prior, basic: prior.basic + current.basic, hraReceived: prior.hraReceived + current.hraReceived });
+    }
+    const declared = Number((ctx.params as { declaredDeductionsOverride?: number }).declaredDeductionsOverride ?? ctx.structure.flags.declaredDeductions ?? 0) + exemptions;
+    const amount = ctx.sums.gross > 0 ? monthlyTds({ projectedAnnualIncome: projected, deductedSoFar: t.ytdTds + (t.prevEmployerTds ?? 0), monthsLeft, regime: t.regime, declaredDeductions: declared }) : 0;
     Object.assign(S(ctx), { tds: amount, taxableThisMonth: ctx.sums.taxable, projectedAnnualIncome: r2(projected), projectedAnnualTax: annualTax(projected, t.regime, declared) });
   },
 };

@@ -60,8 +60,8 @@ profileChangeRouter.get('/profile-change-requests', permit('employee_sensitive:u
 
 registerApprovalHandler('profile_change', {
   permission: 'employee_sensitive:update',
-  async describe(a) {
-    const r = await prisma.profileChangeRequest.findUnique({ where: { id: a.profileChangeId! }, include: { employee: { select: { firstName: true, employeeCode: true } } } });
+  async describe(tx, a) {
+    const r = await tx.profileChangeRequest.findUnique({ where: { id: a.profileChangeId! }, include: { employee: { select: { firstName: true, employeeCode: true } } } });
     return { title: `${r?.employee.firstName} (${r?.employee.employeeCode}) requests a ${r?.field} change`, link: '/approvals' };
   },
   async onApproved(tx, a, ctx, m) {

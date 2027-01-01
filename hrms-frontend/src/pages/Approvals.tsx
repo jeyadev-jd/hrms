@@ -2,24 +2,36 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, X } from 'lucide-react';
 import { titleCase, DL } from '../lib/format';
-import { Tabs, Button, Input, Card, Badge, Empty, PageHeader } from '../components/ui';
+import { Tabs, Button, Input, Card, Badge, Empty, PageHeader, Pager } from '../components/ui';
 import { toast } from '../components/toast';
 import { useCan } from '../lib/auth';
 import { Delegations } from './Delegations';
-import { call } from '../lib/api-client';
+import { call, type ApiQuery } from '../lib/api-client';
 import { tt } from '../lib/i18n';
 
 
+type ApprovalType = ApiQuery<'/approvals/pending', 'get'>['type'];
+
+// JD-11 / FR-ESS-004: filter the whole worklist, including later pages.
 export default function Approvals() {
   const can = useCan();
   const qc = useQueryClient();
-  const { data, isLoading } = useQuery({ queryKey: ['approvals'], queryFn: () => call('/approvals/pending', 'get') });
-  const [filter, setFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [filter, setFilter] = useState<ApprovalType>();
+  const { data, isLoading } = useQuery({
+    queryKey: ['approvals', filter, page],
+    queryFn: () => call('/approvals/pending', 'get', { query: { page, pageSize: 20, type: filter } }),
+  });
   const [comment, setComment] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
-  const types = [...new Set(data?.items.map((i) => i.type))];
-  const activeFilter = types.includes(filter) ? filter : '';
-  const items = data?.items.filter((i) => !activeFilter || i.type === activeFilter) ?? [];
+  const types = data?.types ?? [];
+  const items = data?.items ?? [];
+  if (data && filter && !types.includes(filter)) {
+    setFilter(undefined);
+    setPage(1);
+  } else if (data && page > 1 && !items.length) {
+    setPage(Math.max(1, Math.ceil(data.total / data.pageSize)));
+  }
 
   const decide = async (id: string, d: 'approve' | 'reject') => {
     if (d === 'reject' && !comment[id]?.trim()) return toast.err('Add a reason to reject');
@@ -33,9 +45,12 @@ export default function Approvals() {
 
   return (
     <>
-      <PageHeader title={tt("Approvals")} sub={data ? `${data.items.length}${data.hasMore ? '+' : ''} pending` : undefined} />
+      <PageHeader title={tt("Approvals")} sub={data ? `${data.total} ${tt("pending")}` : undefined} />
       {types.length > 1 && (
-        <Tabs value={activeFilter} onChange={setFilter} items={['', ...types].map((t) => [t, t ? titleCase(t) : 'All requests'])} />
+        <Tabs value={filter ?? ''} onChange={(value) => {
+          setFilter((value || undefined) as ApprovalType);
+          setPage(1);
+        }} items={['', ...types].map((t) => [t, t ? titleCase(t) : 'All requests'])} />
       )}
       <Card pad={false}>
         {isLoading ? <Empty text="Loading…" /> : items.length ? items.map((a) => (
@@ -49,6 +64,7 @@ export default function Approvals() {
             <Button variant="danger" disabled={busy === a.id} onClick={() => decide(a.id, 'reject')}><X className="size-3.5" />{tt("Reject")}</Button>
           </div>
         )) : <Empty text="No requests awaiting approval." />}
+        {data && <Pager page={page} pageSize={data.pageSize} total={data.total} onPage={setPage} />}
       </Card>
       {can('leave_requests:approve', 'team') && <Delegations />}
     </>

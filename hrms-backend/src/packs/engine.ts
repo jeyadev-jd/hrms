@@ -35,24 +35,32 @@ export function selectCalculators(list: Calculator[], choices: Record<string, st
   });
 }
 
+/** JD-4 / FR-PAY-005: a complete month earns one salary. For a partial
+ * month, count employed days up to the divisor, then subtract LOP once. */
+export function salaryFactor(calendar: number, payable: number, lop: number, basis: EngineInput['payDivisor']) {
+  const divisor = typeof basis === 'number' ? basis : calendar;
+  if (calendar <= 0 || divisor <= 0 || payable <= lop) return 0;
+  const credited = payable >= calendar ? divisor : Math.min(payable, divisor);
+  return Math.min(1, Math.max(0, r2(credited - lop) / divisor));
+}
+
 export function runEngine(i: EngineInput, calculators: Calculator[]) {
   const rd = i.currency ? roundFor(i.currency) : r2;
   const daysForSalary = Math.max(0, r2(i.payableDays - i.lopDays));
-  const unpaid = (i.calendarDays - i.payableDays) + i.lopDays;
-  const factor = typeof i.payDivisor === 'number'
-    ? (daysForSalary <= 0 ? 0 : Math.max(0, Math.min(1, (i.payDivisor - unpaid) / i.payDivisor)))
-    : (i.calendarDays > 0 ? daysForSalary / i.calendarDays : 0);
+  const factor = salaryFactor(i.calendarDays, i.payableDays, i.lopDays, i.payDivisor);
 
   const ctx: CalcContext = {
     month: i.month, year: i.year, calendarDays: i.calendarDays, payableDays: i.payableDays, lopDays: i.lopDays, daysForSalary, factor,
-    structure: i.structure, employee: i.employee, params: i.params, lines: [], statutory: {}, accruals: [],
+    structure: { ...i.structure, lines: i.structure.lines.filter(c => c.kind !== 'deduction') },
+    employee: i.employee, params: i.params, lines: [], statutory: {}, accruals: [],
     sums: { gross: 0, taxable: 0, structural: 0, byClass: {} },
   };
 
   for (const c of [...i.structure.lines].sort((a, b) => a.sortOrder - b.sortOrder)) {
     const amt = rd(c.monthly * factor);
     if (amt <= 0) continue;
-    ctx.lines.push({ code: c.code, name: c.name, kind: 'earning', amount: amt, sortOrder: c.sortOrder });
+    ctx.lines.push({ code: c.code, name: c.name, kind: c.kind ?? 'earning', amount: amt, sortOrder: c.sortOrder });
+    if (c.kind === 'deduction') continue;
     ctx.sums.gross += amt; ctx.sums.structural += amt;
     if (c.isTaxable) ctx.sums.taxable += amt;
     for (const k of c.classes) ctx.sums.byClass[k] = (ctx.sums.byClass[k] ?? 0) + amt;

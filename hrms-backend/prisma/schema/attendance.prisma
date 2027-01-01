@@ -101,6 +101,8 @@ model AttendanceDay {
   overtimeMinutes  Int       @default(0) @map("overtime_minutes")
   status           DayStatus @default(absent)
   isLocked         Boolean   @default(false) @map("is_locked")
+  payrollLockId    BigInt?   @map("payroll_lock_id")
+  payrollLock      PayrollRun? @relation(fields: [payrollLockId], references: [id], onDelete: Restrict, map: "attendance_days_payroll_lock_id_fkey")
   updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
@@ -112,6 +114,7 @@ model AttendanceDay {
   @@unique([employeeId, date])
   @@index([date, status])
   @@index([shiftId])
+  @@index([payrollLockId])
   @@map("attendance_days")
 }
 

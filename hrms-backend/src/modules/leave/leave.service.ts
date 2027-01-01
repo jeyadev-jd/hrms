@@ -180,8 +180,8 @@ async function clearLeaveAttendance(tx: Tx, r: LeaveRequest) {
 
 registerApprovalHandler('leave', {
   permission: 'leave_requests:approve',
-  async describe(a) {
-    const r = await prisma.leaveRequest.findUnique({ where: { id: a.leaveRequestId! }, include: { employee: { select: { firstName: true, lastName: true } }, leaveType: { select: { code: true } } } });
+  async describe(tx, a) {
+    const r = await tx.leaveRequest.findUnique({ where: { id: a.leaveRequestId! }, include: { employee: { select: { firstName: true, lastName: true } }, leaveType: { select: { code: true } } } });
     const who = r ? [r.employee.firstName, r.employee.lastName].filter(Boolean).join(' ') : 'Employee';
     const what = r?.status === 'cancel_requested' ? 'cancellation' : 'leave';
     return { title: `${who}: ${r?.leaveType.code} ${what} ${r ? `${ymd(r.startDate)} → ${ymd(r.endDate)} (${r.totalDays} d)` : ''}`, link: `/leave/requests/${r?.publicId}` };

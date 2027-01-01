@@ -9,7 +9,7 @@ import type { StatutoryRates, PtSlabRow } from './statutory';
 import type { TaxRegime } from './tds';
 
 export { r2, codeWages };
-export interface ComponentLine { code: string; name: string; monthly: number; isTaxable: boolean; isPfWage: boolean; isEsiWage: boolean; sortOrder: number }
+export interface ComponentLine { kind?: 'earning' | 'deduction'; code: string; name: string; monthly: number; isTaxable: boolean; isPfWage: boolean; isEsiWage: boolean; sortOrder: number }
 export type { Adjustment, PayLine } from '../../packs/types';
 import type { Adjustment } from '../../packs/types';
 
@@ -34,7 +34,7 @@ export function calculate(i: PayInput) {
   const res = runEngine({
     month: i.month, year: 2000, calendarDays: i.calendarDays, payableDays: i.payableDays, lopDays: i.lopDays, payDivisor: i.payDivisor,
     structure: {
-      lines: i.structure.lines.map((c) => ({ code: c.code, name: c.name, monthly: c.monthly, isTaxable: c.isTaxable, sortOrder: c.sortOrder, classes: INDIA.componentClasses(c) })),
+      lines: i.structure.lines.map((c) => ({ code: c.code, kind: c.kind, name: c.name, monthly: c.monthly, isTaxable: c.isTaxable, sortOrder: c.sortOrder, classes: INDIA.componentClasses(c) })),
       flags: { pfApplicable: i.structure.pfApplicable, esiApplicable: i.structure.esiApplicable, ptApplicable: i.structure.ptApplicable, declaredDeductions: i.structure.declaredDeductions },
     },
     adjustments: i.adjustments,

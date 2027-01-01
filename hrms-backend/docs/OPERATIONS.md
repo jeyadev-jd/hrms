@@ -54,7 +54,7 @@ Checks: database, worker heartbeat (stale after 120 s), job backlog (>10 min), f
 
 ## 5. Dependency checks
 
-`npm run audit:check` (both apps, in CI) fails on any high/critical advisory not listed in `security/audit-allowlist.json`. Every exception has a reason and an expiry date; an expired one fails CI again. Routine Dependabot updates are off. Security-fix pull requests need "Dependabot security updates" switched on in the GitHub repository settings; it was off on 31 Dec 2026.
+`npm run audit:check` (both apps, in CI) fails on any high/critical advisory not listed in `security/audit-allowlist.json`. Every exception has a reason and an expiry date; an expired one fails CI again. Routine Dependabot updates are off. Dependabot opens pull requests for security fixes only. This needs "Dependabot alerts" and "Dependabot security updates" in the GitHub repository settings; both were switched on on 1 Jan 2027.
 Open exceptions: Prisma CLI tooling (needs Prisma 8), zod 3 (needs zod 4 migration; request size and array caps mitigate).
 
 ## 6. Breached passwords

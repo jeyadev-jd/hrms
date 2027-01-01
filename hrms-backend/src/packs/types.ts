@@ -13,7 +13,7 @@ export type LineKind = 'earning' | 'deduction' | 'employer';
 export interface PayLine { code: string; name: string; kind: LineKind; amount: number; sortOrder: number }
 
 /** A salary component as the core sees it. `classes` are pack-defined wage classes (e.g. 'basic', 'pf', 'pension'). */
-export interface ComponentLine { code: string; name: string; monthly: number; isTaxable: boolean; sortOrder: number; classes: string[] }
+export interface ComponentLine { kind?: 'earning' | 'deduction'; code: string; name: string; monthly: number; isTaxable: boolean; sortOrder: number; classes: string[] }
 export interface Adjustment { code: string; label: string; kind: 'earning' | 'deduction'; amount: number; isTaxable: boolean }
 
 /** Facts about the employee that packs may need (R1: jurisdiction per employee). */
@@ -116,7 +116,12 @@ export interface JurisdictionPack {
    * FR-PEN-002: per-employee inputs on top of prepare(): year-to-date values, declarations, contribution bases,
    * and settlement items (gratuity, leave pay) as adjustments. May read the database through tx.
    */
-  employeeInputs(tx: Tx, p: EmployeeInputArgs): Promise<{ params: Record<string, unknown>; adjustments: Adjustment[]; snapshot: Record<string, unknown> }>;
+  employeeInputs(tx: Tx, p: EmployeeInputArgs): Promise<{
+    params: Record<string, unknown>;
+    adjustments: Adjustment[];
+    /** FR-SEP-004: the pack prices unused leave, the core records its ledger items. */
+    snapshot: Record<string, unknown> & { encashment: { days: number; amount: number } | null };
+  }>;
   calculators: Calculator[];
   /**
    * N-03: value of one encashed leave day for these salary lines (local law decides the wage base).

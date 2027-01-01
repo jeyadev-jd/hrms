@@ -487,7 +487,48 @@
       "bearer": []
      }
     ],
-    "parameters": [],
+    "parameters": [
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100000,
+       "default": 1
+      }
+     },
+     {
+      "name": "pageSize",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 50
+      }
+     },
+     {
+      "name": "type",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "leave",
+        "regularisation",
+        "profile_change",
+        "payroll",
+        "reimbursement",
+        "overtime",
+        "comp_off",
+        "probation",
+        "separation"
+       ]
+      }
+     }
+    ],
     "responses": {
      "200": {
       "description": "200",
@@ -525,6 +566,21 @@
               "format": "date-time"
              }
             }
+           }
+          },
+          "page": {
+           "type": "integer"
+          },
+          "pageSize": {
+           "type": "integer"
+          },
+          "total": {
+           "type": "integer"
+          },
+          "types": {
+           "type": "array",
+           "items": {
+            "type": "string"
            }
           }
          }
@@ -16895,6 +16951,203 @@
      }
     },
     "x-contract": "captured"
+   }
+  },
+  "/api/v1/payroll-runs/{id}/unlock-attendance": {
+   "post": {
+    "operationId": "post_payroll_runs_id_unlock_attendance",
+    "tags": [
+     "payroll"
+    ],
+    "x-permissions": [
+     "payroll_runs:update"
+    ],
+    "x-source": "src/modules/payroll/payroll.routes.ts",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "200",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "unlocked": {
+           "type": "integer"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "400",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "integer"
+          },
+          "detail": {
+           "type": "string"
+          },
+          "instance": {
+           "type": "string"
+          },
+          "requestId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          },
+          "fields": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "path": {
+              "type": "string"
+             },
+             "message": {
+              "type": "string"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "403",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "integer"
+          },
+          "detail": {
+           "type": "string"
+          },
+          "instance": {
+           "type": "string"
+          },
+          "requestId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "409",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "integer"
+          },
+          "detail": {
+           "type": "string"
+          },
+          "instance": {
+           "type": "string"
+          },
+          "requestId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-contract": "captured",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "processedAt": {
+          "type": "string",
+          "format": "date-time"
+         },
+         "reason": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "processedAt",
+         "reason"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    }
    }
   },
   "/api/v1/payroll-runs/{id}/finalise": {

@@ -42,7 +42,12 @@ describe('pack parity (India)', () => {
     for (let n = 0; n < 600; n++) {
       const i = input();
       let want, got;
-      try { want = reference(i as never); } catch (e) { expect(() => calculate(i)).toThrow((e as Error).message); continue; }
+      // JD-4: the frozen reference subtracts non-employed calendar days from
+      // the fixed divisor. Express partial service in divisor days for that
+      // reference only. Keep all 600 comparisons, including actual paid days.
+      const refInput = typeof i.payDivisor === 'number' && i.payableDays < i.calendarDays
+        ? { ...i, calendarDays: Math.max(i.payableDays, i.payDivisor) } : i;
+      try { want = reference(refInput as never); } catch (e) { expect(() => calculate(i)).toThrow((e as Error).message); continue; }
       got = calculate(i);
       const sort = (l: { sortOrder: number; code: string }[]) => [...l].sort((a, b) => a.sortOrder - b.sortOrder || a.code.localeCompare(b.code));
       expect(sort(got.lines)).toEqual(sort(want.lines));
