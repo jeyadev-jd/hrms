@@ -90,7 +90,7 @@ describe('HP-3 complete erasure', () => {
     const u = await prisma.user.create({ data: { email: 'leaver@example.com', passwordHash: 'x', mfaSecret: encrypt('s'), notificationPrefs: { leave_decision: false } } });
     const e = await prisma.employee.create({ data: {
       employeeCode: 'GONE01', firstName: 'Nila', lastName: 'Leaver', userId: u.id, workEmail: 'nila@example.com', phone: '9000000001', joiningDate: new Date('2005-01-01'), lastWorkingDate: new Date('2010-01-01'), status: 'terminated',
-      panNumber: encrypt('ABCDE1234F'), panBidx: blindIndex('tax_id', 'ABCDE1234F'), aadhaarNumber: encrypt('999988887777'), aadhaarBidx: blindIndex('national_id', '999988887777'), uan: '777788889999', esiNumber: '3100099999', statutoryIds: { molPersonId: '123' }, nationality: 'IN' } });
+      panNumber: encrypt('GONEP7777G'), panBidx: blindIndex('tax_id', 'GONEP7777G'), aadhaarNumber: encrypt('999988887777'), aadhaarBidx: blindIndex('national_id', '999988887777'), uan: '777788889999', esiNumber: '3100099999', statutoryIds: { molPersonId: '123' }, nationality: 'IN' } });
     const type = await prisma.leaveType.findFirstOrThrow();
     const leave = await prisma.leaveRequest.create({ data: { employeeId: e.id, leaveTypeId: type.id, startDate: new Date('2009-02-02'), endDate: new Date('2009-02-02'), totalDays: 1, reason: 'surgery', status: 'approved' } });
     await prisma.session.create({ data: { userId: u.id, familyId: crypto.randomUUID(), refreshHash: 'gone', ip: '203.0.113.9', expiresAt: new Date(), absoluteExpiresAt: new Date() } });
@@ -98,7 +98,7 @@ describe('HP-3 complete erasure', () => {
     const key = await putObject('documents', Buffer.from('file'));
     await prisma.document.create({ data: { employeeId: e.id, type: 'id_proof', storageKey: key, fileName: 'nila.pdf', mime: 'application/pdf', size: 4 } });
     const run = await prisma.payrollRun.create({ data: { period: new Date('2009-03-01'), status: 'draft', createdBy: hrUser.id } });
-    const snapshot = { employee: { code: 'GONE01', name: 'Nila Leaver', uan: '777788889999', pan: '••••••234F', bank: { last4: '1234', accountEnc: 'v2.x' } }, days: { lop: 0 }, statutory: { a: 1 } };
+    const snapshot = { employee: { code: 'GONE01', name: 'Nila Leaver', uan: '777788889999', pan: '••••••777G', bank: { last4: '1234', accountEnc: 'v2.x' } }, days: { lop: 0 }, statutory: { a: 1 } };
     const slip = await prisma.payslip.create({ data: { runId: run.id, employeeId: e.id, calendarDays: 31, payableDays: 31, lopDays: 0, gross: 100, deductions: 10, net: 90, employerCost: 110, snapshot } });
     for (const status of ['processing', 'review', 'finalised'] as const) await prisma.payrollRun.update({ where: { id: run.id }, data: { status } });
 

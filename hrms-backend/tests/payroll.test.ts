@@ -7,7 +7,9 @@ import { settingVersion, api, login, type Session } from './helpers';
 let emp: Session, mgr: Session, hr: Session, pay1: Session, pay2: Session;
 let ids: Record<string, string>;
 const now = new Date();
-const prev = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+// The month before last: other files write attendance up to about 16 days back, which early in a month falls in
+// the previous month, and this file closes its month for good.
+const prev = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 2, 1));
 const PERIOD = prev.toISOString().slice(0, 7);
 let runId: string, claimAdjustmentId: string;
 
@@ -370,7 +372,10 @@ describe('monthly payroll run', () => {
     expect(await prisma.attendanceDay.count({ where: { payrollLockId: run.id } })).toBe(0);
     expect(await prisma.auditLog.findFirst({ where: { action: 'unlock', module: 'attendance', entityId: runId } })).toMatchObject({ newValue: { reason: unlock.reason } });
     expect((await api(pay2).post(`${url}/finalise`)).status).toBe(409);
-    const correct = (day: string) => api(hr).patch(`/attendance/days/${ids.EMP00004}/${PERIOD}-${day}`, { status: 'present', reason: 'Attendance correction' });
+    const correct = async (day: string) => {
+      const { version } = await prisma.attendanceDay.findFirstOrThrow({ where: { employee: { publicId: ids.EMP00004 }, date: new Date(`${PERIOD}-${day}`) } });
+      return api(hr).patch(`/attendance/days/${ids.EMP00004}/${PERIOD}-${day}`, { status: 'present', reason: 'Attendance correction', version });
+    };
     expect((await correct('11')).body.code).toBe('LOCKED');
     expect((await correct('10')).status).toBeLessThan(300);
     expect((await api(pay1).post(`${url}/process`)).body.employees).toBe(8);

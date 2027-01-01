@@ -15,7 +15,7 @@ Checked against `Security_Checklist.pdf` (76 controls) and `Development_Security
 | 119 Pinned builds (Medium) | Base images and CI actions use version tags, not digests | open |
 | 27 Hide existence (Medium) | Another employee's record answers 403, not 404 | open |
 
-GN-3, GN-4 (scope and role checks) and the open JD payroll tasks were not re-tested here; until they are closed, sections 3 and the money checks cannot be called complete.
+GN-3 and GN-4 (scope and role checks) were not re-tested here; until they are closed, section 3 cannot be called complete. The JD payroll tasks were closed after this check, in pull request #45 (January 2027); the payroll figures still need finance sign-off.
 
 ## Passed by a live test
 

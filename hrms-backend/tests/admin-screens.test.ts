@@ -123,7 +123,8 @@ describe('configuration screens', () => {
     const s = await api(pay).get('/payroll/statutory');
     expect(s.status).toBe(200);
     expect((await api(pay).put('/payroll/statutory/rates', { validFrom: '2027-04-01', rates: (({ validFrom: _v, ...r }) => r)(s.body.rates) })).status).toBe(204);
-    const st = s.body.ptSlabs[0].state;
+    // A seeded state: the JD10-* ones already have a version dated today, which a finalised payroll may have frozen.
+    const st = s.body.ptSlabs.find((x: { state: string }) => !x.state.startsWith('JD10-')).state;
     const slabs = s.body.ptSlabs.filter((x: { state: string }) => x.state === st).map(({ state: _s, gender, ...r }: Record<string, unknown>) => ({ ...r, ...(gender ? { gender } : {}) }));
     expect((await api(pay).put(`/payroll/statutory/pt/${encodeURIComponent(st)}`, slabs)).status).toBe(204);
     const t = s.body.taxSlabs[0];

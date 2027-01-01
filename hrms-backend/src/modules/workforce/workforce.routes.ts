@@ -95,7 +95,7 @@ export async function overtimeAmount(tx: Tx, employeeId: bigint, date: Date, min
   if (!s) return 0;
   const entity = await tx.legalEntity.findUniqueOrThrow({ where: { id: await employeeEntityId(tx, employeeId) } });
   const pack = getPack(packCodeFor(entity, date));
-  const ordinary = s.lines.filter(l => pack.componentClasses(l.component).includes(pack.overtime.wageClass))
+  const ordinary = s.lines.filter(l => l.component.kind === 'earning' && pack.componentClasses(l.component).includes(pack.overtime.wageClass))
     .reduce((a, l) => a + Number(l.monthlyAmount), 0);
   const policy = await getSetting<{ daysPerMonth: number; hoursPerDay: number; rateMultiplier: number }>(pack.overtime.setting, tx);
   return Math.round((ordinary / policy.daysPerMonth / policy.hoursPerDay) * policy.rateMultiplier * (minutes / 60) * 100) / 100;

@@ -127,15 +127,16 @@ describe('C-09 dedicated permissions', () => {
 });
 
 describe('N-03 leave encashment', () => {
+  // EMP00008: review-v03.test.ts settles EMP00005, which uses up that employee's leave.
   it('debits the ledger and queues a payroll earning in one step', async () => {
     const year = new Date().getFullYear();
     const period = `${year}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
-    expect((await api(hr).post('/leave-encashments', { employeeId: ids.EMP00005, leaveTypeId: types.CL, days: 1, reason: 'not encashable' })).status).toBe(422);
-    const r = await api(hr).post('/leave-encashments', { employeeId: ids.EMP00005, leaveTypeId: types.EL, days: 2, period, reason: 'annual encashment' });
+    expect((await api(hr).post('/leave-encashments', { employeeId: ids.EMP00008, leaveTypeId: types.CL, days: 1, reason: 'not encashable' })).status).toBe(422);
+    const r = await api(hr).post('/leave-encashments', { employeeId: ids.EMP00008, leaveTypeId: types.EL, days: 2, period, reason: 'annual encashment' });
     expect(r.status).toBe(201);
     expect(r.body.amount).toBeGreaterThan(0);
     expect(r.body.amount).toBeCloseTo(r.body.dayRate * 2, 2);
-    const adj = await api(pay).get(`/payroll/adjustments?period=${period}&employeeId=${ids.EMP00005}`);
+    const adj = await api(pay).get(`/payroll/adjustments?period=${period}&employeeId=${ids.EMP00008}`);
     expect(adj.body.items.some((a: { id: string; code: string }) => a.id === r.body.id && a.code === 'LEAVE_ENC')).toBe(true);
     expect(await ledgerMismatches(prisma as never)).toEqual([]);
   });

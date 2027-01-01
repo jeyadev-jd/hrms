@@ -301,13 +301,13 @@ payrollRouter.get('/salary-structures/:id/preview', permit('salary_structures:re
     employmentType: emp.employmentType, lastWorkingDate: null, leavesThisPeriod: false,
   };
   const lines = s.lines.map(({ component: c, monthlyAmount }) => ({
-    code: c.code, name: c.name, monthly: Number(monthlyAmount), isTaxable: c.isTaxable,
+    code: c.code, kind: c.kind, name: c.name, monthly: Number(monthlyAmount), isTaxable: c.isTaxable,
     sortOrder: c.sortOrder, classes: pack.componentClasses(c),
   }));
   const declaredDeductions = Number(s.declaredDeductions);
   const { params } = await pack.employeeInputs(prisma, {
     preview: true, employee: { ...employee, id: emp.id }, period, month, year, start, end, base,
-    structure: { taxRegime: s.taxRegime, declaredDeductions, lines }, leaveToEncash: 0, leavesThisPeriod: false,
+    structure: { taxRegime: s.taxRegime, declaredDeductions, lines: lines.filter(l => l.kind === 'earning') }, leaveToEncash: 0, leavesThisPeriod: false,
   });
   const r = runPack(pack, {
     month, year, calendarDays: days, payableDays: days, lopDays: 0, currency: pack.currency,
