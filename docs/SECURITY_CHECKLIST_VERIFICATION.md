@@ -11,7 +11,7 @@ Checked against `Security_Checklist.pdf` (76 controls) and `Development_Security
 | 22, 23 Role-based access (Critical) | A Payroll Officer gets 403 on `POST /employees` but 202 on an employee import, so an import can create employees without that permission | GN-1 |
 | 17 Revoke on change (High) | After a role's permissions are edited, its users' sessions stay open; 2-step sign-in is not asked for again | GN-2 |
 | 118 Branch protection (High) | `main` is not protected on GitHub | owner |
-| 116 Dependency updates (High) | The CI audit gate passes, but GitHub "Dependabot security updates" is off. One high advisory (zod 3) is allow-listed until 28 Feb 2027 | owner |
+| 116 Dependency updates (High) | GitHub "Dependabot security updates" was off at the time of the check; switched on on 1 Jan 2027. The CI audit gate passes. Still open: one high advisory (zod 3) is allow-listed until 28 Feb 2027 | owner |
 | 119 Pinned builds (Medium) | Base images and CI actions use version tags, not digests | open |
 | 27 Hide existence (Medium) | Another employee's record answers 403, not 404 | open |
 
