@@ -4519,6 +4519,15 @@
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
+   "source": "srs_fr_not_002",
+   "target": "approvals_approvals_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/approvals/approvals.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
    "source": "srs_fr_apr_003",
    "target": "approvals_approvals_service",
    "weight": 1.0,
@@ -4627,6 +4636,15 @@
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
+   "source": "srs_fr_att_010",
+   "target": "attendance_attendance_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/attendance/attendance.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
    "source": "srs_fr_att_003",
    "target": "attendance_attendance_service",
    "weight": 1.0,
@@ -4700,15 +4718,6 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_att_011",
-   "target": "attendance_attendance_service",
-   "weight": 1.0,
-   "confidence_score": 1.0,
-   "source_file": "src/modules/attendance/attendance.service.ts"
-  },
-  {
-   "relation": "implemented_by",
-   "confidence": "EXTRACTED",
-   "source": "srs_fr_att_010",
    "target": "attendance_attendance_service",
    "weight": 1.0,
    "confidence_score": 1.0,
@@ -5653,6 +5662,15 @@
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_006",
+   "target": "payroll_payroll_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/payroll/payroll.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
    "source": "srs_fr_att_010",
    "target": "payroll_payroll_service",
    "weight": 1.0,
@@ -5663,6 +5681,15 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_pay_007",
+   "target": "payroll_payroll_service",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/payroll/payroll.service.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_lev_002",
    "target": "payroll_payroll_service",
    "weight": 1.0,
    "confidence_score": 1.0,
@@ -5757,6 +5784,24 @@
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/modules/payroll/declaration.routes.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_005",
+   "target": "payroll_proration",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/payroll/proration.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_002",
+   "target": "payroll_proration",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/modules/payroll/proration.ts"
   },
   {
    "relation": "implemented_by",
@@ -6076,6 +6121,24 @@
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_005",
+   "target": "packs_engine",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/packs/engine.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_011",
+   "target": "in_tds",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/packs/in/tds.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
    "source": "srs_fr_pay_010",
    "target": "in_files",
    "weight": 1.0,
@@ -6099,6 +6162,15 @@
    "weight": 1.0,
    "confidence_score": 1.0,
    "source_file": "src/packs/in/statutory.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_sep_004",
+   "target": "packs_types",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/packs/types.ts"
   },
   {
    "relation": "implemented_by",
@@ -6472,6 +6544,60 @@
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_011",
+   "target": "tests_payroll_test",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "tests/payroll.test.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_sep_004",
+   "target": "tests_payroll_test",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "tests/payroll.test.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_lev_002",
+   "target": "tests_payroll_test",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "tests/payroll.test.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_005",
+   "target": "tests_payroll_test",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "tests/payroll.test.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_att_010",
+   "target": "tests_payroll_test",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "tests/payroll.test.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_007",
+   "target": "tests_payroll_test",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "tests/payroll.test.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
    "source": "srs_fr_auth_012",
    "target": "tests_sso_test",
    "weight": 1.0,
@@ -6482,6 +6608,33 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_apr_005",
+   "target": "tests_remaining_test",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "tests/remaining.test.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_not_002",
+   "target": "tests_remaining_test",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "tests/remaining.test.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_ess_004",
+   "target": "tests_remaining_test",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "tests/remaining.test.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_002",
    "target": "tests_remaining_test",
    "weight": 1.0,
    "confidence_score": 1.0,
@@ -6625,6 +6778,15 @@
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_005",
+   "target": "tests_payroll_engine_test",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "tests/payroll-engine.test.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
    "source": "srs_fr_set_001",
    "target": "tests_admin_screens_test",
    "weight": 1.0,
@@ -6644,6 +6806,15 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_apr_001",
+   "target": "tests_admin_screens_test",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "tests/admin-screens.test.ts"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_003",
    "target": "tests_admin_screens_test",
    "weight": 1.0,
    "confidence_score": 1.0,
@@ -6724,6 +6895,15 @@
   {
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
+   "source": "srs_fr_ess_004",
+   "target": "src_pages_approvals",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/pages/Approvals.tsx"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
    "source": "srs_fr_auth_012",
    "target": "src_pages_login",
    "weight": 1.0,
@@ -6734,6 +6914,24 @@
    "relation": "implemented_by",
    "confidence": "EXTRACTED",
    "source": "srs_fr_pay_006",
+   "target": "src_pages_payroll",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/pages/Payroll.tsx"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_att_010",
+   "target": "src_pages_payroll",
+   "weight": 1.0,
+   "confidence_score": 1.0,
+   "source_file": "src/pages/Payroll.tsx"
+  },
+  {
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "source": "srs_fr_pay_007",
    "target": "src_pages_payroll",
    "weight": 1.0,
    "confidence_score": 1.0,
