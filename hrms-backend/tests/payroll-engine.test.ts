@@ -27,6 +27,27 @@ function input(basic: number, hra: number, special: number, over: Partial<PayInp
 }
 
 describe('payroll engine', () => {
+  // JD-4 / FR-PAY-005: fixed-length months, short service and fractional LOP.
+  it.each([
+    [31, 2, 0, 26, 2000], [28, 1, 0, 30, 1000], [31, 13, 0.5, 26, 12500],
+    [28, 28, 0, 30, 30000], [31, 31, 2, 26, 24000], [28, 28, 28, 30, 0],
+    [31, 29, 1, 26, 25000],
+  ])('prorates %i calendar, %i employed, %f LOP on divisor %i', (calendarDays, payableDays, lopDays, payDivisor, gross) => {
+    expect(calculate(input(payDivisor * 1000, 0, 0, { calendarDays, payableDays, lopDays, payDivisor })).gross).toBe(gross);
+  });
+
+  it('prorates recurring deductions without raising any wage or tax base', () => {
+    const i = input(16000, 0, 0, { payableDays: 15 });
+    const before = calculate(i);
+    i.structure.lines.push({ ...i.structure.lines[0], code: 'REC', name: 'Recovery', kind: 'deduction', monthly: 1000 });
+    const after = calculate(i);
+    expect(after.lines.find(l => l.code === 'REC')).toMatchObject({ kind: 'deduction', amount: 500 });
+    expect(after.statutory).toEqual(before.statutory);
+    expect(after.gross).toBe(before.gross);
+    expect(after.employerCost).toBe(before.employerCost);
+    expect(after.deductions).toBe(before.deductions + 500);
+    expect(after.net).toBe(before.net - 500);
+  });
   it('low wage: PF 12%, ESI covered, EPS/EPF employer split', () => {
     const r = calculate(input(9000, 4500, 4500)); // gross 18000
     expect(r.gross).toBe(18000);

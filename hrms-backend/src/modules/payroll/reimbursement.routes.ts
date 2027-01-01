@@ -174,8 +174,8 @@ export async function payoutPeriod(tx: Tx, employeeId: bigint, from = new Date()
 
 registerApprovalHandler('reimbursement', {
   permission: 'reimbursements:approve',
-  async describe(a) {
-    const c = await prisma.reimbursementClaim.findUnique({ where: { id: a.reimbursementId! }, include: { employee: { select: { firstName: true } } } });
+  async describe(tx, a) {
+    const c = await tx.reimbursementClaim.findUnique({ where: { id: a.reimbursementId! }, include: { employee: { select: { firstName: true } } } });
     return { title: `${c?.employee.firstName}: ${c?.category} claim Rs ${c ? Number(c.total).toFixed(2) : ''}`, link: '/reimbursements' };
   },
   async onApproved(tx, a, ctx, m) {

@@ -18,8 +18,7 @@ import { ymd } from '../../lib/dates';
 import { permit } from '../../middleware/core';
 import { assertEmployeeInScope, can } from '../rbac/rbac.service';
 import { inr } from '../gst/gst';
-import { pickRegime, taxBreakdown, taxForms } from './tds';
-import { taxRegimes } from './payroll.service';
+import { annualStatement } from '../../packs/in/certificate';
 
 export const payrollFilesRouter = Router();
 
@@ -145,11 +144,7 @@ payrollFilesRouter.get('/payslips/:id/download', permit('payslips:read'), async 
   doc.end();
 });
 
-// ---------------- Form 16 Part B (annexure of salary and TDS) ----------------
-/**
- * Part B is built from the year's finalised payslips. Part A (TDS deposited, challans) must be
- * downloaded from TRACES by the employer; this document says so on its face.
- */
+// JD-9 / FR-PAY-014: the annual salary annexure is a payroll review copy.
 payrollFilesRouter.get('/form16/:fy', permit('payslips:read'), async (req, res) => {
   const { fy } = parse(z.object({ fy: z.coerce.number().int().min(2020).max(2100) }).strict(), req.params);
   const q = parse(z.object({ employeeId: z.string().uuid().optional() }).strict(), req.query);
@@ -158,63 +153,54 @@ payrollFilesRouter.get('/form16/:fy', permit('payslips:read'), async (req, res) 
     : req.auth!.employeeId ? await prisma.employee.findUnique({ where: { id: req.auth!.employeeId }, include: { designation: true } }) : null;
   if (!emp) throw notFound('Employee');
   await assertEmployeeInScope(req.auth!, 'payslips:read', emp.id);
-  const slips = await prisma.payslip.findMany({
-    where: { employeeId: emp.id, run: { status: { in: ['finalised', 'paid'] }, period: { gte: new Date(Date.UTC(fy, 3, 1)), lt: new Date(Date.UTC(fy + 1, 3, 1)) } } },
-    include: { run: true }, orderBy: { run: { period: 'asc' } },
-  });
-  if (!slips.length) throw notFound('Finalised payslips for that year');
-  type S = { statutory: { taxableThisMonth: number; tds: number; pt: number; epfEmployee: number }; taxRegime: 'old' | 'new'; employee: { pan: string | null } };
-  const snaps = slips.map((s) => s.snapshot as unknown as S);
-  const gross = slips.reduce((a, s) => a + Number(s.gross), 0);
-  const taxable = snaps.reduce((a, s) => a + Number(s.statutory.taxableThisMonth ?? 0), 0);
-  const tds = snaps.reduce((a, s) => a + Number(s.statutory.tds ?? 0), 0);
-  const pt = snaps.reduce((a, s) => a + Number(s.statutory.pt ?? 0), 0);
-  const regimeName = snaps.at(-1)!.taxRegime;
-  const structure = await prisma.salaryStructure.findFirst({ where: { employeeId: emp.id }, orderBy: { effectiveFrom: 'desc' } });
-  const regimes = await taxRegimes();
-  const r = pickRegime(regimes, fy, regimeName);
-  const t = taxBreakdown(taxable, r, Number(structure?.declaredDeductions ?? 0));
+  const { forms, pan, months, gross, taxable, exemption, pt, basis, tax, deducted, balance } = await annualStatement(prisma, emp, fy);
   const company = ((await prisma.setting.findUnique({ where: { key: 'company.profile' } }))?.value as { name?: string } | undefined)?.name ?? 'Company';
-  const forms = taxForms(fy); // D18: Form 130 under the Income-tax Act 2025 from tax year 2026-27
-  await audit(prisma, req.auth!, meta(req), { action: 'download', module: 'payroll.form16', entityId: emp.publicId, newValue: { fy } });
+  await withTx(tx => audit(tx, req.auth!, meta(req), { action: 'download', module: 'payroll.form16', entityId: emp.publicId, newValue: { fy } }));
 
   res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `attachment; filename="${forms.annualCertificate.replace(' ', '').toLowerCase()}-partB-${emp.employeeCode}-${fy}-${String(fy + 1).slice(2)}.pdf"`);
+  res.setHeader('Content-Disposition', `attachment; filename="${forms.annualCertificate.replace(' ', '').toLowerCase()}-review-${emp.employeeCode}-${fy}-${String(fy + 1).slice(2)}.pdf"`);
   const doc = new PDFDocument({ size: 'A4', margin: 48 });
   doc.pipe(res);
-  doc.font('Helvetica-Bold').fontSize(14).text(`${forms.annualCertificate.toUpperCase().replace('FORM', 'FORM No.')} — PART B`, { align: 'center' });
+  doc.font('Helvetica-Bold').fontSize(14).text(`${forms.annualCertificate.toUpperCase()} — ${fy >= 2026 ? 'PART C (ANNEXURE I)' : 'PART B'}`, { align: 'center' });
   doc.font('Helvetica').fontSize(9).text(forms.act, { align: 'center' });
-  doc.font('Helvetica').fontSize(9).text('Details of salary paid and tax deducted (Annexure). Part A must be generated from TRACES.', { align: 'center' }).moveDown();
+  doc.text('Payroll review copy only. Obtain the official certificate from TRACES.', { align: 'center' }).moveDown();
   const kv = (k: string, v: string) => doc.font('Helvetica-Bold').text(`${k}: `, { continued: true }).font('Helvetica').text(v);
   doc.fontSize(10);
-  kv('Employer', company); kv('Employee', `${[emp.firstName, emp.lastName].filter(Boolean).join(' ')} (${emp.employeeCode})`);
-  kv('Designation', emp.designation?.name ?? '-'); kv('PAN of employee', snaps.at(-1)!.employee.pan ?? 'Not furnished');
+  kv('Employer', company);
+  kv('Employee', `${[emp.firstName, emp.lastName].filter(Boolean).join(' ')} (${emp.employeeCode})`);
+  kv('Designation', emp.designation?.name ?? '-');
+  kv('PAN of employee', pan ?? 'Not furnished');
   if (fy >= 2026) kv('Tax year', `${fy}-${String(fy + 1).slice(2)}`);
   else { kv('Financial year', `${fy}-${String(fy + 1).slice(2)}`); kv('Assessment year', `${fy + 1}-${String(fy + 2).slice(2)}`); }
-  kv('Tax regime', regimeName === 'new' ? 'New (s.115BAC)' : 'Old'); kv('Months covered', String(slips.length));
+  kv('Tax regime', basis.regime.regime === 'new' ? 'New' : 'Old');
+  kv('Months covered', String(months));
+  kv('Declaration basis', basis.submissionNo === null ? 'Salary structure' : 'Approved employee declaration');
   doc.moveDown();
-  const rows: [string, number][] = [
-    ['1. Gross salary paid', gross],
-    ['2. Less: exempt / non-taxable payments (reimbursements etc.)', gross - taxable],
-    ['3. Taxable salary', taxable],
-    ['4. Standard deduction u/s 16(ia)', t.standardDeduction],
-    ['5. Professional tax deducted (for information; deductible u/s 16(iii) in the old regime only)', pt],
-    ['6. Deductions under Chapter VI-A (declared)', t.chapterVIA],
-    ['7. Total taxable income', t.taxable],
-    ['8. Tax on total income', t.taxOnIncome],
-    ['9. Rebate u/s 87A', t.rebate87A],
-    ['10. Surcharge', t.surcharge],
-    ['11. Health and education cess', t.cess],
-    ['12. Tax payable', t.totalTax],
-    ['13. Tax deducted at source (u/s 192)', tds],
-    ['14. Tax payable / (refundable)', t.totalTax - tds],
+  const rows: [string, number, boolean?][] = [
+    ['Gross salary from this employer', gross],
+    ['Less exempt and non-taxable payments', gross - taxable],
+    ['Salary reported from previous employment', basis.prevEmployerIncome],
+    ['Less exempt house rent allowance', exemption],
+    ['Salary before deductions', tax.grossIncome, true],
+    ['Standard deduction', tax.standardDeduction],
+    ['Professional tax withheld (informational)', pt],
+    ['Other eligible deductions', tax.chapterVIA],
+    ['Total taxable income', tax.taxable, true],
+    ['Tax on total income', tax.taxOnIncome],
+    ['Rebate and marginal relief', tax.rebate87A],
+    ['Surcharge', tax.surcharge],
+    ['Health and education cess', tax.cess],
+    ['Tax payable', tax.totalTax, true],
+    ['Tax withheld by this employer', deducted],
+    ['Tax reported withheld by previous employers', basis.prevEmployerTds],
+    ['Balance payable / (refundable)', balance, true],
   ];
-  for (const [k, v] of rows) {
+  for (const [label, value, bold] of rows) {
     const y = doc.y;
-    doc.font(/^(3|7|12|14)\./.test(k) ? 'Helvetica-Bold' : 'Helvetica').text(k, 48, y, { width: 380 }).text(inr(v), 430, y, { width: 117, align: 'right' });
-    doc.moveDown(0.3);
+    doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').text(label, 48, y, { width: 370 }).text(inr(value), 420, y, { width: 127, align: 'right' });
+    doc.moveDown(0.4);
   }
-  doc.moveDown().fontSize(8).font('Helvetica').fillColor('#555').text('Generated from payroll records. Figures assume declarations as recorded in the salary structure; verify before issue.');
+  doc.moveDown().fontSize(8).font('Helvetica').fillColor('#555').text('Amounts in INR. Payroll must review the figures and supporting declarations before issue.', 48, doc.y, { width: 499 });
   doc.end();
 });
 

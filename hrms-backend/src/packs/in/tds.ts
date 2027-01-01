@@ -95,7 +95,7 @@ export function taxBreakdown(grossIncome: number, r: TaxRegime, otherDeductions 
   return {
     grossIncome, standardDeduction: r.standardDeduction, chapterVIA: deductions, taxable,
     taxOnIncome: Math.round(beforeRebate), rebate87A: Math.round(beforeRebate - afterRebate), surcharge: Math.round(withSur - afterRebate),
-    cess: Math.round(cess), totalTax: Math.round(withSur + cess),
+    cess: Math.round(cess), totalTax: annualTax(grossIncome, r, deductions),
   };
 }
 
@@ -152,6 +152,34 @@ export function hraExemption(p: { hraReceived: number; basic: number; rentPaid: 
 export const SECTION_LIMITS: Record<string, number> = { '80C': 150000, '80CCD(1B)': 50000, '80D': 100000, '80E': Number.MAX_SAFE_INTEGER, '80G': Number.MAX_SAFE_INTEGER, '80TTA': 10000, '24(b)': 200000 };
 export function cappedSections(sections: Record<string, number>): number {
   return Object.entries(sections).reduce((a, [k, v]) => a + Math.min(Math.max(0, Number(v) || 0), SECTION_LIMITS[k] ?? 0), 0);
+}
+
+/** JD-9 / FR-PAY-011: freeze the approved inputs and age-adjusted rates used
+ * for this payroll. A resubmission edits the same declaration record. */
+export function taxBasis(regimes: TaxRegime[], fy: number, dob: Date | null, fallback: { taxRegime: string; declaredDeductions: number },
+  declaration: import('@prisma/client').TaxDeclaration | null) {
+  const approved = declaration?.status === 'approved' && declaration.taxYear === fy ? declaration : null;
+  const choice = approved?.regime ?? (fallback.taxRegime === 'old' ? 'old' : 'new');
+  const regime = ageAdjusted(pickRegime(regimes, fy, choice), ageAtTaxYearEnd(dob, fy));
+  const old = choice === 'old';
+  return {
+    regime, submissionNo: approved?.submissionNo ?? null,
+    prevEmployerIncome: Number(approved?.prevEmployerIncome ?? 0), prevEmployerTds: Number(approved?.prevEmployerTds ?? 0),
+    rentPaid: old ? Number(approved?.rentPaidAnnual ?? 0) : 0, metro: approved?.metroCity ?? false,
+    deductions: !old ? 0 : approved ? cappedSections(approved.sections as Record<string, number>) : fallback.declaredDeductions,
+  };
+}
+
+export type TaxBasis = ReturnType<typeof taxBasis>;
+
+/** JD-9: count actual basic pay and rent allowance at exit and on the annual statement. */
+export function housingPay(lines: { code: string; amount: number }[]) {
+  let basic = 0, hraReceived = 0;
+  for (const line of lines) {
+    if (line.code === 'BASIC' || line.code === 'DA') basic += line.amount;
+    if (line.code === 'HRA') hraReceived += line.amount;
+  }
+  return { basic, hraReceived };
 }
 
 /**

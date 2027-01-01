@@ -297,7 +297,7 @@ leaveRouter.post('/leave-encashments', permit('leave_policies:update'), idempote
     if (!structure) throw unprocessable('No salary structure for that month', 'NO_STRUCTURE');
     const ent = await tx.legalEntity.findUnique({ where: { id: entityIdOf(e, (await defaultEntity(tx)).id) } });
     const pack = getPack(packCodeFor(ent!, periodDate));
-    const lines = structure.lines.map((l) => ({ code: l.component.code, name: l.component.name, monthly: Number(l.monthlyAmount), isTaxable: l.component.isTaxable, sortOrder: l.component.sortOrder, classes: pack.componentClasses(l.component) }));
+    const lines = structure.lines.filter(l => l.component.kind === 'earning').map((l) => ({ code: l.component.code, name: l.component.name, monthly: Number(l.monthlyAmount), isTaxable: l.component.isTaxable, sortOrder: l.component.sortOrder, classes: pack.componentClasses(l.component) }));
     const { encashmentDivisor } = await getSetting<{ encashmentDivisor: number }>('payroll.policy');
     const dayRate = pack.encashmentDayRate
       ? await pack.encashmentDayRate(lines, encashmentDivisor)

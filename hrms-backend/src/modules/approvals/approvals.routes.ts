@@ -10,7 +10,7 @@ import { meta } from '../../lib/context';
 import { audit } from '../../lib/audit';
 import { notFound, unprocessable } from '../../lib/errors';
 import { permit } from '../../middleware/core';
-import { canAct, decide, myRequests, pendingFor } from './approvals.service';
+import { canAct, decide, myRequests, pendingPage } from './approvals.service';
 import { listPageQuery, pageResult } from '../../lib/pagination';
 import { Prisma } from '@prisma/client';
 import { expectVersion, versionField } from '../../lib/version';
@@ -18,12 +18,11 @@ import { expectVersion, versionField } from '../../lib/version';
 export const approvalsRouter = Router();
 
 approvalsRouter.get('/approvals/pending', async (req, res) => {
-  const LIMIT = 100;
-  const items = await pendingFor(req.auth!, LIMIT + 1);
-  res.json({
-    hasMore: items.length > LIMIT, // the rest show up as these are decided
-    items: items.slice(0, LIMIT).map((i) => ({ id: i.request.publicId, type: i.request.requestType, level: i.request.currentLevel, title: i.title, link: i.link, createdAt: i.request.createdAt })),
-  });
+  const q = parse(z.object({ ...listPageQuery, type: z.nativeEnum(RequestType).optional() }).strict(), req.query);
+  const { items, total, types } = await pendingPage(req.auth!, q.page, q.pageSize, q.type);
+  const rows = items.map((i) => ({ id: i.request.publicId, type: i.request.requestType, level: i.request.currentLevel, title: i.title, link: i.link, createdAt: i.request.createdAt }));
+  const result = pageResult(rows, total, q);
+  res.json({ ...result, types, hasMore: q.page * q.pageSize < total });
 });
 
 approvalsRouter.post('/approvals/:id/:decision', async (req, res) => {
